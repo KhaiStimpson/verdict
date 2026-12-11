@@ -14,7 +14,8 @@
     "gen:types": "dotnet run --project ../tools/DumpDebugger.TsGen -- src/contracts.gen.ts",
     "shot": "node scripts/shot.mjs",
     "gen:gauge": "node scripts/gen-gauge.mjs",
-    "update-gauge": "node scripts/update-gauge.mjs"
+    "update-gauge": "node scripts/update-gauge.mjs",
+    "gauge-check": "node scripts/gauge-check.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.107.1",
