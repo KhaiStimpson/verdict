@@ -13,19 +13,23 @@ public sealed record McpSettings(bool Enabled, int Port, bool AllowDacDownload, 
 }
 
 /// <summary>
-/// <c>mcp.json</c> under %LOCALAPPDATA%\DumpDebugger. The token is the only secret: it is stored
-/// encrypted for the current Windows user (DPAPI) and stays the same across launches so client
-/// configurations keep working until the user regenerates it.
+/// The <c>Mcp</c> section of settings.json (<see cref="SettingsStore"/>). The token is the only
+/// secret: it is stored encrypted for the current Windows user (DPAPI) and stays the same across
+/// launches so client configurations keep working until the user regenerates it. The section is
+/// carried over from the pre-Sagaro mcp.json on first run, token included.
 /// </summary>
+/// <param name="filePath">The settings file; the per-user one when null (tests point it elsewhere).</param>
 public sealed class McpSettingsStore(string? filePath = null)
 {
-    private readonly string _path = filePath ?? Path.Combine(AppPaths.Ensure(""), "mcp.json");
+    public const string Section = "Mcp";
+
+    private readonly SettingsStore _file = filePath is null ? SettingsStore.Default : new SettingsStore(filePath);
 
     public McpSettings Load()
     {
         try
         {
-            if (File.Exists(_path) && JsonSerializer.Deserialize<Stored>(File.ReadAllText(_path), ContractJson.Options) is { } stored)
+            if (_file.ReadSection<Stored>(Section) is { } stored)
             {
                 var token = Unprotect(stored.Token);
                 var settings = new McpSettings(stored.Enabled, ValidPort(stored.Port) ? stored.Port : McpSettings.DefaultPort, stored.AllowDacDownload, token ?? NewToken());
@@ -47,13 +51,8 @@ public sealed class McpSettingsStore(string? filePath = null)
         return fresh;
     }
 
-    public void Save(McpSettings settings)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        var temp = _path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(new Stored(settings.Enabled, settings.Port, settings.AllowDacDownload, Protect(settings.Token)), ContractJson.Indented));
-        File.Move(temp, _path, overwrite: true);
-    }
+    public void Save(McpSettings settings) =>
+        _file.WriteSection(Section, new Stored(settings.Enabled, settings.Port, settings.AllowDacDownload, Protect(settings.Token)));
 
     public static bool ValidPort(int port) => port is >= 1024 and <= 65535;
 

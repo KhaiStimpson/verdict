@@ -23,7 +23,13 @@ public interface IHostPlatform
 }
 
 /// <param name="SymbolSettingsFile">Where symbol settings are kept; the per-user file when null (tests point it elsewhere).</param>
-public sealed record HostRpcServerOptions(string? StartupDumpPath = null, string? SymbolSettingsFile = null);
+/// <param name="SettingsFile">The settings.json to use; the per-user file when null (tests point it elsewhere).</param>
+/// <param name="WebViewVersion">The WebView2 runtime version, for About's "Copy version info".</param>
+public sealed record HostRpcServerOptions(
+    string? StartupDumpPath = null,
+    string? SymbolSettingsFile = null,
+    string? SettingsFile = null,
+    string? WebViewVersion = null);
 
 /// <summary>
 /// The host end of the WebView2 bridge. Each message from the web app is routed by
@@ -46,7 +52,11 @@ public sealed partial class HostRpcServer : IAsyncDisposable
         _sendToWeb = sendToWeb;
         _options = options ?? new HostRpcServerOptions();
         _symbols = new SymbolSettingsStore(_options.SymbolSettingsFile);
+        _settings = _options.SettingsFile is { } file ? new SettingsStore(file) : SettingsStore.Default;
     }
+
+    /// <summary>Raised after settings.set saves a change, so the host can re-apply the theme and motion.</summary>
+    public event Action<AppSettings>? SettingsChanged;
 
     public WorkerSession? Session => _dump?.Worker;
 
@@ -166,7 +176,34 @@ public sealed partial class HostRpcServer : IAsyncDisposable
                     typeof(HostRpcServer).Assembly.GetName().Version?.ToString(3) ?? "0.0.0",
                     System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),
                     AppPaths.DataRoot,
-                    _options.StartupDumpPath));
+                    _options.StartupDumpPath,
+                    BuildCommit(),
+                    $"Windows {Environment.OSVersion.Version}",
+                    System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription,
+                    _options.WebViewVersion));
+
+            case "settings.get":
+                return ContractJson.ToElement(_settings.Load());
+
+            case "settings.set":
+                {
+                    var saved = _settings.Update(Params<SettingsPatch>(@params));
+                    SettingsChanged?.Invoke(saved);
+                    return ContractJson.ToElement(saved);
+                }
+
+            case "shell.openExternal":
+                {
+                    // Only web pages: the page can't be used to start programs or open files.
+                    var url = Params<UrlParams>(@params).Url;
+                    if (!Uri.TryCreate(url, UriKind.Absolute, out var target) || target.Scheme != Uri.UriSchemeHttps)
+                    {
+                        throw new RpcException(new RpcError(RpcError.InvalidParams, "Only https links can be opened."));
+                    }
+
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+                    return ContractJson.ToElement(new Ack());
+                }
 
             case "window.setTitlebar":
                 _platform.SetTitlebarPassthrough(Params<TitlebarRegions>(@params).Passthrough);
@@ -301,6 +338,18 @@ public sealed partial class HostRpcServer : IAsyncDisposable
     }
 
     private readonly SymbolSettingsStore _symbols;
+    private readonly SettingsStore _settings;
+
+    /// <summary>The short commit stamped into the informational version ("2.0.0+&lt;sha&gt;"), if any.</summary>
+    private static string? BuildCommit()
+    {
+        var info = typeof(HostRpcServer).Assembly
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+            .FirstOrDefault()?.InformationalVersion;
+        var plus = info?.IndexOf('+') ?? -1;
+        return plus < 0 ? null : info![(plus + 1)..][..Math.Min(7, info.Length - plus - 1)];
+    }
 
     private static RpcException WorkerGone() => new(new RpcError(RpcError.WorkerUnavailable,
         "The analysis worker for this dump has stopped. Reopen the dump to continue."));

@@ -1,0 +1,119 @@
+using System.Text.Json.Nodes;
+using DumpDebugger.Core.Contracts;
+using DumpDebugger.Mcp;
+using DumpDebugger.Session;
+
+namespace DumpDebugger.Tests;
+
+public class SettingsStoreTests
+{
+    private static (string Settings, string Legacy) Paths(TempDirectory dir)
+    {
+        var legacy = Directory.CreateDirectory(Path.Combine(dir.Path, "DumpDebugger")).FullName;
+        return (Path.Combine(dir.Path, "Sagaro", "Verdict", "settings.json"), legacy);
+    }
+
+    [Fact]
+    public void A_fresh_install_gets_the_standard_defaults_in_PascalCase()
+    {
+        using var dir = new TempDirectory();
+        var (file, legacy) = Paths(dir);
+
+        var settings = new SettingsStore(file, legacy).Load();
+
+        Assert.Equal(new AppSettings(ThemePreference.System, ReducedMotionPreference.System, 360, ThemeMigrated: false), settings);
+        var json = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+        Assert.Equal("System", (string?)json["Theme"]);
+        Assert.Equal("System", (string?)json["ReducedMotion"]);
+        Assert.Equal(360, (int?)json["InspectorWidth"]);
+        Assert.Null(json["Mcp"]);
+    }
+
+    [Fact]
+    public void The_old_mcp_and_symbol_settings_carry_over_and_the_old_files_stay()
+    {
+        using var dir = new TempDirectory();
+        var (file, legacy) = Paths(dir);
+
+        // What the pre-Sagaro build wrote: a port, a token and two folders.
+        var old = new McpSettingsStore(Path.Combine(dir.Path, "old-settings.json"));
+        old.Save(new McpSettings(true, 48123, true, "tok_carried_over_0123456789abcdefghijklmn"));
+        var oldMcp = JsonNode.Parse(File.ReadAllText(Path.Combine(dir.Path, "old-settings.json")))!["Mcp"]!.AsObject();
+        File.WriteAllText(Path.Combine(legacy, "mcp.json"), new JsonObject
+        {
+            ["enabled"] = true,
+            ["port"] = 48123,
+            ["allowDacDownload"] = true,
+            ["token"] = (string?)oldMcp["Token"],
+        }.ToJsonString());
+        File.WriteAllText(Path.Combine(legacy, "symbols.json"), """{"symbolPaths":["C:\\pdbs"],"sourcePaths":["C:\\src"]}""");
+
+        new SettingsStore(file, legacy).Load();
+
+        var mcp = new McpSettingsStore(file).Load();
+        Assert.Equal(48123, mcp.Port);
+        Assert.True(mcp.Enabled);
+        Assert.True(mcp.AllowDacDownload);
+        Assert.Equal("tok_carried_over_0123456789abcdefghijklmn", mcp.Token);
+        var symbols = new SymbolSettingsStore(file).Load();
+        Assert.Equal(["C:\\pdbs"], symbols.SymbolPaths);
+        Assert.Equal(["C:\\src"], symbols.SourcePaths);
+        Assert.True(File.Exists(Path.Combine(legacy, "mcp.json")));
+        Assert.True(File.Exists(Path.Combine(legacy, "symbols.json")));
+    }
+
+    [Fact]
+    public void Recents_and_other_data_do_not_carry_over()
+    {
+        using var dir = new TempDirectory();
+        var (file, legacy) = Paths(dir);
+        File.WriteAllText(Path.Combine(legacy, "recents.json"), "[]");
+
+        new SettingsStore(file, legacy).Load();
+
+        Assert.Equal(["settings.json"], Directory.GetFiles(Path.GetDirectoryName(file)!).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public void A_second_run_does_not_migrate_again()
+    {
+        using var dir = new TempDirectory();
+        var (file, legacy) = Paths(dir);
+        new SettingsStore(file, legacy).Update(new SettingsPatch(Theme: ThemePreference.Light));
+
+        // An old file that appears later must not overwrite what the user has chosen since.
+        File.WriteAllText(Path.Combine(legacy, "symbols.json"), """{"symbolPaths":["C:\\late"],"sourcePaths":[]}""");
+        var again = new SettingsStore(file, legacy);
+
+        Assert.Equal(ThemePreference.Light, again.Load().Theme);
+        Assert.Empty(new SymbolSettingsStore(file).Load().SymbolPaths);
+    }
+
+    [Fact]
+    public void A_patch_changes_only_its_fields_and_keeps_the_sections()
+    {
+        using var dir = new TempDirectory();
+        var (file, _) = Paths(dir);
+        var store = new SettingsStore(file);
+        new SymbolSettingsStore(file).Save(new SymbolSettings(["C:\\pdbs"], []));
+
+        var saved = store.Update(new SettingsPatch(ReducedMotion: ReducedMotionPreference.On, InspectorWidth: 120, ThemeMigrated: true));
+
+        Assert.Equal(ThemePreference.System, saved.Theme);
+        Assert.Equal(ReducedMotionPreference.On, saved.ReducedMotion);
+        Assert.Equal(SettingsStore.MinInspectorWidth, saved.InspectorWidth);
+        Assert.True(saved.ThemeMigrated);
+        Assert.Equal(["C:\\pdbs"], new SymbolSettingsStore(file).Load().SymbolPaths);
+    }
+
+    [Fact]
+    public void An_unreadable_file_falls_back_to_the_defaults()
+    {
+        using var dir = new TempDirectory();
+        var (file, _) = Paths(dir);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "{ not json");
+
+        Assert.Equal(ThemePreference.System, new SettingsStore(file).Load().Theme);
+    }
+}

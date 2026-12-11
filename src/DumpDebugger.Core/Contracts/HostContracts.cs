@@ -6,7 +6,19 @@ public sealed record NoParams;
 /// <summary>Marker result for methods that only confirm completion.</summary>
 public sealed record Ack(bool Ok = true);
 
-public sealed record AppInfo(string Version, string HostArchitecture, string DataRoot, string? StartupDumpPath);
+/// <param name="Commit">The short commit the build came from, or null when it wasn't stamped.</param>
+/// <param name="Os">The Windows version and build, for "Copy version info".</param>
+/// <param name="Runtime">The .NET runtime description, e.g. ".NET 10.0.1".</param>
+/// <param name="WebView">The WebView2 runtime version, or null outside the app window.</param>
+public sealed record AppInfo(
+    string Version,
+    string HostArchitecture,
+    string DataRoot,
+    string? StartupDumpPath,
+    string? Commit = null,
+    string? Os = null,
+    string? Runtime = null,
+    string? WebView = null);
 
 /// <summary>A rectangle in CSS pixels, relative to the window's client area.</summary>
 public sealed record Rect(double X, double Y, double Width, double Height);
@@ -22,6 +34,39 @@ public enum AppTheme
 }
 
 public sealed record ThemeParams(AppTheme Theme);
+
+/// <summary>The Theme setting: follow Windows, or a fixed light or dark theme.</summary>
+public enum ThemePreference
+{
+    System,
+    Light,
+    Dark,
+}
+
+/// <summary>The ReducedMotion setting: follow Windows, or always or never reduce motion.</summary>
+public enum ReducedMotionPreference
+{
+    System,
+    On,
+    Off,
+}
+
+/// <summary>
+/// The common settings from settings.json (Sagaro app standard §6). MCP and symbol settings have
+/// their own methods. <see cref="ThemeMigrated"/> records that the page has carried the theme
+/// over from the pre-Sagaro localStorage key, so it does that only once.
+/// </summary>
+public sealed record AppSettings(ThemePreference Theme, ReducedMotionPreference ReducedMotion, int InspectorWidth, bool ThemeMigrated);
+
+/// <summary>A partial update to <see cref="AppSettings"/>: only the non-null fields change.</summary>
+public sealed record SettingsPatch(
+    ThemePreference? Theme = null,
+    ReducedMotionPreference? ReducedMotion = null,
+    int? InspectorWidth = null,
+    bool? ThemeMigrated = null);
+
+/// <summary>A web address to open in the default browser (https only).</summary>
+public sealed record UrlParams(string Url);
 
 public sealed record OpenDumpParams(string Path, bool AllowSymbolServer = false);
 

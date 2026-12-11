@@ -5,42 +5,25 @@ using DumpDebugger.Core.Rpc;
 namespace DumpDebugger.Session;
 
 /// <summary>
-/// <c>symbols.json</c> under %LOCALAPPDATA%\DumpDebugger: the folders searched for the app's
-/// PDBs and source files. Read each time a dump is opened, so dumps an agent opens through the
-/// MCP server use the same folders as the one on screen.
+/// The <c>Symbols</c> section of settings.json (<see cref="SettingsStore"/>): the folders searched
+/// for the app's PDBs and source files. Read each time a dump is opened, so dumps an agent opens
+/// through the MCP server use the same folders as the one on screen.
 /// </summary>
+/// <param name="filePath">The settings file; the per-user one when null (tests point it elsewhere).</param>
 public sealed class SymbolSettingsStore(string? filePath = null)
 {
     public const int MaxPaths = 32;
+    public const string Section = "Symbols";
 
-    private readonly string? _path = filePath;
+    private readonly SettingsStore _settings = filePath is null ? SettingsStore.Default : new SettingsStore(filePath);
 
-    private string FilePath => _path ?? Path.Combine(AppPaths.Ensure(""), "symbols.json");
-
-    public SymbolSettings Load()
-    {
-        try
-        {
-            if (File.Exists(FilePath) && JsonSerializer.Deserialize<SymbolSettings>(File.ReadAllText(FilePath), ContractJson.Options) is { } stored)
-            {
-                return Normalize(stored);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-        {
-            // Unreadable settings: carry on with no extra folders.
-        }
-
-        return new SymbolSettings([], []);
-    }
+    public SymbolSettings Load() =>
+        _settings.ReadSection<SymbolSettings>(Section) is { } stored ? Normalize(stored) : new SymbolSettings([], []);
 
     public SymbolSettings Save(SymbolSettings settings)
     {
         var clean = Normalize(settings);
-        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        var temp = FilePath + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(clean, ContractJson.Indented));
-        File.Move(temp, FilePath, overwrite: true);
+        _settings.WriteSection(Section, clean);
         return clean;
     }
 

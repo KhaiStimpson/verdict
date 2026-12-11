@@ -40,6 +40,17 @@ export interface AppInfo {
   hostArchitecture: string;
   dataRoot: string;
   startupDumpPath: string | null;
+  commit: string | null;
+  os: string | null;
+  runtime: string | null;
+  webView: string | null;
+}
+
+export interface AppSettings {
+  theme: ThemePreference;
+  reducedMotion: ReducedMotionPreference;
+  inspectorWidth: number;
+  themeMigrated: boolean;
 }
 
 export type AppTheme = 'dark' | 'light';
@@ -447,6 +458,9 @@ export interface Rect {
   height: number;
 }
 
+export type ReducedMotionPreference = 'system' | 'on' | 'off';
+export const ReducedMotionPreferenceValues: readonly ReducedMotionPreference[] = ['system', 'on', 'off'];
+
 export interface Referrer {
   object: EntityRef;
   typeName: string;
@@ -543,6 +557,13 @@ export interface SavedReport {
   path: string | null;
 }
 
+export interface SettingsPatch {
+  theme: ThemePreference | null;
+  reducedMotion: ReducedMotionPreference | null;
+  inspectorWidth: number | null;
+  themeMigrated: boolean | null;
+}
+
 export type Severity = 'ok' | 'info' | 'warning' | 'critical';
 export const SeverityValues: readonly Severity[] = ['ok', 'info', 'warning', 'critical'];
 
@@ -625,6 +646,9 @@ export const SymptomValues: readonly Symptom[] = ['hang', 'highMemory', 'crash',
 export interface ThemeParams {
   theme: AppTheme;
 }
+
+export type ThemePreference = 'system' | 'light' | 'dark';
+export const ThemePreferenceValues: readonly ThemePreference[] = ['system', 'light', 'dark'];
 
 export interface ThreadDetail {
   thread: ThreadSummary;
@@ -759,6 +783,10 @@ export interface UriParams {
   uri: string;
 }
 
+export interface UrlParams {
+  url: string;
+}
+
 export type ValueKind = 'null' | 'string' | 'number' | 'bool' | 'char' | 'dateTime' | 'reference' | 'struct' | 'pointer' | 'other';
 export const ValueKindValues: readonly ValueKind[] = ['null', 'string', 'number', 'bool', 'char', 'dateTime', 'reference', 'struct', 'pointer', 'other'];
 
@@ -827,6 +855,9 @@ export interface RpcMethods {
   'app.info': { params: NoParams; result: AppInfo };
   'window.setTitlebar': { params: TitlebarRegions; result: Ack };
   'window.setTheme': { params: ThemeParams; result: Ack };
+  'settings.get': { params: NoParams; result: AppSettings };
+  'settings.set': { params: SettingsPatch; result: AppSettings };
+  'shell.openExternal': { params: UrlParams; result: Ack };
   'dump.pick': { params: NoParams; result: PickedFile };
   'dump.open': { params: OpenDumpParams; result: DumpOpened };
   'dump.close': { params: NoParams; result: Ack };

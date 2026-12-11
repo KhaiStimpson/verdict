@@ -33,6 +33,8 @@ public sealed partial class MainWindow : Window, IHostPlatform
     private readonly Windows.UI.ViewManagement.UISettings _uiSettings = new();
     private ElementTheme _theme = ElementTheme.Dark;
     private AppTheme _appTheme = AppTheme.Dark;
+    private AppSettings _settings;
+    private string? _themeScriptId;
 
     public MainWindow(HostOptions options)
     {
@@ -44,7 +46,11 @@ public sealed partial class MainWindow : Window, IHostPlatform
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;
         AppWindow.TitleBar.ButtonBackgroundColor = Colors.Transparent;
         AppWindow.TitleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
-        ApplyTheme(AppTheme.Dark);
+
+        // Theme before first paint (Sagaro app standard §6): settings.json decides, and System
+        // follows Windows, so the window never opens in the wrong theme.
+        _settings = SettingsStore.Default.Load();
+        ApplyTheme(ResolveTheme(_settings.Theme));
         var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
         if (File.Exists(icon))
         {
@@ -57,9 +63,11 @@ public sealed partial class MainWindow : Window, IHostPlatform
             ApplyMinimumSize();
             Root.XamlRoot.Changed += (_, _) => ApplyMinimumSize();
         };
-        _uiSettings.ColorValuesChanged += (_, _) => DispatcherQueue.TryEnqueue(() => ApplyTheme(_appTheme));
+        _uiSettings.ColorValuesChanged += (_, _) => DispatcherQueue.TryEnqueue(() =>
+            ApplyTheme(_settings.Theme == ThemePreference.System ? ResolveTheme(ThemePreference.System) : _appTheme));
 
-        _server = new HostRpcServer(this, SendToWebAsync, new HostRpcServerOptions(options.StartupDumpPath));
+        _server = new HostRpcServer(this, SendToWebAsync, new HostRpcServerOptions(options.StartupDumpPath, WebViewVersion: WebViewVersion()));
+        _server.SettingsChanged += settings => DispatcherQueue.TryEnqueue(() => _ = ApplySettingsAsync(settings));
 
         // The MCP server shares the dump on screen with AI agents. It stays off until the user
         // turns it on in the status bar; if they left it on, it comes back with the app.
@@ -96,6 +104,10 @@ public sealed partial class MainWindow : Window, IHostPlatform
         core.Settings.IsZoomControlEnabled = false;
         core.Settings.IsGeneralAutofillEnabled = false;
         core.WebMessageReceived += OnWebMessageReceived;
+        await SetThemeScriptAsync(_appTheme);
+        await ApplyReducedMotionAsync(_settings.ReducedMotion);
+        // Emulated media is per page; re-apply it after every navigation (reloads included).
+        core.NavigationCompleted += (_, _) => _ = ApplyReducedMotionAsync(_settings.ReducedMotion);
         // The page keeps document.title as "<dump> — Sagaro Verdict"; the taskbar and Alt+Tab show it.
         core.DocumentTitleChanged += (_, _) =>
             Title = string.IsNullOrWhiteSpace(core.DocumentTitle) ? ProductName : core.DocumentTitle;
@@ -293,6 +305,93 @@ public sealed partial class MainWindow : Window, IHostPlatform
             var scale = Root.XamlRoot?.RasterizationScale ?? 1.0;
             presenter.PreferredMinimumWidth = (int)Math.Ceiling(MinWidth * scale);
             presenter.PreferredMinimumHeight = (int)Math.Ceiling(MinHeight * scale);
+        }
+    }
+
+    /// <summary>A saved settings change: re-apply the theme (chrome and injected script) and motion.</summary>
+    private async Task ApplySettingsAsync(AppSettings settings)
+    {
+        var themeChanged = settings.Theme != _settings.Theme;
+        var motionChanged = settings.ReducedMotion != _settings.ReducedMotion;
+        _settings = settings;
+        if (themeChanged)
+        {
+            var theme = ResolveTheme(settings.Theme);
+            ApplyTheme(theme);
+            await SetThemeScriptAsync(theme);
+        }
+
+        if (motionChanged)
+        {
+            await ApplyReducedMotionAsync(settings.ReducedMotion);
+        }
+    }
+
+    /// <summary>System follows the Windows app mode: a light background colour means light.</summary>
+    private AppTheme ResolveTheme(ThemePreference preference) => preference switch
+    {
+        ThemePreference.Light => AppTheme.Light,
+        ThemePreference.Dark => AppTheme.Dark,
+        _ => _uiSettings.GetColorValue(Windows.UI.ViewManagement.UIColorType.Background) is { R: > 128 } ? AppTheme.Light : AppTheme.Dark,
+    };
+
+    /// <summary>
+    /// Sets data-theme on the page's root before any page script runs, so the first paint is in
+    /// the right theme. Re-registered when the theme changes so a reload stays right too.
+    /// </summary>
+    private async Task SetThemeScriptAsync(AppTheme theme)
+    {
+        if (Web.CoreWebView2 is not { } core)
+        {
+            return;
+        }
+
+        if (_themeScriptId is { } old)
+        {
+            core.RemoveScriptToExecuteOnDocumentCreated(old);
+        }
+
+        var name = theme == AppTheme.Light ? "light" : "dark";
+        _themeScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync($"document.documentElement.dataset.theme='{name}';");
+    }
+
+    /// <summary>
+    /// The ReducedMotion setting, applied as emulated prefers-reduced-motion so the Gauge motion
+    /// tokens (theme.css, components.css) and app CSS all follow it. System clears the override.
+    /// </summary>
+    private async Task ApplyReducedMotionAsync(ReducedMotionPreference preference)
+    {
+        if (Web.CoreWebView2 is not { } core)
+        {
+            return;
+        }
+
+        var features = preference switch
+        {
+            ReducedMotionPreference.On => "[{\"name\":\"prefers-reduced-motion\",\"value\":\"reduce\"}]",
+            ReducedMotionPreference.Off => "[{\"name\":\"prefers-reduced-motion\",\"value\":\"no-preference\"}]",
+            _ => "[]",
+        };
+        try
+        {
+            await core.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia", $"{{\"features\":{features}}}");
+        }
+        catch (Exception)
+        {
+            // The DevTools protocol is unavailable (for example mid-navigation); the next
+            // navigation re-applies it.
+        }
+    }
+
+    private static string? WebViewVersion()
+    {
+        try
+        {
+            return CoreWebView2Environment.GetAvailableBrowserVersionString();
+        }
+        catch (Exception)
+        {
+            return null;
         }
     }
 
