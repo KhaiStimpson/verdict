@@ -1,8 +1,8 @@
-# Dump Debugger
+# Sagaro Verdict
 
 [![Proudly Vibe Coded - Molten Ember](https://vibecoded.fyi/badges/flat/main/proudly-vibe-coded-molten-ember.svg)](https://vibecoded.fyi/)
 
-Dump Debugger is a Windows app for investigating .NET memory dumps, built for the on-call developer with a hang dump at 2 a.m. and no WinDbg muscle memory. It opens with a **verdict in plain English**, says **what it means and what to do next**, and backs every claim with evidence you can click through: thread, lock, object, and the path that keeps it alive.
+Sagaro Verdict (formerly Dump Debugger) is a Windows app for investigating .NET memory dumps, built for the on-call developer with a hang dump at 2 a.m. and no WinDbg muscle memory. It opens with a **verdict in plain English**, says **what it means and what to do next**, and backs every claim with evidence you can click through: thread, lock, object, and the path that keeps it alive.
 
 ![Diagnosis: a plain-English verdict, vitals, and ranked findings for a deadlocked ASP.NET Core app](docs/screenshots/diagnosis.png)
 
@@ -181,9 +181,15 @@ cd web && npm test && npm run lint && npm run typecheck
 
 Every analyzer has a golden snapshot of what it says about its scenario (`src/DumpDebugger.Tests/Golden/`; `UPDATE_GOLDEN=1` to accept a deliberate change). After changing a contract in `DumpDebugger.Core`, run `npm run gen:types` in `web/`; a test fails if the generated TypeScript is stale.
 
-`web/scripts/shot.mjs` drives the real app over WebView2's DevTools port to take screenshots and run axe-core accessibility checks (`--cdp <port>` on the host).
+`web/scripts/shot.mjs` drives the real app over WebView2's DevTools port to take screenshots and run axe-core accessibility checks (`--cdp <port>` on the host). Set `SAGARO_VERDICT_DATA_ROOT` to a scratch folder for such runs so they don't touch your own settings or recents (the tests set it for themselves).
 
-For live troubleshooting, click **Debug** in the status bar or press **Ctrl+Shift+D**. The panel shows pending RPC calls with elapsed time, worker identity/build information, runtime/DAC lookup and consent events, analysis stages, and errors. It keeps the most recent 300 events in memory, including activity before the panel was opened. **Save log** downloads a local JSON report; it can contain file paths and error messages, but does not retain RPC arguments, heap pages, or dump contents. Close the panel with the same shortcut or Escape.
+### UI and the Gauge design system
+
+The UI uses Gauge `6189364` (`KhaiStimpson/gauge-design-kit`), vendored unmodified in `web/src/styles/gauge/` and pinned in `GAUGE_COMMIT`. Never edit those files; app styles use `var(--gauge-*)` only. To update, run `npm run update-gauge -- <path-to-gauge-design-kit> <commit>`, which re-vendors the files and regenerates `gauge-palettes.gen.ts` and `GaugeColors.g.cs` (`npm run gen:gauge` does only the generation).
+
+`npm run gauge-check` (in `web/`, or `./run.ps1 -Check`) checks that the vendored files and generated output match the pinned commit, runs the kit's contrast check, and fails on literal colours, unknown tokens or the old product name in user-visible strings. `npm run gauge-check -- --axe <dump.dmp>` (or `./run.ps1 -Check <dump.dmp>`) also runs axe over every view, the palette and Help in both themes, with forced colours, and at 1100px with the inspector sheet open, against the built app. There is no CI, so run it before you push.
+
+For live troubleshooting, press **Ctrl+Shift+D** or run **Toggle live diagnostics** from the palette. The panel shows pending RPC calls with elapsed time, worker identity/build information, runtime/DAC lookup and consent events, analysis stages, and errors. It keeps the most recent 300 events in memory, including activity before the panel was opened. **Save log** downloads a local JSON report; it can contain file paths and error messages, but does not retain RPC arguments, heap pages, or dump contents. Close the panel with the same shortcut or Escape.
 
 ## Package
 
@@ -192,7 +198,7 @@ For live troubleshooting, click **Debug** in the status bar or press **Ctrl+Shif
 ./build/package.ps1 -Install   # also installs it (elevated: trusts the dev certificate; otherwise Developer Mode)
 ```
 
-The script creates a self-signed development certificate (`CN=Dump Debugger Dev`) on first run. To ship to other machines, pass a real code-signing certificate with `-CertificatePath` and match its subject in `src/DumpDebugger.Host/Package.appxmanifest`.
+The script creates a self-signed development certificate (`CN=Sagaro Dev`) on first run. To ship to other machines, pass a real code-signing certificate with `-CertificatePath` and match its subject in `src/DumpDebugger.Host/Package.appxmanifest`.
 
 ## Project layout
 

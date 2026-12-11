@@ -135,5 +135,5 @@ Each analyzer ships with authored explanations, a DumpGen scenario and a golden 
 - **Crash dumps from createdump** carry no exception stream, so their crash finding is medium confidence (see R5).
 - **Lock names** fall back to `Object 0x…` when the lock object isn't referenced from an involved stack, a static, or any heap object (rare).
 - **Route templates**: requests are grouped by a normalized path (`/api/orders/{id}`), not the endpoint's declared route pattern.
-- **Context menu** (Pin / Copy / Show in graph) is mouse-only; keyboard users pin with `P` in the inspector.
+- **Context menu** (Pin / Copy / Show in graph) opens with a right-click, Shift+F10 or the context-menu key on any entity link, and is fully keyboard-operable (arrows, Home/End, Enter, Esc). *(Was mouse-only until the Sagaro UI pass, 2026-12-12.)*
 - **Glossary hover** uses the native tooltip rather than the mockup's preview card.
