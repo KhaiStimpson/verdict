@@ -10,7 +10,7 @@ public sealed partial class HostRpcServer
     public RecentsStore Recents => _recents;
 }
 
-/// <summary>Recently opened dumps with their last verdict badge, in %LOCALAPPDATA%\DumpDebugger\recents.json.</summary>
+/// <summary>Recently opened dumps with their last verdict badge, in %LOCALAPPDATA%\Sagaro\Verdict\recents.json.</summary>
 public sealed class RecentsStore
 {
     private const int Max = 20;

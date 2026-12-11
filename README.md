@@ -120,7 +120,14 @@ MCP client (Claude Code, …)  ── Streamable HTTP, 127.0.0.1 + token ── 
 - **DACs are never bundled.** They're resolved from the dump, the machine, an app cache, or (opt-in) the Microsoft symbol server.
 - **The worker aggregates and pages.** Nothing ships a raw heap over the bridge: the UI asks for what's on screen. A compact reverse-reference index (built in parallel, ~3 s for a 2 GB / 12M-object heap) makes referrers and root paths near-instant.
 - **One contract.** `DumpDebugger.Core`'s RPC catalog drives both the host dispatcher and the generated TypeScript types (`web/src/contracts.gen.ts`).
-- **Workspaces.** Opening a dump creates `<dump>.verdict/` next to it (or under `%LOCALAPPDATA%` if that folder isn't writable) with the cached diagnosis, the compare snapshot, and your pins and notes. Reopening is instant.
+- **Workspaces.** Opening a dump creates `<dump>.verdict/` next to it (or under `%LOCALAPPDATA%\Sagaro\Verdict` if that folder isn't writable) with the cached diagnosis, the compare snapshot, and your pins and notes. Reopening is instant. A dump that already has a `<dump>.dumpdebugger/` folder from before the rename keeps using it.
+- **Settings and data.** Settings live in one file, `%LOCALAPPDATA%\Sagaro\Verdict\settings.json` (theme, reduced motion, inspector width, the MCP server and the symbol folders); change them in **Settings** (Ctrl+,). Recents, generated samples, the DAC cache and the WebView2 profile live in the same folder.
+
+## Upgrading from Dump Debugger
+
+Sagaro Verdict is the new name of Dump Debugger. On first run it copies your settings (the MCP server's port, token and options, and your symbol and source folders) into `%LOCALAPPDATA%\Sagaro\Verdict\settings.json`. The theme was kept in the old WebView2 profile, so it carries over only if you ran a build that still used that profile; otherwise it starts at System, which was the old default. Everything else starts fresh: the Home recent list is empty, and generated samples and downloaded DACs are fetched again when needed. Existing `<dump>.dumpdebugger/` workspaces next to your dumps keep working.
+
+The old `%LOCALAPPDATA%\DumpDebugger` folder is neither moved nor deleted. Once you have run Sagaro Verdict, you can delete it. MCP clients configured with the old `dump-debugger` key keep working: they connect by URL and token, which are unchanged. The MSIX package has a new identity (`Sagaro.Verdict`), so uninstall the old Dump Debugger package.
 
 ## Run locally
 

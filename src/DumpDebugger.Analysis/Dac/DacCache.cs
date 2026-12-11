@@ -10,10 +10,13 @@ namespace DumpDebugger.Analysis.Dac;
 /// </summary>
 public static class DacCache
 {
+    /// <summary>%LOCALAPPDATA%\Sagaro\Verdict\DacCache, or under SAGARO_VERDICT_DATA_ROOT when a test sets it.</summary>
     public static string GetCacheDirectory()
     {
-        var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var path = Path.Combine(root, "DumpDebugger", "DacCache");
+        var root = Environment.GetEnvironmentVariable("SAGARO_VERDICT_DATA_ROOT") is { Length: > 0 } overridden
+            ? overridden
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Sagaro", "Verdict");
+        var path = Path.Combine(root, "DacCache");
         Directory.CreateDirectory(path);
         return path;
     }

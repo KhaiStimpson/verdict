@@ -1,11 +1,16 @@
 namespace DumpDebugger.Session;
 
-/// <summary>Per-user locations for state that isn't tied to one dump (recents, WebView2 profile).</summary>
+/// <summary>
+/// Per-user locations for state that isn't tied to one dump: settings.json, recents, generated
+/// samples, fallback workspaces and the WebView2 profile, all under
+/// %LOCALAPPDATA%\Sagaro\Verdict (Sagaro app standard §6). Only settings were carried over from
+/// the pre-Sagaro %LOCALAPPDATA%\DumpDebugger, which is neither moved nor deleted.
+/// </summary>
 public static class AppPaths
 {
     /// <summary>
-    /// Test-only override for <see cref="SettingsRoot"/> (and, from the data-root move, every
-    /// other per-user folder), so screenshot and test runs never touch the user's own settings.
+    /// Test-only override for <see cref="SettingsRoot"/> and <see cref="DataRoot"/>, so screenshot
+    /// and test runs never touch the user's own settings or data.
     /// </summary>
     public const string RootOverrideVariable = "SAGARO_VERDICT_DATA_ROOT";
 
@@ -21,7 +26,8 @@ public static class AppPaths
     public static string SettingsRoot { get; set; } = Override ?? Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Sagaro", "Verdict");
 
-    public static string DataRoot { get; set; } = Override ?? LegacyRoot;
+    public static string DataRoot { get; set; } = Override ?? Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Sagaro", "Verdict");
 
     public static string Ensure(string relative)
     {

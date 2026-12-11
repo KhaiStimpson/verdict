@@ -8,7 +8,7 @@ public sealed partial class HostRpcServer
     /// <summary>
     /// "Generate a sample" on Home: runs the bundled DumpGen (<c>Tools\DumpGen</c> next to the
     /// host, or the repo build in a source checkout) to capture a real dump of a known problem
-    /// into %LOCALAPPDATA%\DumpDebugger\Samples, then the page opens it like any other dump.
+    /// into %LOCALAPPDATA%\Sagaro\Verdict\Samples, then the page opens it like any other dump.
     /// </summary>
     private async Task<GeneratedSample> GenerateSampleAsync(string scenario, CancellationToken ct)
     {
