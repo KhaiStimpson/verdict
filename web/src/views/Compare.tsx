@@ -124,7 +124,7 @@ function CandidateList(props: {
                 <div className="n">
                   {c.fileName}
                   {c.path === props.openPath && (
-                    <span className="pill" style={{ marginLeft: 8 }}>
+                    <span className="g-facts" style={{ marginLeft: 8 }}>
                       open
                     </span>
                   )}
@@ -252,7 +252,7 @@ function CompareResultView({ result }: { result: CompareResult }) {
         )}
         {result.threadGroups.length > 0 && (
           <>
-            <div className="pane-h" style={{ borderTop: '1px solid var(--gauge-line)' }}>
+            <div className="g-pane-h ruled">
               <h2 style={{ fontSize: 13 }}>Thread groups that changed</h2>
             </div>
             {result.threadGroups.map((g, i) => (
@@ -281,9 +281,9 @@ function CompareResultView({ result }: { result: CompareResult }) {
             ))}
           </>
         )}
-        <div className="pane-h" style={{ borderTop: '1px solid var(--gauge-line)' }}>
+        <div className="g-pane-h ruled">
           <h2 style={{ fontSize: 13 }}>Findings</h2>
-          <div className="r">
+          <div className="g-actions">
             <button className="g-btn g-btn--ghost" onClick={() => useCompare.setState({ result: undefined })}>
               Change dumps
             </button>
@@ -293,7 +293,7 @@ function CompareResultView({ result }: { result: CompareResult }) {
           {result.findings.length === 0 && <p className="conf">Neither dump has findings.</p>}
           {result.findings.map((f, i) => (
             <div key={i} className="fdiff">
-              <span className={`pill chg-${f.change}`}>{changeLabel[f.change]}</span>
+              <span className={`g-facts chg-${f.change}`}>{changeLabel[f.change]}</span>
               <Sev severity={f.severity} />
               <span>
                 <Rich text={f.title} />

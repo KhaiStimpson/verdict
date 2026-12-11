@@ -115,7 +115,10 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   inspect(uri) {
-    const { history, index } = get().inspector;
+    const { history, index, open } = get().inspector;
+    // Remember what opened the inspector, so closing it can hand focus back (Std §3).
+    if (!open && typeof document !== 'undefined' && document.activeElement instanceof HTMLElement)
+      inspectorOpener = document.activeElement;
     if (history[index] === uri) {
       set({ inspector: { history, index, open: true } });
       return;
@@ -133,6 +136,12 @@ export const useApp = create<AppState>((set, get) => ({
   },
   closeInspector() {
     set({ inspector: { ...get().inspector, open: false } });
+    const opener = inspectorOpener;
+    inspectorOpener = null;
+    // Back to the row or link that opened it, unless focus has already moved somewhere useful.
+    const active = typeof document !== 'undefined' ? document.activeElement : null;
+    const lost = !active || active === document.body || !!active.closest('.insp');
+    if (lost && opener?.isConnected) opener.focus();
   },
   setPalette(open) {
     set({ paletteOpen: open });
@@ -147,6 +156,8 @@ export const useApp = create<AppState>((set, get) => ({
     set({ error: null });
   },
 }));
+
+let inspectorOpener: HTMLElement | null = null;
 
 export function currentInspectorUri(): string | undefined {
   const { history, index, open } = useApp.getState().inspector;

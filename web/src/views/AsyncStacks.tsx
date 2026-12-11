@@ -3,6 +3,7 @@ import type { AsyncStackGroup } from '../contracts.gen';
 import { Chip } from '../components/Chip';
 import { count } from '../format';
 import { uri } from '../entities';
+import { SidePanel } from '../shell/InspectorColumn';
 import { useRpc } from '../state/queries';
 
 /**
@@ -53,14 +54,18 @@ export function AsyncStacks({ header }: { header: React.ReactNode }) {
           ))}
         </div>
       </div>
-      {current ? <AsyncChain group={current} pending={data?.pending ?? 0} /> : <aside className="insp" />}
+      {current && (
+        <SidePanel label="Async logical stack">
+          <AsyncChain group={current} pending={data?.pending ?? 0} />
+        </SidePanel>
+      )}
     </>
   );
 }
 
 function AsyncChain({ group, pending }: { group: AsyncStackGroup; pending: number }) {
   return (
-    <aside className="insp" aria-label="Async logical stack">
+    <div className="side">
       <div className="ih">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <h3 style={{ fontSize: 16 }}>{count(group.count)} async operations</h3>
@@ -102,6 +107,6 @@ function AsyncChain({ group, pending }: { group: AsyncStackGroup; pending: numbe
           </div>
         </div>
       )}
-    </aside>
+    </div>
   );
 }

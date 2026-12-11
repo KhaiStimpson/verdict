@@ -5,6 +5,7 @@ import { squarify } from '../components/treemap';
 import { shortType } from '../entities';
 import { bytes, count } from '../format';
 import { navigate, useRoute } from '../router';
+import { SidePanel } from '../shell/InspectorColumn';
 import { useRpc } from '../state/queries';
 
 const groupings: { id: HeapGrouping; label: string }[] = [
@@ -41,19 +42,19 @@ export function Memory() {
   return (
     <div className="view on memory">
       <div className="mem-main">
-        <div className="pane-h">
+        <div className="g-pane-h">
           <h2>Managed heap</h2>
           {ov && (
-            <span className="pill">
+            <span className="g-facts">
               {bytes(ov.totalBytes)} · {count(ov.objectCount)} objects
             </span>
           )}
           {summary.data && summary.data.freeBytes > 0 && (
-            <span className="pill" title="Free space between objects (fragmentation)">
+            <span className="g-facts" title="Free space between objects (fragmentation)">
               {bytes(summary.data.freeBytes)} free
             </span>
           )}
-          <div className="r">
+          <div className="g-actions">
             <label className="field-label" htmlFor="type-filter">
               Filter types
             </label>
@@ -126,7 +127,9 @@ export function Memory() {
           {types.data && rows.length === 0 && <div className="empty-row">No types match.</div>}
         </div>
       </div>
-      {selected ? <Instances typeName={selected} /> : <LargestObjects />}
+      <SidePanel label={selected ? 'Instances' : 'Largest objects'}>
+        {selected ? <Instances typeName={selected} /> : <LargestObjects />}
+      </SidePanel>
     </div>
   );
 }
@@ -185,7 +188,7 @@ function Treemap({
 function LargestObjects() {
   const { data, isLoading } = useRpc('heap.largeObjects', {});
   return (
-    <aside className="insp">
+    <div className="side">
       <div className="ih">
         <div className="lbl">Largest objects, identified</div>
         <p style={{ margin: '6px 0 0', color: 'var(--gauge-fg-2)', fontSize: 12.5 }}>
@@ -211,14 +214,14 @@ function LargestObjects() {
           </div>
         </div>
       ))}
-    </aside>
+    </div>
   );
 }
 
 function Instances({ typeName }: { typeName: string }) {
   const { data, isLoading } = useRpc('heap.instances', { typeName, offset: 0, limit: 100 });
   return (
-    <aside className="insp">
+    <div className="side">
       <div className="ih">
         <button className="g-entity g-entity--sans" onClick={() => navigate('memory')}>
           ← Largest objects
@@ -252,6 +255,6 @@ function Instances({ typeName }: { typeName: string }) {
           </div>
         </div>
       ))}
-    </aside>
+    </div>
   );
 }

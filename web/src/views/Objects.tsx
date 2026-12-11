@@ -42,14 +42,14 @@ function ObjectPane({ address }: { address: number }) {
 
   return (
     <div className="scroll obj-left">
-      <div className="pane-h">
+      <div className="g-pane-h">
         <h2 className="obj-title" title={o.identity}>
           {o.identity}
         </h2>
-        <span className="pill">
+        <span className="g-facts">
           {shortType(o.typeName)} · {bytes(o.size)} · {o.generation}
         </span>
-        <div className="r">
+        <div className="g-actions">
           <PinButtons entity={entity} />
         </div>
       </div>
@@ -103,7 +103,7 @@ function ObjectPane({ address }: { address: number }) {
         </div>
       )}
       {o.elements && o.elements.length > 0 && <Elements address={address} length={o.length ?? 0} first={o.elements} />}
-      <div className="pane-h" style={{ borderTop: '1px solid var(--gauge-line)', marginTop: 10 }}>
+      <div className="g-pane-h ruled spaced">
         <h2 style={{ fontSize: 13 }}>Referenced by ({referrers.data?.total ?? '…'})</h2>
       </div>
       <div className="fields">
@@ -247,10 +247,10 @@ function RootPane({ address }: { address: number }) {
 
   return (
     <div className="scroll">
-      <div className="pane-h">
+      <div className="g-pane-h">
         <h2>Why is it alive?</h2>
-        <span className="pill">{mode === 'shortest' ? 'shortest path to a GC root' : 'all paths'}</span>
-        <div className="r">
+        <span className="g-facts">{mode === 'shortest' ? 'shortest path to a GC root' : 'all paths'}</span>
+        <div className="g-actions">
           <div className="g-seg" role="group" aria-label="Paths">
             <button aria-pressed={mode === 'shortest'} onClick={() => setMode('shortest')}>
               Shortest

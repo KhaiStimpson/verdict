@@ -2,11 +2,11 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect } from 'react';
 import { ContextMenuProvider } from './components/ContextMenu';
 import { refFor } from './entities';
-import { Inspector } from './inspector/Inspector';
 import { rpc } from './rpc/client';
 import { fileName } from './format';
 import { dumpFreeViews, navigate, productName, useRoute, viewChords, viewLabels, type View } from './router';
 import { Help } from './shell/Help';
+import { InspectorColumn } from './shell/InspectorColumn';
 import { Palette } from './shell/Palette';
 import { Rail } from './shell/Rail';
 import { StatusBar } from './shell/StatusBar';
@@ -41,13 +41,9 @@ export function App() {
   );
 }
 
-/** Views with their own docked inspector column; elsewhere it slides over the right edge. */
-const docksInspector: View[] = ['diagnosis', 'threads'];
-
 function Shell() {
   const { view } = useRoute();
   const dump = useApp((s) => s.dump);
-  const inspectorOpen = useApp((s) => s.inspector.open);
   useGlobalKeys();
 
   useEffect(() => {
@@ -88,8 +84,9 @@ function Shell() {
           <h1 className="g-sr-only">
             {productName} · {viewLabels[view]}
           </h1>
-          <CurrentView view={view} />
-          {inspectorOpen && !docksInspector.includes(view) && <Inspector docked />}
+          <InspectorColumn>
+            <CurrentView view={view} />
+          </InspectorColumn>
         </main>
       </div>
       <StatusBar />

@@ -4,7 +4,8 @@ import { Chip } from '../components/Chip';
 import { plain, Rich } from '../components/Rich';
 import { Conf, Sev, toneColor } from '../components/Sev';
 import { refFor, uri } from '../entities';
-import { Inspector, useWaitGraph } from '../inspector/Inspector';
+import { useWaitGraph } from '../inspector/Inspector';
+import { SidePanel } from '../shell/InspectorColumn';
 import { navigate } from '../router';
 import { usePins } from '../state/pins';
 import { useApp } from '../state/store';
@@ -21,7 +22,6 @@ const symptoms: { id: Symptom | 'all'; label: string }[] = [
 /** What's wrong, and what do I do? Verdict → evidence → raw, top to bottom (P1). */
 export function Diagnosis() {
   const diagnosis = useApp((s) => s.diagnosis);
-  const inspectorOpen = useApp((s) => s.inspector.open);
   const inspected = useApp((s) => (s.inspector.open ? s.inspector.history[s.inspector.index] : undefined));
   const [symptom, setSymptom] = useState<Symptom | 'all'>('all');
   const [open, setOpen] = useState<Set<string> | null>(null);
@@ -153,8 +153,10 @@ export function Diagnosis() {
             />
           ))}
         </div>
+        <SidePanel label="Deadlock, requests and pins">
+          <Side />
+        </SidePanel>
       </div>
-      {inspectorOpen ? <Inspector docked /> : <Side />}
     </div>
   );
 }
@@ -282,7 +284,7 @@ function Side() {
   const cycle = graph.data?.cycles[0];
 
   return (
-    <aside className="side">
+    <div className="side">
       {cycle && graph.data && (
         <div className="blk">
           <div className="lbl">The deadlock at a glance</div>
@@ -321,7 +323,7 @@ function Side() {
           </div>
         ))}
       </div>
-    </aside>
+    </div>
   );
 }
 

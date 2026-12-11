@@ -4,6 +4,7 @@ import { refFor } from '../entities';
 import { buildReport, defaultSections, type ReportSections } from '../report/report';
 import { rpc } from '../rpc/client';
 import { navigate, useRoute } from '../router';
+import { SidePanel } from '../shell/InspectorColumn';
 import { usePins } from '../state/pins';
 import { useRpc } from '../state/queries';
 import { useApp } from '../state/store';
@@ -21,7 +22,10 @@ const toggles: { key: keyof ReportSections; label: string }[] = [
 // The export theme is remembered for this session only; a new session starts at Light.
 let sessionExportTheme: ThemeName = 'light';
 
-/** How do I hand this off? Pins and notes on the left, the exact export previewed on the right. */
+/**
+ * How do I hand this off? The exact export previewed as the working surface, with what to
+ * include, pins and notes, and the exports in the shared right-hand column.
+ */
 export function Report() {
   const diagnosis = useApp((s) => s.diagnosis);
   const pins = usePins();
@@ -98,86 +102,88 @@ export function Report() {
   return (
     <div className="view on report">
       <h2 className="g-sr-only">Incident report</h2>
-      <aside className="side" style={{ borderLeft: 0, borderRight: '1px solid var(--gauge-line)' }}>
-        <div className="blk">
-          <div className="lbl">Include</div>
-          {toggles.map((t) => (
-            <label key={t.key} className="check">
-              <input
-                type="checkbox"
-                checked={sections[t.key]}
-                onChange={(e) => setSections({ ...sections, [t.key]: e.target.checked })}
-              />{' '}
-              {t.label}
-            </label>
-          ))}
-        </div>
-        <div className="blk">
-          <div className="lbl">Pins &amp; notes</div>
-          {pins.pins.length === 0 && (
-            <p className="conf" style={{ margin: '6px 0 0' }}>
-              Nothing pinned yet. Pin threads, locks, objects or findings (right-click a chip, or press{' '}
-              <span className="g-kbd">P</span> in the inspector) and add a note: they show up here and in the report.
-            </p>
-          )}
-          {pins.pins.map((p) => {
-            const entity = refFor(p.uri, [{ uri: p.uri, kind: p.kind, label: p.label, detail: null }]);
-            return (
-              <div className="pin col" key={p.uri}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Chip entity={entity} />
-                  <button
-                    className="g-btn g-btn--ghost"
-                    style={{ marginLeft: 'auto', padding: '1px 6px' }}
-                    onClick={() => pins.unpin(p.uri)}
-                    aria-label={`Unpin ${p.label}`}
-                  >
-                    ✕
-                  </button>
-                </div>
-                <textarea
-                  className="g-field note-field"
-                  defaultValue={p.note}
-                  placeholder="Add a note…"
-                  onBlur={(e) => e.target.value !== p.note && pins.setNote(entity, e.target.value)}
-                  aria-label={`Note for ${p.label}`}
-                />
-              </div>
-            );
-          })}
-        </div>
-        <div className="blk">
-          <div className="lbl" id="export-theme-label">
-            Export theme
-          </div>
-          <div className="g-seg export-theme" role="group" aria-labelledby="export-theme-label">
-            {(['light', 'dark'] as const).map((t) => (
-              <button key={t} aria-pressed={exportTheme === t} onClick={() => setExportTheme(t)}>
-                {t === 'light' ? 'Light' : 'Dark'}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="blk" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="g-btn g-btn--primary" onClick={() => save('markdown')}>
-            Export Markdown
-          </button>
-          <button className="g-btn" onClick={() => save('html')}>
-            Export HTML
-          </button>
-          <button className="g-btn g-btn--ghost" onClick={copyMarkdown}>
-            Copy Markdown
-          </button>
-          {status && (
-            <p className="conf" style={{ margin: '4px 0 0', wordBreak: 'break-all' }} role="status">
-              {status}
-            </p>
-          )}
-        </div>
-      </aside>
       <div className="report-preview">
         <iframe title="Report preview" srcDoc={report.html} sandbox="" />
       </div>
+      <SidePanel label="Report options">
+        <div className="side">
+          <div className="blk">
+            <div className="lbl">Include</div>
+            {toggles.map((t) => (
+              <label key={t.key} className="check">
+                <input
+                  type="checkbox"
+                  checked={sections[t.key]}
+                  onChange={(e) => setSections({ ...sections, [t.key]: e.target.checked })}
+                />{' '}
+                {t.label}
+              </label>
+            ))}
+          </div>
+          <div className="blk">
+            <div className="lbl">Pins &amp; notes</div>
+            {pins.pins.length === 0 && (
+              <p className="conf" style={{ margin: '6px 0 0' }}>
+                Nothing pinned yet. Pin threads, locks, objects or findings (right-click a chip, or press{' '}
+                <span className="g-kbd">P</span> in the inspector) and add a note: they show up here and in the report.
+              </p>
+            )}
+            {pins.pins.map((p) => {
+              const entity = refFor(p.uri, [{ uri: p.uri, kind: p.kind, label: p.label, detail: null }]);
+              return (
+                <div className="pin col" key={p.uri}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Chip entity={entity} />
+                    <button
+                      className="g-btn g-btn--ghost"
+                      style={{ marginLeft: 'auto', padding: '1px 6px' }}
+                      onClick={() => pins.unpin(p.uri)}
+                      aria-label={`Unpin ${p.label}`}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <textarea
+                    className="g-field note-field"
+                    defaultValue={p.note}
+                    placeholder="Add a note…"
+                    onBlur={(e) => e.target.value !== p.note && pins.setNote(entity, e.target.value)}
+                    aria-label={`Note for ${p.label}`}
+                  />
+                </div>
+              );
+            })}
+          </div>
+          <div className="blk">
+            <div className="lbl" id="export-theme-label">
+              Export theme
+            </div>
+            <div className="g-seg export-theme" role="group" aria-labelledby="export-theme-label">
+              {(['light', 'dark'] as const).map((t) => (
+                <button key={t} aria-pressed={exportTheme === t} onClick={() => setExportTheme(t)}>
+                  {t === 'light' ? 'Light' : 'Dark'}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="blk" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button className="g-btn g-btn--primary" onClick={() => save('markdown')}>
+              Export Markdown
+            </button>
+            <button className="g-btn" onClick={() => save('html')}>
+              Export HTML
+            </button>
+            <button className="g-btn g-btn--ghost" onClick={copyMarkdown}>
+              Copy Markdown
+            </button>
+            {status && (
+              <p className="conf" style={{ margin: '4px 0 0', wordBreak: 'break-all' }} role="status">
+                {status}
+              </p>
+            )}
+          </div>
+        </div>
+      </SidePanel>
     </div>
   );
 }

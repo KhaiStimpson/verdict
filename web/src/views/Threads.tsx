@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ThreadGroup, ThreadGrouping, ThreadStateFilter } from '../contracts.gen';
 import { StatePill } from '../components/Sev';
 import { threadIdOf, uri } from '../entities';
-import { Inspector } from '../inspector/Inspector';
 import { useRpc } from '../state/queries';
 import { AsyncStacks } from './AsyncStacks';
 import { useApp } from '../state/store';
@@ -82,9 +81,9 @@ export function Threads() {
 
   const threadsShown = groups.reduce((n, g) => n + g.count, 0);
   const header = (
-    <div className="pane-h">
+    <div className="g-pane-h">
       <h2>Threads</h2>
-      <span className="pill">
+      <span className="g-facts">
         {threadsShown} thread{threadsShown === 1 ? '' : 's'} · {groups.length} {groupBy === 'flat' ? 'rows' : 'groups'}
       </span>
       <label className="field-label" htmlFor="thread-filter">
@@ -97,7 +96,7 @@ export function Threads() {
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />
-      <div className="r">
+      <div className="g-actions">
         <div className="g-seg" role="group" aria-label="Grouping">
           {groupings.map((g) => (
             <button
@@ -183,8 +182,6 @@ export function Threads() {
           {data && groups.length === 0 && <div className="empty-row">No threads match.</div>}
         </div>
       </div>
-      <Inspector docked />
-      {!inspector.open && <aside className="insp" />}
     </div>
   );
 }

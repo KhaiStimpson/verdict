@@ -4,7 +4,8 @@
 //
 // plan.json: { "dump": "../fixtures/x.dmp", "size": [1480, 920], "steps": [
 //   { "wait": "selector" } | { "hash": "#/threads" } | { "click": "selector" } |
-//   { "eval": "js expression" } | { "key": "Control+k" } | { "sleep": 500 } | { "shot": "name" } ] }
+//   { "eval": "js expression" } | { "key": "Control+k" } | { "sleep": 500 } | { "shot": "name" } |
+//   { "viewport": [1100, 920] } (emulate a window size; null restores the real one) ] }
 //
 // Screenshots land in web/shots/<name>.png. The host is launched with --cdp and killed at the end.
 import { spawn } from 'node:child_process';
@@ -64,6 +65,13 @@ while (!page) {
   if (!page) await new Promise((r) => setTimeout(r, 200));
 }
 
+// Page errors always, and console messages with plan.console, so a broken page says why.
+page.on('pageerror', (e) => console.log(`page error: ${e.message}`));
+if (plan.console) {
+  page.on('console', (m) => console.log(`console.${m.type()}: ${m.text()}`));
+  page.on('requestfailed', (r) => console.log(`request failed: ${r.url()}`));
+}
+
 mkdirSync(join(webRoot, 'shots'), { recursive: true });
 try {
   for (const step of plan.steps) {
@@ -84,6 +92,14 @@ try {
       writeFileSync(join(webRoot, 'shots', `axe-${step.axe}.json`), JSON.stringify(result, null, 2));
       console.log(`axe ${step.axe}: ${result.length} violation type(s)`);
       for (const v of result) console.log(`   [${v.impact}] ${v.id} ×${v.nodes}: ${v.help} — ${v.targets.join(' | ')}`);
+    }
+    if (step.viewport !== undefined) {
+      if (step.viewport) await page.setViewportSize({ width: step.viewport[0], height: step.viewport[1] });
+      else {
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Emulation.clearDeviceMetricsOverride');
+        await cdp.detach();
+      }
     }
     if (step.key) await page.keyboard.press(step.key);
     if (step.type) await page.keyboard.type(step.type);

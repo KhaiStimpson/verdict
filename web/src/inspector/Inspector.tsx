@@ -14,7 +14,7 @@ import { StackView } from './StackView';
  * The shared right-hand inspector. Any chip anywhere opens its entity here instead of
  * navigating away; Alt+←/→ walk the history.
  */
-export function Inspector({ docked = false }: { docked?: boolean }) {
+export function Inspector() {
   const { history, index, open } = useApp((s) => s.inspector);
   const back = useApp((s) => s.back);
   const forward = useApp((s) => s.forward);
@@ -30,10 +30,9 @@ export function Inspector({ docked = false }: { docked?: boolean }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [back, forward]);
 
-  if (!open || !current) return null;
-
+  // Kept mounted and toggled with hidden, so it slides in with the Gauge panel motion.
   return (
-    <aside className={`insp ${docked ? '' : 'overlay'}`} aria-label="Inspector">
+    <aside className="insp g-panel" aria-label="Inspector" hidden={!open || !current}>
       <div className="insp-nav">
         <button
           className="g-btn g-btn--ghost"
@@ -53,7 +52,7 @@ export function Inspector({ docked = false }: { docked?: boolean }) {
         >
           →
         </button>
-        <span className="crumb">{fallbackLabel(current)}</span>
+        <span className="crumb">{current ? fallbackLabel(current) : ''}</span>
         <button
           className="g-btn g-btn--ghost"
           style={{ marginLeft: 'auto' }}
@@ -63,7 +62,7 @@ export function Inspector({ docked = false }: { docked?: boolean }) {
           ✕
         </button>
       </div>
-      <EntityBody key={current} entityUri={current} />
+      {current && <EntityBody key={current} entityUri={current} />}
     </aside>
   );
 }
