@@ -29,7 +29,8 @@ public sealed partial class MainWindow : Window, IHostPlatform
     private const int MinWidth = 960;
     private const int MinHeight = 600;
 
-    private readonly Windows.UI.ViewManagement.AccessibilitySettings _accessibility = new();
+    // Raised when Windows colours change, including turning a contrast theme on or off.
+    private readonly Windows.UI.ViewManagement.UISettings _uiSettings = new();
     private ElementTheme _theme = ElementTheme.Dark;
     private AppTheme _appTheme = AppTheme.Dark;
 
@@ -56,7 +57,7 @@ public sealed partial class MainWindow : Window, IHostPlatform
             ApplyMinimumSize();
             Root.XamlRoot.Changed += (_, _) => ApplyMinimumSize();
         };
-        _accessibility.HighContrastChanged += (_, _) => DispatcherQueue.TryEnqueue(() => ApplyTheme(_appTheme));
+        _uiSettings.ColorValuesChanged += (_, _) => DispatcherQueue.TryEnqueue(() => ApplyTheme(_appTheme));
 
         _server = new HostRpcServer(this, SendToWebAsync, new HostRpcServerOptions(options.StartupDumpPath));
 
@@ -253,9 +254,9 @@ public sealed partial class MainWindow : Window, IHostPlatform
         Root.RequestedTheme = _theme;
         var bar = AppWindow.TitleBar;
 
-        if (_accessibility.HighContrast)
+        if (NativeMethods.IsHighContrastOn())
         {
-            var window = new Windows.UI.ViewManagement.UISettings().UIElementColor(Windows.UI.ViewManagement.UIElementType.Window);
+            var window = _uiSettings.UIElementColor(Windows.UI.ViewManagement.UIElementType.Window);
             Root.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(window);
             Web.DefaultBackgroundColor = window;
             bar.ButtonForegroundColor = null;
