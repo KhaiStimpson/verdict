@@ -6,6 +6,7 @@
 //   1. drift      vendored kit files match GAUGE_COMMIT; generated files match a fresh generation
 //   2. contrast   the kit's check-contrast.py against the vendored tokens.json
 //   4. tokens     every var(--gauge-…) exists in theme.css; no other custom properties are read
+//   6. names      no pre-Sagaro product name ("Dump Debugger") where a user can see it
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -112,7 +113,39 @@ function tokens() {
   }
 }
 
-const steps = { drift, contrast, tokens };
+// ---- 6. old names --------------------------------------------------------------------------
+// User-visible strings live in the web app, the XAML and manifest, and the host, session and MCP
+// code (server name, tool descriptions, errors). Internal identifiers (C# namespaces, the
+// virtual host name, deprecated aliases kept on purpose) are allowed.
+const OLD_NAME = /Dump Debugger|dump-?debugger/i;
+const NAME_ALLOWED = [
+  /\bDumpDebugger\b/g, // C# namespaces, projects and assemblies (not user-visible)
+  /\bDUMPDEBUGGER_[A-Z0-9_]+/g, // environment variables users may have set
+  /app\.dumpdebugger\.local/g, // the WebView's virtual host name
+  /dump-debugger-web/g, // the npm package name
+  /dump-debugger-fixture-object/g, // data inside a generated fixture dump
+];
+function names() {
+  const roots = [
+    ...walk(join(repoRoot, 'src'), (p) => /\.(cs|xaml|appxmanifest)$/.test(p)).filter(
+      (p) => !p.includes(`${'DumpDebugger.Tests'}`) && !p.endsWith('.g.cs'),
+    ),
+    ...webSources(['.ts', '.tsx', '.css']),
+    join(webRoot, 'index.html'),
+  ];
+  for (const file of roots) {
+    readFileSync(file, 'utf8')
+      .split(/\r?\n/)
+      .forEach((line, i) => {
+        // A line that names an old identifier on purpose says so.
+        if (/[Dd]eprecated|pre-Sagaro/.test(line)) return;
+        const rest = NAME_ALLOWED.reduce((s, re) => s.replace(re, ''), line);
+        if (OLD_NAME.test(rest)) fail('names', `${rel(file)}:${i + 1} ${line.trim().slice(0, 100)}`);
+      });
+  }
+}
+
+const steps = { drift, contrast, tokens, names };
 for (const [name, run] of Object.entries(steps)) {
   const before = failures.length;
   run();

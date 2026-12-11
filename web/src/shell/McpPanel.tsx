@@ -4,12 +4,12 @@ import { rpc } from '../rpc/client';
 
 /** The one-line command that registers the server with Claude Code. */
 export const claudeCommand = (s: Pick<McpStatus, 'url' | 'token'>) =>
-  `claude mcp add --transport http dump-debugger ${s.url} --header "Authorization: Bearer ${s.token}"`;
+  `claude mcp add --transport http sagaro-verdict ${s.url} --header "Authorization: Bearer ${s.token}"`;
 
 /** The `mcpServers` entry most other MCP clients accept. */
 export const jsonConfig = (s: Pick<McpStatus, 'url' | 'token'>) =>
   JSON.stringify(
-    { mcpServers: { 'dump-debugger': { type: 'http', url: s.url, headers: { Authorization: `Bearer ${s.token}` } } } },
+    { mcpServers: { 'sagaro-verdict': { type: 'http', url: s.url, headers: { Authorization: `Bearer ${s.token}` } } } },
     null,
     2,
   );

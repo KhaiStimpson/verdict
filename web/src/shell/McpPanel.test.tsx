@@ -16,14 +16,14 @@ const status: McpStatus = {
 describe('MCP client configuration', () => {
   it('gives Claude Code the URL and the token as a bearer header', () => {
     expect(claudeCommand(status)).toBe(
-      'claude mcp add --transport http dump-debugger http://127.0.0.1:47600/mcp --header "Authorization: Bearer tok_123"',
+      'claude mcp add --transport http sagaro-verdict http://127.0.0.1:47600/mcp --header "Authorization: Bearer tok_123"',
     );
   });
 
   it('gives other clients an mcpServers entry', () => {
     expect(JSON.parse(jsonConfig(status))).toEqual({
       mcpServers: {
-        'dump-debugger': {
+        'sagaro-verdict': {
           type: 'http',
           url: 'http://127.0.0.1:47600/mcp',
           headers: { Authorization: 'Bearer tok_123' },

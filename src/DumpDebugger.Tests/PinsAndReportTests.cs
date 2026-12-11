@@ -32,7 +32,7 @@ public class PinsAndReportTests
             var restored = await bridge.CallAsync<List<Pin>>("pins.list");
             Assert.Equal(2, restored.Count);
             Assert.Equal("Line 118, lock taken inside foreach.", restored.Single(p => p.Uri == "thread/47").Note);
-            Assert.True(File.Exists(Path.Combine(dump + ".dumpdebugger", "pins.json")));
+            Assert.True(File.Exists(Path.Combine(dump + Workspace.SidecarExtension, "pins.json")));
         }
     }
 

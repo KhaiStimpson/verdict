@@ -6,7 +6,7 @@ export type ThemePreference = 'system' | 'light' | 'dark';
 
 export const themeLabels: Record<ThemePreference, string> = { system: 'System', light: 'Light', dark: 'Dark' };
 
-const KEY = 'dumpdebugger.theme';
+const KEY = 'dumpdebugger.theme'; // pre-Sagaro storage key
 
 const systemQuery = () =>
   typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;

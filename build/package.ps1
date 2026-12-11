@@ -1,12 +1,12 @@
 <#
 .SYNOPSIS
-  Builds a signed MSIX of Dump Debugger: the web app, the host, self-contained x64 and x86
+  Builds a signed MSIX of Sagaro Verdict: the web app, the host, self-contained x64 and x86
   workers, and the sample generator. The package needs no .NET or Windows App SDK install.
 
 .PARAMETER CertificatePath
   A .pfx to sign with. Its subject must match the Publisher in
   src/DumpDebugger.Host/Package.appxmanifest. When omitted, a self-signed development
-  certificate (CN=Dump Debugger Dev) is created once and reused from artifacts/signing.
+  certificate (CN=Sagaro Dev) is created once and reused from artifacts/signing.
 
 .PARAMETER Install
   After building, trusts the development certificate for the current user and installs the
@@ -17,7 +17,7 @@
 #>
 param(
     [string]$CertificatePath,
-    [string]$CertificatePassword = 'dump-debugger-dev',
+    [string]$CertificatePassword = 'sagaro-dev',
     [string]$Configuration = 'Release',
     [switch]$Install
 )
@@ -53,15 +53,15 @@ $thumbprint = $null
 if (-not $CertificatePath) {
     $signing = Join-Path $artifacts 'signing'
     New-Item -ItemType Directory -Force $signing | Out-Null
-    $CertificatePath = Join-Path $signing 'dump-debugger-dev.pfx'
+    $CertificatePath = Join-Path $signing 'sagaro-dev.pfx'
     if (-not (Test-Path $CertificatePath)) {
-        $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Dump Debugger Dev' `
-            -KeyUsage DigitalSignature -FriendlyName 'Dump Debugger development signing' `
+        $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Sagaro Dev' `
+            -KeyUsage DigitalSignature -FriendlyName 'Sagaro development signing' `
             -CertStoreLocation 'Cert:\CurrentUser\My' `
             -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
         $secure = ConvertTo-SecureString $CertificatePassword -AsPlainText -Force
         Export-PfxCertificate -Cert $cert -FilePath $CertificatePath -Password $secure | Out-Null
-        Export-Certificate -Cert $cert -FilePath (Join-Path $signing 'dump-debugger-dev.cer') | Out-Null
+        Export-Certificate -Cert $cert -FilePath (Join-Path $signing 'sagaro-dev.cer') | Out-Null
         Write-Host "Created development certificate $CertificatePath"
     }
 }
@@ -89,7 +89,7 @@ Write-Host "Signed by: $($signature.SignerCertificate.Subject) [$($signature.Sta
 
 if ($Install) {
     Step 'Install'
-    $cer = Join-Path $artifacts 'signing/dump-debugger-dev.cer'
+    $cer = Join-Path $artifacts 'signing/sagaro-dev.cer'
     $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     $devMode = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' -ErrorAction SilentlyContinue).AllowDevelopmentWithoutDevLicense -eq 1
     if ($admin) {
@@ -102,7 +102,7 @@ if ($Install) {
         # without trusting the certificate). Same files, same package identity.
         $layout = Join-Path $artifacts 'msix-layout'
         Remove-Item -Recurse -Force $layout -ErrorAction SilentlyContinue
-        $zip = Join-Path $env:TEMP 'dump-debugger.zip'
+        $zip = Join-Path $env:TEMP 'sagaro-verdict.zip'
         Copy-Item $msix.FullName $zip -Force
         Expand-Archive $zip -DestinationPath $layout -Force
         Remove-Item (Join-Path $layout 'AppxSignature.p7x'), (Join-Path $layout 'AppxBlockMap.xml'), (Join-Path $layout '[Content_Types].xml') -ErrorAction SilentlyContinue
@@ -112,5 +112,5 @@ if ($Install) {
         throw "Installing needs either an elevated prompt (to trust $cer machine-wide) or Developer Mode (Settings > System > For developers)."
     }
 
-    Get-AppxPackage -Name 'DumpDebugger' | Select-Object Name, Version, InstallLocation | Format-List
+    Get-AppxPackage -Name 'Sagaro.Verdict' | Select-Object Name, Version, InstallLocation | Format-List
 }

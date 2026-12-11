@@ -48,7 +48,7 @@ function LiveDiagnostics() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `dump-debugger-diagnostics-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+    link.download = `sagaro-verdict-diagnostics-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };

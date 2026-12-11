@@ -101,7 +101,7 @@ Then ask, for example, *"Use dump-debugger to find out why this process hung"*.
 | `compare_dumps` | Baseline vs. current: what grew, leak suspects and the root holding them |
 | `list_dumps`, `open_dump`, `close_dump` | The app's dump is `app`; an agent can open up to three more by path without changing what the app shows |
 
-- **Read-only.** Agents can't pin, export reports or generate samples. Dumps they open get the same `<dump>.dumpdebugger/` cache as the app's, and don't appear in recents.
+- **Read-only.** Agents can't pin, export reports or generate samples. Dumps they open get the same `<dump>.verdict/` cache as the app's, and don't appear in recents.
 - **Off by default, local only.** Nothing listens until you turn it on (the choice is then remembered). The server binds to `127.0.0.1`, requires the bearer token on every request, and rejects anything a web page could send (an `Origin` header or a foreign `Host`). The token is stored encrypted for your Windows user; **Regenerate token** locks out whoever has the old one.
 - **Dump contents are data.** Tool output includes strings from the dumped process's memory, which can hold secrets and customer data, and which the server labels as untrusted so an agent reports them without acting on them. Only connect agents you'd let read the dump.
 - **DACs.** A dump an agent opens whose runtime has no matching DAC on the machine fails with an explanation. **Allow DAC downloads for dumps agents open** lets those be fetched from the Microsoft symbol server without a prompt.
@@ -120,7 +120,7 @@ MCP client (Claude Code, …)  ── Streamable HTTP, 127.0.0.1 + token ── 
 - **DACs are never bundled.** They're resolved from the dump, the machine, an app cache, or (opt-in) the Microsoft symbol server.
 - **The worker aggregates and pages.** Nothing ships a raw heap over the bridge: the UI asks for what's on screen. A compact reverse-reference index (built in parallel, ~3 s for a 2 GB / 12M-object heap) makes referrers and root paths near-instant.
 - **One contract.** `DumpDebugger.Core`'s RPC catalog drives both the host dispatcher and the generated TypeScript types (`web/src/contracts.gen.ts`).
-- **Workspaces.** Opening a dump creates `<dump>.dumpdebugger/` next to it (or under `%LOCALAPPDATA%` if that folder isn't writable) with the cached diagnosis, the compare snapshot, and your pins and notes. Reopening is instant.
+- **Workspaces.** Opening a dump creates `<dump>.verdict/` next to it (or under `%LOCALAPPDATA%` if that folder isn't writable) with the cached diagnosis, the compare snapshot, and your pins and notes. Reopening is instant.
 
 ## Run locally
 

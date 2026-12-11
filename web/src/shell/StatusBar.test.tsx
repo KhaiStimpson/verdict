@@ -18,7 +18,7 @@ const running = {
 
 describe('StatusBar analysis status', () => {
   beforeEach(() => {
-    state = { dump: { workspacePath: 'C:/d/w3wp.dmp.dumpdebugger' } as State['dump'], diagnosis: running };
+    state = { dump: { workspacePath: 'C:/d/w3wp.dmp.verdict' } as State['dump'], diagnosis: running };
   });
 
   it('shows the running stage while analysis streams', () => {

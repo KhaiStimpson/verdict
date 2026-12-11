@@ -83,7 +83,7 @@ export class RpcClient {
     const bridge = this.bridge;
     if (!bridge) {
       recordEvent('rpc', method, 'WebView2 bridge is not connected', true);
-      return Promise.reject(new RpcError({ code: -32002, message: 'Not running inside the Dump Debugger host.' }));
+      return Promise.reject(new RpcError({ code: -32002, message: 'Not running inside Sagaro Verdict.' }));
     }
 
     const id = `w${this.nextId++}`;

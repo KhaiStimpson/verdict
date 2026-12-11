@@ -37,7 +37,7 @@ export function Titlebar() {
 
   const atHome = view === 'home' || (view === 'analyzing' && !dump);
   const name =
-    view === 'compare' ? 'Compare · 2 dumps' : atHome || !dump ? 'Dump Debugger' : fileName(dump.metadata.dumpPath);
+    view === 'compare' ? 'Compare · 2 dumps' : atHome || !dump ? 'Verdict' : fileName(dump.metadata.dumpPath);
   const md = dump?.metadata;
 
   return (

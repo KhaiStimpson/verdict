@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Builds what's out of date and starts Dump Debugger.
+  Builds what's out of date and starts Sagaro Verdict.
 
 .DESCRIPTION
   Does the "Run locally" steps from the README in one go:

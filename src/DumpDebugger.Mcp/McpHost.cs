@@ -134,8 +134,8 @@ public sealed class McpHost : IMcpControl, IAsyncDisposable
             {
                 options.ServerInfo = new Implementation
                 {
-                    Name = "dump-debugger",
-                    Title = "Dump Debugger",
+                    Name = "sagaro-verdict",
+                    Title = "Sagaro Verdict",
                     Version = typeof(McpHost).Assembly.GetName().Version?.ToString(3) ?? "0.0.0",
                 };
                 options.ServerInstructions = DumpTools.Instructions;
@@ -195,7 +195,7 @@ public sealed class McpHost : IMcpControl, IAsyncDisposable
             || (host != $"127.0.0.1:{settings.Port}" && host != $"localhost:{settings.Port}"))
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
-            await context.Response.WriteAsync("Dump Debugger's MCP server only accepts local, non-browser clients.").ConfigureAwait(false);
+            await context.Response.WriteAsync("Sagaro Verdict's MCP server only accepts local, non-browser clients.").ConfigureAwait(false);
             return;
         }
 
@@ -206,7 +206,7 @@ public sealed class McpHost : IMcpControl, IAsyncDisposable
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             context.Response.Headers.WWWAuthenticate = "Bearer";
-            await context.Response.WriteAsync("Missing or wrong bearer token. Copy the current one from the MCP panel in Dump Debugger.").ConfigureAwait(false);
+            await context.Response.WriteAsync("Missing or wrong bearer token. Copy the current one from Settings > MCP server in Sagaro Verdict.").ConfigureAwait(false);
             return;
         }
 

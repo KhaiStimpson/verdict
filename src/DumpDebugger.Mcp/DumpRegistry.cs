@@ -86,7 +86,7 @@ public sealed class DumpRegistry : IAsyncDisposable
             return open.FirstOrDefault(h => h.IsApp)
                 ?? (open.Count == 1 ? open[0] : null)
                 ?? throw new McpException(open.Count == 0
-                    ? "No dump is open. Open one in the Dump Debugger app, or call open_dump with the path to a .dmp file."
+                    ? "No dump is open. Open one in the Sagaro Verdict app, or call open_dump with the path to a .dmp file."
                     : $"Several dumps are open and none is the app's; pass `dump` as one of: {string.Join(", ", open.Select(h => h.Id))}.");
         }
 
@@ -154,7 +154,7 @@ public sealed class DumpRegistry : IAsyncDisposable
         var handle = Resolve(dump);
         if (handle.IsApp)
         {
-            throw new McpException("That dump is open in the Dump Debugger app and stays under the user's control; it can't be closed from here.");
+            throw new McpException("That dump is open in the Sagaro Verdict app and stays under the user's control; it can't be closed from here.");
         }
 
         lock (_agent)

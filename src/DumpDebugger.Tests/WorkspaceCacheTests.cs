@@ -52,6 +52,47 @@ public class WorkspaceCacheTests
     }
 
     [Fact]
+    public void A_fresh_dump_gets_a_verdict_sidecar()
+    {
+        using var dir = new TempDirectory();
+        var dump = Path.Combine(dir.Path, "w3wp.dmp");
+        File.WriteAllText(dump, "not a real dump");
+
+        var workspace = Workspace.For(dump);
+
+        Assert.Equal(dump + ".verdict", workspace.Directory);
+        Assert.False(Directory.Exists(dump + ".dumpdebugger"));
+    }
+
+    [Fact]
+    public void An_existing_dumpdebugger_sidecar_is_reused_unmoved()
+    {
+        using var dir = new TempDirectory();
+        var dump = Path.Combine(dir.Path, "w3wp.dmp");
+        File.WriteAllText(dump, "not a real dump");
+        var legacy = Directory.CreateDirectory(dump + ".dumpdebugger").FullName;
+        File.WriteAllText(Path.Combine(legacy, "pins.json"), "[]");
+
+        var workspace = Workspace.For(dump);
+
+        Assert.Equal(legacy, workspace.Directory);
+        Assert.True(File.Exists(Path.Combine(legacy, "pins.json")));
+        Assert.False(Directory.Exists(dump + ".verdict"));
+    }
+
+    [Fact]
+    public void A_dump_with_both_sidecars_uses_the_verdict_one()
+    {
+        using var dir = new TempDirectory();
+        var dump = Path.Combine(dir.Path, "w3wp.dmp");
+        File.WriteAllText(dump, "not a real dump");
+        Directory.CreateDirectory(dump + ".dumpdebugger");
+        Directory.CreateDirectory(dump + ".verdict");
+
+        Assert.Equal(dump + ".verdict", Workspace.For(dump).Directory);
+    }
+
+    [Fact]
     public void A_diagnosis_from_other_runtimes_is_not_reused_and_pins_survive()
     {
         using var dir = new TempDirectory();
