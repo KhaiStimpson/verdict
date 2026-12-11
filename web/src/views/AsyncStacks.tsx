@@ -40,7 +40,7 @@ export function AsyncStacks({ header }: { header: React.ReactNode }) {
               <span className="cnt">{count(g.count)}</span>
               <span
                 className="frame"
-                style={g.firstAppFrame ? undefined : { color: 'var(--fg-3)' }}
+                style={g.firstAppFrame ? undefined : { color: 'var(--gauge-fg-3)' }}
                 title={g.frames.join(' ← ')}
               >
                 {g.firstAppFrame ?? g.frames[0]}

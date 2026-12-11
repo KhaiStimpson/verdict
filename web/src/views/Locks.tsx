@@ -174,7 +174,7 @@ function ExplainCard({ graph, cycleIndex }: { graph: WaitGraph; cycleIndex: numb
       <h3 style={{ margin: '10px 0 6px', fontSize: 15 }}>
         {cycle.threads.length === 2 ? 'Lock-order inversion' : `${cycle.threads.length}-thread lock cycle`}
       </h3>
-      <p style={{ margin: 0, color: 'var(--fg-2)', fontSize: 13 }}>
+      <p style={{ margin: 0, color: 'var(--gauge-fg-2)', fontSize: 13 }}>
         {cycle.threads.map((t) => {
           const held = graph.edges.find(
             (e) => e.from === uri.thread(t) && e.kind === 'owns' && cycle.locks.includes(e.to),
@@ -195,7 +195,7 @@ function ExplainCard({ graph, cycleIndex }: { graph: WaitGraph; cycleIndex: numb
       <div className="lbl" style={{ marginTop: 12 }}>
         Acquired at
       </div>
-      <div className="mono" style={{ color: 'var(--fg-0)', marginTop: 4 }}>
+      <div className="mono" style={{ color: 'var(--gauge-fg-0)', marginTop: 4 }}>
         {cycle.acquiredAt.filter(Boolean).map((a) => (
           <div key={a}>{a}</div>
         ))}

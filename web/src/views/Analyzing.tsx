@@ -34,7 +34,7 @@ export function Analyzing() {
               : (progress?.stage ?? 'Starting worker…')}
         </h2>
         {error ? (
-          <div role="alert" style={{ whiteSpace: 'pre-wrap', margin: '18px 0', color: 'var(--fg-2)' }}>
+          <div role="alert" style={{ whiteSpace: 'pre-wrap', margin: '18px 0', color: 'var(--gauge-fg-2)' }}>
             {error}
           </div>
         ) : (
@@ -49,7 +49,7 @@ export function Analyzing() {
           </div>
         )}
         {!error && (
-          <div style={{ fontSize: 12, color: 'var(--fg-3)', marginBottom: 14 }}>
+          <div style={{ fontSize: 12, color: 'var(--gauge-fg-3)', marginBottom: 14 }}>
             {threadsReady
               ? 'You can start exploring threads now. Heap findings will appear as they finish.'
               : (progress?.detail ?? 'Matching the dump to a worker of the same bitness and loading the runtime.')}
@@ -65,13 +65,13 @@ export function Analyzing() {
         {stages.map((s) => (
           <div key={s.id} className={`step ${s.status === 'done' ? 'done' : s.status === 'running' ? 'run' : ''}`}>
             <span className="ic" />
-            <span style={{ color: s.status === 'pending' ? 'var(--fg-3)' : undefined }}>
+            <span style={{ color: s.status === 'pending' ? 'var(--gauge-fg-3)' : undefined }}>
               {s.label}
               {s.detail && (
                 <>
                   {' · '}
                   {s.tone === 'neutral' ? (
-                    <span style={{ color: 'var(--fg-3)' }}>{s.detail}</span>
+                    <span style={{ color: 'var(--gauge-fg-3)' }}>{s.detail}</span>
                   ) : (
                     <b style={{ color: toneColor[s.tone] }}>{s.detail}</b>
                   )}

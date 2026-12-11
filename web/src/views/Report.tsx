@@ -51,7 +51,7 @@ export function Report() {
   if (!diagnosis || !report) {
     return (
       <div className="view on" style={{ placeItems: 'center' }}>
-        <p style={{ color: 'var(--fg-3)' }}>The report is available once analysis has produced a diagnosis.</p>
+        <p style={{ color: 'var(--gauge-fg-3)' }}>The report is available once analysis has produced a diagnosis.</p>
       </div>
     );
   }
@@ -69,7 +69,7 @@ export function Report() {
   return (
     <div className="view on report">
       <h2 className="sr-only">Incident report</h2>
-      <aside className="side" style={{ borderLeft: 0, borderRight: '1px solid var(--line)' }}>
+      <aside className="side" style={{ borderLeft: 0, borderRight: '1px solid var(--gauge-line)' }}>
         <div className="blk">
           <div className="lbl">Include</div>
           {toggles.map((t) => (

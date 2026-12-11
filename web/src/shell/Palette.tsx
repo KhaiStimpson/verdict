@@ -56,7 +56,7 @@ function PaletteBody({ close }: { close(): void }) {
       all.push({
         group: 'Requests',
         icon: '⇢',
-        iconColor: 'var(--info)',
+        iconColor: 'var(--gauge-info)',
         label: route,
         meta: `${n} thread${n === 1 ? '' : 's'}`,
         run: () => inspect(uri.request(route)),
@@ -217,7 +217,7 @@ function PaletteBody({ close }: { close(): void }) {
                 >
                   <span style={{ color: it.iconColor }}>{it.icon}</span>
                   <span className={it.group === 'Commands' || it.group === 'Findings' ? '' : 'mono'}>
-                    {it.label} {it.meta && <span style={{ color: 'var(--fg-2)' }}>· {it.meta}</span>}
+                    {it.label} {it.meta && <span style={{ color: 'var(--gauge-fg-2)' }}>· {it.meta}</span>}
                   </span>
                   {it.sev ? (
                     <Sev severity={it.sev.severity} label={it.sev.label} />

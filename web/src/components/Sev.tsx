@@ -30,10 +30,10 @@ export function StatePill({ state, label }: { state: ThreadState; label: string 
 }
 
 export const toneColor: Record<Tone, string> = {
-  neutral: 'var(--fg-3)',
-  accent: 'var(--accent)',
-  ok: 'var(--ok)',
-  info: 'var(--info)',
-  warning: 'var(--warn)',
-  critical: 'var(--crit)',
+  neutral: 'var(--gauge-fg-3)',
+  accent: 'var(--gauge-accent)',
+  ok: 'var(--gauge-ok)',
+  info: 'var(--gauge-info)',
+  warning: 'var(--gauge-warn)',
+  critical: 'var(--gauge-crit)',
 };

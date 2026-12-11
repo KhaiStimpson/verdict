@@ -137,7 +137,7 @@ function ThreadBody({ id }: { id: number }) {
         </div>
         <dl className="kv">
           <dt>Serving</dt>
-          <dd className="mono" style={{ color: s.request ? undefined : 'var(--fg-3)' }}>
+          <dd className="mono" style={{ color: s.request ? undefined : 'var(--gauge-fg-3)' }}>
             {s.request ?? '—'}
           </dd>
           <dt>Where</dt>
@@ -162,7 +162,7 @@ function ThreadBody({ id }: { id: number }) {
             )}
           </dd>
           <dt>Thread</dt>
-          <dd className="mono" style={{ color: 'var(--fg-2)' }}>
+          <dd className="mono" style={{ color: 'var(--gauge-fg-2)' }}>
             managed {id} · OS 0x{s.osId.toString(16)}
             {s.exception ? ` · ${s.exception}` : ''}
           </dd>
@@ -310,7 +310,7 @@ function RequestBody({ route }: { route: string }) {
             <span
               className="mono"
               style={{
-                color: 'var(--fg-2)',
+                color: 'var(--gauge-fg-2)',
                 fontSize: 12,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
@@ -388,7 +388,7 @@ function TypeBody({ name }: { name: string }) {
           </h3>
           <PinButtons entity={entity} />
         </div>
-        <p className="mono" style={{ color: 'var(--fg-3)', fontSize: 12, margin: '6px 0 0', wordBreak: 'break-all' }}>
+        <p className="mono" style={{ color: 'var(--gauge-fg-3)', fontSize: 12, margin: '6px 0 0', wordBreak: 'break-all' }}>
           {name}
         </p>
       </div>
@@ -414,7 +414,7 @@ function ObjectBody({ entityUri }: { entityUri: string }) {
           <h3 style={{ fontSize: 15 }}>● {o?.identity ?? 'Object'}</h3>
           <PinButtons entity={entity} />
         </div>
-        <p className="mono" style={{ color: 'var(--fg-2)', margin: '6px 0 0', wordBreak: 'break-all' }}>
+        <p className="mono" style={{ color: 'var(--gauge-fg-2)', margin: '6px 0 0', wordBreak: 'break-all' }}>
           0x{address.toString(16)}
           {o ? ` · ${shortType(o.typeName)} · ${o.generation} · ${o.size.toLocaleString('en-US')} B` : ''}
         </p>
@@ -434,7 +434,7 @@ function ObjectBody({ entityUri }: { entityUri: string }) {
                   className="mono"
                   style={{
                     fontSize: 12,
-                    color: f.kind === 'string' ? 'var(--val-str)' : f.kind === 'null' ? 'var(--fg-3)' : 'var(--code)',
+                    color: f.kind === 'string' ? 'var(--gauge-val-str)' : f.kind === 'null' ? 'var(--gauge-fg-3)' : 'var(--gauge-code)',
                   }}
                 >
                   {f.display}

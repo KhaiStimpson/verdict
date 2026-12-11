@@ -49,7 +49,7 @@ function Picker() {
     <div className="view on" style={{ overflow: 'auto' }}>
       <div className="cmp-pick">
         <h2 style={{ fontSize: 22 }}>Compare two dumps</h2>
-        <p style={{ color: 'var(--fg-2)', margin: '6px 0 18px' }}>
+        <p style={{ color: 'var(--gauge-fg-2)', margin: '6px 0 18px' }}>
           Pick a baseline (A) taken when things were fine, and the current dump (B). Dumps you've opened before compare
           instantly from their cached snapshots; others are analyzed once.
         </p>
@@ -145,7 +145,7 @@ function CandidateList(props: {
 
 function Card({ side, label, accent }: { side: CompareSide; label: string; accent?: boolean }) {
   return (
-    <div className="dumpcard" style={accent ? { borderColor: 'var(--accent)' } : undefined}>
+    <div className="dumpcard" style={accent ? { borderColor: 'var(--gauge-accent)' } : undefined}>
       <div className="lbl">{label}</div>
       <div className="n">{side.fileName}</div>
       <div className="s">
@@ -175,7 +175,7 @@ function CompareResultView({ result }: { result: CompareResult }) {
     <div className="view on compare">
       <div className="cmp-h">
         <Card side={result.a} label="Baseline · A" />
-        <div style={{ textAlign: 'center', color: 'var(--fg-3)', fontSize: 20 }}>→</div>
+        <div style={{ textAlign: 'center', color: 'var(--gauge-fg-3)', fontSize: 20 }}>→</div>
         <Card side={result.b} label="Current · B" accent />
       </div>
       <div className="cmp-sum">
@@ -196,7 +196,7 @@ function CompareResultView({ result }: { result: CompareResult }) {
             {s.sampleAddressesInB.length > 0 && (
               <button
                 className="linklike"
-                style={{ color: 'var(--accent)', fontFamily: 'var(--sans)' }}
+                style={{ color: 'var(--gauge-accent)', fontFamily: 'var(--gauge-sans)' }}
                 onClick={() => followInB(s.sampleAddressesInB[0])}
               >
                 {result.b.isOpen ? 'Open retention path →' : 'Open B and follow the retention path →'}
@@ -220,7 +220,7 @@ function CompareResultView({ result }: { result: CompareResult }) {
           >
             <span
               className="mono"
-              style={{ color: 'var(--fg-0)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              style={{ color: 'var(--gauge-fg-0)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
             >
               {t.typeName}
             </span>
@@ -237,11 +237,11 @@ function CompareResultView({ result }: { result: CompareResult }) {
                   background:
                     t.sizeDelta > 0
                       ? t.growth != null && t.growth >= 3
-                        ? 'var(--crit)'
-                        : 'var(--warn)'
+                        ? 'var(--gauge-crit)'
+                        : 'var(--gauge-warn)'
                       : t.sizeDelta < 0
-                        ? 'var(--ok)'
-                        : 'var(--fg-3)',
+                        ? 'var(--gauge-ok)'
+                        : 'var(--gauge-fg-3)',
                 }}
               />
             </div>
@@ -256,14 +256,14 @@ function CompareResultView({ result }: { result: CompareResult }) {
         )}
         {result.threadGroups.length > 0 && (
           <>
-            <div className="pane-h" style={{ borderTop: '1px solid var(--line)' }}>
+            <div className="pane-h" style={{ borderTop: '1px solid var(--gauge-line)' }}>
               <h2 style={{ fontSize: 13 }}>Thread groups that changed</h2>
             </div>
             {result.threadGroups.map((g, i) => (
               <div className="delta-row" key={i}>
                 <span
                   className="mono"
-                  style={{ color: 'var(--fg-0)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                  style={{ color: 'var(--gauge-fg-0)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                 >
                   {g.where}
                 </span>
@@ -280,7 +280,7 @@ function CompareResultView({ result }: { result: CompareResult }) {
             ))}
           </>
         )}
-        <div className="pane-h" style={{ borderTop: '1px solid var(--line)' }}>
+        <div className="pane-h" style={{ borderTop: '1px solid var(--gauge-line)' }}>
           <h2 style={{ fontSize: 13 }}>Findings</h2>
           <div className="r">
             <button className="btn ghost" onClick={() => useCompare.setState({ result: undefined })}>

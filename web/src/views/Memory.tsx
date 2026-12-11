@@ -111,7 +111,7 @@ export function Memory() {
                   onClick={() => select(r.name)}
                   title={r.name}
                 >
-                  <span className="ty" style={r.isApp ? { color: 'var(--fg-0)' } : { color: 'var(--fg-1)' }}>
+                  <span className="ty" style={r.isApp ? { color: 'var(--gauge-fg-0)' } : { color: 'var(--gauge-fg-1)' }}>
                     {r.name}
                   </span>
                   <span className="r">{count(r.count)}</span>
@@ -164,7 +164,7 @@ function Treemap({
               top: `${(r.y / H) * 100}%`,
               width: `${(r.w / W) * 100}%`,
               height: `${(r.h / H) * 100}%`,
-              background: c.isOther ? 'var(--tm-9)' : (shades[i] ?? shades[shades.length - 1]),
+              background: c.isOther ? 'var(--gauge-tm-9)' : (shades[i] ?? shades[shades.length - 1]),
             }}
             onClick={() => !c.isOther && onSelect(c.name)}
             title={`${c.name} · ${c.label} · ${Math.round(c.share * 100)}%`}
@@ -188,7 +188,7 @@ function LargestObjects() {
     <aside className="insp">
       <div className="ih">
         <div className="lbl">Largest objects, identified</div>
-        <p style={{ margin: '6px 0 0', color: 'var(--fg-2)', fontSize: 12.5 }}>
+        <p style={{ margin: '6px 0 0', color: 'var(--gauge-fg-2)', fontSize: 12.5 }}>
           Named by reading their own fields and their owner.
         </p>
       </div>
@@ -222,7 +222,7 @@ function Instances({ typeName }: { typeName: string }) {
       <div className="ih">
         <button
           className="linklike"
-          style={{ fontFamily: 'var(--sans)', color: 'var(--fg-3)', fontSize: 12 }}
+          style={{ fontFamily: 'var(--gauge-sans)', color: 'var(--gauge-fg-3)', fontSize: 12 }}
           onClick={() => navigate('memory')}
         >
           ← Largest objects
@@ -230,7 +230,7 @@ function Instances({ typeName }: { typeName: string }) {
         <div className="lbl" style={{ marginTop: 8 }}>
           Instances, largest first
         </div>
-        <div className="mono" style={{ color: 'var(--fg-0)', marginTop: 4, wordBreak: 'break-all' }}>
+        <div className="mono" style={{ color: 'var(--gauge-fg-0)', marginTop: 4, wordBreak: 'break-all' }}>
           {typeName}
         </div>
         {data && (

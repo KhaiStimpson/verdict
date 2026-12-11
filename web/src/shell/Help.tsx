@@ -69,7 +69,7 @@ export function Help() {
                   <dt>
                     {k.split(' ').map((p, i) =>
                       ['then', '/', '←', '→'].includes(p) ? (
-                        <span key={i} style={{ margin: '0 3px', color: 'var(--fg-3)' }}>
+                        <span key={i} style={{ margin: '0 3px', color: 'var(--gauge-fg-3)' }}>
                           {p}
                         </span>
                       ) : (

@@ -61,7 +61,7 @@ export function Diagnosis() {
   if (!diagnosis) {
     return (
       <div className="view on" style={{ placeItems: 'center' }}>
-        <p style={{ color: 'var(--fg-3)' }}>Waiting for the first analysis results…</p>
+        <p style={{ color: 'var(--gauge-fg-3)' }}>Waiting for the first analysis results…</p>
       </div>
     );
   }
@@ -279,8 +279,8 @@ function Side() {
         <div className="blk">
           <div className="lbl">The deadlock at a glance</div>
           <MiniWaitGraph graph={graph.data} cycle={cycle} />
-          <div style={{ fontSize: 12, color: 'var(--fg-3)', marginTop: 6 }}>
-            — owns · <span style={{ color: 'var(--crit)' }}>- - waits for</span>
+          <div style={{ fontSize: 12, color: 'var(--gauge-fg-3)', marginTop: 6 }}>
+            — owns · <span style={{ color: 'var(--gauge-crit)' }}>- - waits for</span>
           </div>
         </div>
       )}
@@ -309,7 +309,7 @@ function Side() {
         {pins.pins.map((p) => (
           <div className="pin" key={p.uri}>
             <Chip entity={refFor(p.uri, [{ uri: p.uri, kind: p.kind, label: p.label, detail: null }])} />
-            <span className="note">{p.note || <i style={{ color: 'var(--fg-3)' }}>No note</i>}</span>
+            <span className="note">{p.note || <i style={{ color: 'var(--gauge-fg-3)' }}>No note</i>}</span>
           </div>
         ))}
       </div>
@@ -323,7 +323,7 @@ function FragmentRow({ route, n, onClick }: { route: string; n: number; onClick(
       <button className="linklike mono" onClick={onClick}>
         {route}
       </button>
-      <b style={{ color: 'var(--fg-0)' }}>{n}</b>
+      <b style={{ color: 'var(--gauge-fg-0)' }}>{n}</b>
     </>
   );
 }

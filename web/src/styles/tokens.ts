@@ -69,7 +69,7 @@ const cssVar = (key: string) =>
     .replace(/(\d)/, '-$1')
     .toLowerCase()})`;
 
-/** `var(--…)` references for every token: `colors.critDim` is `var(--crit-dim)`. */
+/** `var(--…)` references for every token: `colors.critDim` is `var(--gauge-crit-dim)`. */
 export const colors = Object.fromEntries(Object.keys(dark).map((k) => [k, cssVar(k)])) as Record<keyof Palette, string>;
 
 export const fonts = {

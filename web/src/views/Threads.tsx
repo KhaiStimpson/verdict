@@ -176,7 +176,7 @@ export function Threads() {
                   onClick={() => select(g)}
                 >
                   <span className="cnt">{groupBy === 'flat' ? `#${g.threadIds[0]}` : g.count}</span>
-                  <span className="frame" style={g.whereIsApp ? undefined : { color: 'var(--fg-3)' }} title={g.where}>
+                  <span className="frame" style={g.whereIsApp ? undefined : { color: 'var(--gauge-fg-3)' }} title={g.where}>
                     {g.where}
                   </span>
                   <span className="op" title={g.request ?? undefined}>
