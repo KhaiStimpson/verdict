@@ -4,7 +4,7 @@
 
 Sagaro Verdict (formerly Dump Debugger) is a Windows app for investigating .NET memory dumps, built for the on-call developer with a hang dump at 2 a.m. and no WinDbg muscle memory. It opens with a **verdict in plain English**, says **what it means and what to do next**, and backs every claim with evidence you can click through: thread, lock, object, and the path that keeps it alive.
 
-![Diagnosis: a plain-English verdict, vitals, and ranked findings for a deadlocked ASP.NET Core app](docs/screenshots/diagnosis.png)
+![Diagnosis: a plain-English verdict, vitals, and ranked findings for a deadlocked ASP.NET Core app](docs/screenshots/diagnosis-dark.png)
 
 ## Plain answers first, every byte one click away
 
@@ -41,35 +41,35 @@ Deterministic analyzers, each with authored explanations and a test fixture:
 | Crash cause | Stack overflows named by the methods that recurse (read from raw stack memory when the stack can't be walked), `Environment.FailFast` with its message, native exceptions such as access violations |
 | Assembly leaks | Hundreds of assemblies generated at run time (an `XmlSerializer` per call, and what it serializes), and one assembly loaded over and over into load contexts that never unload |
 
-![Thread-pool starvation](docs/screenshots/threadpool.png)
+![Thread-pool starvation](docs/screenshots/threadpool-dark.png)
 
 ## Views
 
 **Threads**: grouped by stack, request, or flat; state filters; app-first stacks with framework frames folded; holds/waits; objects on the stack. **Async stacks** show operations that aren't on any thread.
 
-![Threads](docs/screenshots/threads.png)
+![Threads](docs/screenshots/threads-dark.png)
 
 **Locks**: the wait-for graph (React Flow + ELK), cycles in red, queued-behind clusters, and the lock order explained.
 
-![Locks](docs/screenshots/locks.png)
+![Locks](docs/screenshots/locks-dark.png)
 
 **Memory and Objects**: treemap and type table, the largest objects named by their content and owner, and an object explorer with typed fields, "referenced by", and **why it's alive** (shortest or all paths to a GC root).
 
-![Memory](docs/screenshots/memory.png)
-![Objects](docs/screenshots/objects.png)
+![Memory](docs/screenshots/memory-dark.png)
+![Objects](docs/screenshots/objects-dark.png)
 
 **Compare**: baseline vs. current from cached snapshots (the baseline is never reopened): type deltas, thread-group deltas, findings that appeared or resolved, and **leak suspects** with a drill-down into the retention path.
 
-![Compare](docs/screenshots/compare.png)
+![Compare](docs/screenshots/compare-dark.png)
 
 **Report**: pin anything with a note (kept in the dump's workspace sidecar), then export an incident report as Markdown or a self-contained HTML page. The preview is the export.
 
-![Report](docs/screenshots/report.png)
+![Report](docs/screenshots/report-dark.png)
 
 **Home and Analyzing**: drag-drop or browse, recents with their last verdict, a sample generator for every scenario, and named analysis stages instead of a spinner (threads are explorable before the heap walk finishes).
 
-![Home](docs/screenshots/home.png)
-![Analyzing a 2 GB dump](docs/screenshots/analyzing.png)
+![Home](docs/screenshots/home-dark.png)
+![Analyzing a 2 GB dump](docs/screenshots/analyzing-dark.png)
 
 ## Symbols and source
 
