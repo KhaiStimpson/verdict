@@ -15,6 +15,22 @@ export const views: View[] = [
   'report',
 ];
 
+/** Display names, for the rail, the palette and the page heading. */
+export const viewLabels: Record<View, string> = {
+  home: 'Home',
+  analyzing: 'Analyzing',
+  diagnosis: 'Diagnosis',
+  threads: 'Threads',
+  locks: 'Locks',
+  memory: 'Memory',
+  objects: 'Objects',
+  compare: 'Compare',
+  report: 'Report',
+};
+
+/** The product's full name, as the window title and About show it. */
+export const productName = 'Sagaro Verdict';
+
 export interface Route {
   view: View;
   /** Optional view argument, e.g. #/objects/0x1234 or #/memory/System.Byte[] */

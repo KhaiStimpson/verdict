@@ -2,9 +2,9 @@
 <Window
     x:Class="DumpDebugger.Host.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Dump Debugger">
-    <Grid x:Name="Root" Background="#0b0d10">
-        <WebView2 x:Name="Web" DefaultBackgroundColor="#0b0d10" />
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Colours and the title are set in code from the theme (GaugeColors) and the page title. -->
+    <Grid x:Name="Root">
+        <WebView2 x:Name="Web" AutomationProperties.Name="Sagaro Verdict" />
     </Grid>
 </Window>

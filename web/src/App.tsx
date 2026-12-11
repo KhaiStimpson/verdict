@@ -4,7 +4,8 @@ import { ContextMenuProvider } from './components/ContextMenu';
 import { refFor } from './entities';
 import { Inspector } from './inspector/Inspector';
 import { rpc } from './rpc/client';
-import { navigate, useRoute, type View } from './router';
+import { fileName } from './format';
+import { navigate, productName, useRoute, viewLabels, type View } from './router';
 import { Help } from './shell/Help';
 import { Palette } from './shell/Palette';
 import { Rail } from './shell/Rail';
@@ -65,6 +66,12 @@ function Shell() {
     });
   }, []);
 
+  // The window title (taskbar, Alt+Tab) follows the page title: the host copies it across.
+  const dumpPath = dump?.metadata.dumpPath;
+  useEffect(() => {
+    document.title = dumpPath ? `${fileName(dumpPath)} — ${productName}` : productName;
+  }, [dumpPath]);
+
   // Dump-bound views make no sense without a dump: send the user home.
   useEffect(() => {
     if (!dump && !['home', 'analyzing', 'compare'].includes(view) && !useApp.getState().opening) navigate('home');
@@ -76,7 +83,9 @@ function Shell() {
       <div className="body">
         <Rail />
         <main className="main" id="main">
-          <h1 className="sr-only">Dump Debugger · {view}</h1>
+          <h1 className="sr-only">
+            {productName} · {viewLabels[view]}
+          </h1>
           <CurrentView view={view} />
           {inspectorOpen && !docksInspector.includes(view) && <Inspector docked />}
           <Palette />
