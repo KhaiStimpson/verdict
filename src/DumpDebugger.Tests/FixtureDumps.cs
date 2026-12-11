@@ -12,6 +12,11 @@ internal static class FixtureDumps
 {
     private static readonly ConcurrentDictionary<string, Lazy<Task<string>>> Pending = new();
 
+    // Different scenarios can start concurrently. Share one build so they never race to
+    // write the same DLL, and skip MSBuild entirely when no captures are needed.
+    private static readonly string Project = Repo.Path("src", "DumpDebugger.DumpGen");
+    private static readonly Lazy<Task<string>> Generator = new(BuildGeneratorAsync);
+
     public static Task<string> GetAsync(string scenario) =>
         Pending.GetOrAdd(scenario, s => new Lazy<Task<string>>(() => EnsureAsync(s))).Value;
 
@@ -35,19 +40,38 @@ internal static class FixtureDumps
     public static async Task GenerateAsync(string scenario, string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var psi = new ProcessStartInfo("dotnet", $"run --project \"{Repo.Path("src", "DumpDebugger.DumpGen")}\" -- \"{path}\" --scenario {scenario}")
+        var generator = await Generator.Value;
+        var capture = new ProcessStartInfo(generator)
         {
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
+            WorkingDirectory = Project,
+            ArgumentList = { path, "--scenario", scenario },
         };
+        await RunAsync(capture, $"DumpGen for '{scenario}'", path);
+    }
+
+    private static async Task<string> BuildGeneratorAsync()
+    {
+        // Keep the Debug frames used by the golden and source-line tests, even for Release tests.
+        // Launch the apphost: DumpGen uses Environment.ProcessPath to start its victim.
+        var appHost = OperatingSystem.IsWindows() ? "DumpDebugger.DumpGen.exe" : "DumpDebugger.DumpGen";
+        var generator = Path.Combine(Project, "bin", "Debug", "net10.0", appHost);
+        await RunAsync(new ProcessStartInfo("dotnet") { ArgumentList = { "build", Project, "-c", "Debug" } },
+            "DumpGen build", generator);
+        return generator;
+    }
+
+    private static async Task RunAsync(ProcessStartInfo psi, string operation, string expectedFile)
+    {
+        psi.UseShellExecute = false;
+        psi.RedirectStandardOutput = true;
+        psi.RedirectStandardError = true;
         using var process = Process.Start(psi)!;
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync();
-        if (process.ExitCode != 0 || !File.Exists(path))
+        if (process.ExitCode != 0 || !File.Exists(expectedFile))
         {
-            throw new InvalidOperationException($"DumpGen failed for '{scenario}': {await stdout}\n{await stderr}");
+            throw new InvalidOperationException($"{operation} failed (exit {process.ExitCode}, expected '{expectedFile}'): {await stdout}\n{await stderr}");
         }
     }
 }
