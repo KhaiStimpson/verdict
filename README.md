@@ -86,10 +86,10 @@ Dump Debugger can host an [MCP](https://modelcontextprotocol.io) server, so an a
 Click **MCP: off** in the status bar, tick **Run the MCP server**, and copy the configuration the panel shows. For Claude Code that is one command:
 
 ```bash
-claude mcp add --transport http dump-debugger http://127.0.0.1:47600/mcp --header "Authorization: Bearer <token>"
+claude mcp add --transport http sagaro-verdict http://127.0.0.1:47600/mcp --header "Authorization: Bearer <token>"
 ```
 
-Then ask, for example, *"Use dump-debugger to find out why this process hung"*.
+Then ask, for example, *"Use sagaro-verdict to find out why this process hung"*.
 
 | Tool | Answers |
 |---|---|

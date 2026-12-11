@@ -4,7 +4,7 @@ import { productLine, productName } from '../router';
 import { useRpc } from '../state/queries';
 
 const links = [
-  { label: 'Source on GitHub', url: 'https://github.com/KhaiStimpson/dump-debugger' },
+  { label: 'Source on GitHub', url: 'https://github.com/KhaiStimpson/verdict' },
   { label: 'sagaro.stimpson.dev/verdict', url: 'https://sagaro.stimpson.dev/verdict' },
 ];
 
