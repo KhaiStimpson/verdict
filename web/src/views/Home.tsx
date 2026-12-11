@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { icons } from '../components/Icons';
+import { useMenuKeys } from '../components/menuKeys';
 import { Sev } from '../components/Sev';
 import { ago, bytes } from '../format';
 import { rpc } from '../rpc/client';
@@ -17,6 +18,13 @@ export function Home() {
   const [dragging, setDragging] = useState(false);
   const [sampleMenu, setSampleMenu] = useState(false);
   const [generating, setGenerating] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const closeMenu = () => {
+    setSampleMenu(false);
+    menuButton.current?.focus();
+  };
+  const onMenuKey = useMenuKeys(menuRef, sampleMenu, closeMenu);
 
   const browse = async () => {
     const picked = await rpc.call('dump.pick', {});
@@ -44,9 +52,9 @@ export function Home() {
           Hang, crash or memory dump from .NET Framework 4.8, .NET 6 or .NET 8+ (x86 or x64).
         </p>
         {error && (
-          <div className="callout bad-callout" role="alert">
+          <div className="g-callout g-callout--crit callout-row" role="alert">
             {error}{' '}
-            <button className="btn ghost" onClick={clearError}>
+            <button className="g-btn g-btn--ghost" onClick={clearError}>
               Dismiss
             </button>
           </div>
@@ -70,30 +78,43 @@ export function Home() {
             Drop a <code>.dmp</code> here
           </div>
           <div style={{ marginTop: 14, display: 'flex', gap: 8, justifyContent: 'center', position: 'relative' }}>
-            <button className="btn pri" onClick={browse}>
+            <button className="g-btn g-btn--primary" onClick={browse}>
               Browse…
             </button>
-            <button className="btn" onClick={() => navigate('compare')}>
+            <button className="g-btn" onClick={() => navigate('compare')}>
               Compare two dumps
             </button>
             <button
-              className="btn ghost"
+              ref={menuButton}
+              className="g-btn g-btn--ghost"
               onClick={() => setSampleMenu((v) => !v)}
               disabled={!!generating}
+              aria-haspopup="menu"
               aria-expanded={sampleMenu}
             >
               {generating ? `Generating ${generating} sample…` : 'Generate a sample'}
             </button>
-            {sampleMenu && (
-              <div className="menu" role="menu">
-                {samples.data?.map((s) => (
-                  <button key={s.id} role="menuitem" onClick={() => generate(s.id)}>
+            <div
+              ref={menuRef}
+              className="g-menu sample-menu"
+              role="menu"
+              aria-label="Sample dumps"
+              hidden={!sampleMenu}
+              onKeyDown={onMenuKey}
+              onBlur={(e) => {
+                if (!menuRef.current?.contains(e.relatedTarget as Node) && e.relatedTarget !== menuButton.current)
+                  setSampleMenu(false);
+              }}
+            >
+              {samples.data?.map((s) => (
+                <button key={s.id} role="menuitem" tabIndex={-1} onClick={() => generate(s.id)}>
+                  <span>
                     <b>{s.title}</b>
-                    <span>{s.description}</span>
-                  </button>
-                ))}
-              </div>
-            )}
+                    <span className="g-note">{s.description}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
         <div className="recent">

@@ -23,7 +23,7 @@
   justify-content: space-between;
   padding: 10px 14px;
   border-bottom: 1px solid var(--gauge-line);
-  font-weight: 650;
+  font-weight: 600;
 }
 .debug-overlay small {
   color: var(--gauge-fg-3);
@@ -108,10 +108,10 @@
 .debug-events time {
   color: var(--gauge-fg-3);
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12px;
 }
 .debug-events b {
-  font-weight: 500;
+  font-weight: 400;
 }
 .debug-events li span {
   display: block;
@@ -136,7 +136,7 @@
   flex-shrink: 0;
   padding: 9px 14px;
   color: var(--gauge-fg-3);
-  font-size: 11px;
+  font-size: 12px;
   border-top: 1px solid var(--gauge-line);
 }
 @media (max-width: 550px) {

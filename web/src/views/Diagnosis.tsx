@@ -22,6 +22,7 @@ const symptoms: { id: Symptom | 'all'; label: string }[] = [
 export function Diagnosis() {
   const diagnosis = useApp((s) => s.diagnosis);
   const inspectorOpen = useApp((s) => s.inspector.open);
+  const inspected = useApp((s) => (s.inspector.open ? s.inspector.history[s.inspector.index] : undefined));
   const [symptom, setSymptom] = useState<Symptom | 'all'>('all');
   const [open, setOpen] = useState<Set<string> | null>(null);
 
@@ -106,13 +107,11 @@ export function Diagnosis() {
         </div>
         <div className="symp">
           What were you seeing?
-          <div className="seg" role="radiogroup" aria-label="What were you seeing?">
+          <div className="g-seg" role="group" aria-label="What were you seeing?">
             {symptoms.map((s) => (
               <button
                 key={s.id}
-                role="radio"
-                aria-checked={symptom === s.id}
-                className={symptom === s.id ? 'on' : ''}
+                aria-pressed={symptom === s.id}
                 onClick={() => {
                   setSymptom(s.id);
                   const first =
@@ -149,6 +148,7 @@ export function Diagnosis() {
               open={openSet.has(f.id)}
               dim={!match}
               focused={i === focus}
+              current={!!inspected && openSet.has(f.id) && f.evidence.some((e) => e.uri === inspected)}
               onToggle={() => toggle(f.id)}
             />
           ))}
@@ -159,8 +159,16 @@ export function Diagnosis() {
   );
 }
 
-function FindingCard(props: { f: Finding; open: boolean; dim: boolean; focused: boolean; onToggle(): void }) {
-  const { f, open, dim, focused, onToggle } = props;
+function FindingCard(props: {
+  f: Finding;
+  open: boolean;
+  dim: boolean;
+  focused: boolean;
+  /** The inspector shows a piece of this finding's evidence: the finding is current. */
+  current: boolean;
+  onToggle(): void;
+}) {
+  const { f, open, dim, focused, current, onToggle } = props;
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (focused) ref.current?.scrollIntoView({ block: 'nearest' });
@@ -183,7 +191,7 @@ function FindingCard(props: { f: Finding; open: boolean; dim: boolean; focused: 
   return (
     <div
       ref={ref}
-      className={`find ${open ? 'open' : ''} ${focused ? 'focus' : ''}`}
+      className={`find ${open ? 'open' : ''} ${focused ? 'focus' : ''} ${current ? 'is-current' : ''}`}
       style={{ opacity: dim ? 0.45 : 1 }}
     >
       {/* The whole header toggles on click; the keyboard/AT control is the title button, so
@@ -238,24 +246,24 @@ function FindingCard(props: { f: Finding; open: boolean; dim: boolean; focused: 
               </ol>
               <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
                 {f.visual === 'waitGraph' && (
-                  <button className="btn" onClick={() => navigate('locks')}>
+                  <button className="g-btn" onClick={() => navigate('locks')}>
                     Show graph
                   </button>
                 )}
                 {f.visual === 'heap' && (
-                  <button className="btn" onClick={() => navigate('memory')}>
+                  <button className="g-btn" onClick={() => navigate('memory')}>
                     Show memory
                   </button>
                 )}
                 <button
-                  className={`btn ${pinned ? 'pinned' : ''}`}
+                  className="g-btn"
                   onClick={() => (pinned ? pins.unpin(entity.uri) : pins.pin(entity))}
                   aria-pressed={pinned}
                 >
                   {pinned ? 'Pinned' : 'Pin'}
                 </button>
-                <button className="btn ghost" onClick={copy}>
-                  Copy
+                <button className="g-btn g-btn--ghost" onClick={copy}>
+                  Copy finding
                 </button>
               </div>
             </div>
@@ -303,7 +311,7 @@ function Side() {
         {pins.pins.length === 0 && (
           <p className="conf" style={{ margin: '6px 0 0' }}>
             Pin threads, locks, objects or findings to collect them for the report. Right-click any chip, or press{' '}
-            <span className="kbd">P</span>.
+            <span className="g-kbd">P</span>.
           </p>
         )}
         {pins.pins.map((p) => (
@@ -320,7 +328,7 @@ function Side() {
 function FragmentRow({ route, n, onClick }: { route: string; n: number; onClick(): void }) {
   return (
     <>
-      <button className="linklike mono" onClick={onClick}>
+      <button className="g-entity" onClick={onClick}>
         {route}
       </button>
       <b style={{ color: 'var(--gauge-fg-0)' }}>{n}</b>

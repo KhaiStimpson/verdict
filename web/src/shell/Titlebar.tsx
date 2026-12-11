@@ -54,7 +54,7 @@ export function Titlebar() {
         {icons.search}
         Search threads, types, objects…
         <span style={{ marginLeft: 'auto' }}>
-          <span className="kbd">Ctrl</span> <span className="kbd">K</span>
+          <span className="g-kbd">Ctrl</span> <span className="g-kbd">K</span>
         </span>
       </button>
       <span className="wc" />

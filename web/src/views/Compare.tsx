@@ -77,12 +77,12 @@ function Picker() {
           </p>
         )}
         {error && (
-          <div className="callout bad-callout" role="alert">
+          <div className="g-callout g-callout--crit callout-row" role="alert">
             {error}
           </div>
         )}
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 16 }}>
-          <button className="btn pri" disabled={!baseline || !b || running} onClick={run}>
+          <button className="g-btn g-btn--primary" disabled={!baseline || !b || running} onClick={run}>
             {running ? 'Comparing…' : 'Compare'}
           </button>
           {running && progress && <span className="conf">{progress.stage}</span>}
@@ -191,14 +191,10 @@ function CompareResultView({ result }: { result: CompareResult }) {
       </div>
       <div className="scroll">
         {result.leakSuspects.map((s) => (
-          <div className="callout" style={{ margin: '16px 20px' }} key={s.typeName}>
+          <div className="g-callout" style={{ margin: '16px 20px' }} key={s.typeName}>
             <b>Leak suspect:</b> <Rich text={s.explanation} />{' '}
             {s.sampleAddressesInB.length > 0 && (
-              <button
-                className="linklike"
-                style={{ color: 'var(--gauge-accent)', fontFamily: 'var(--gauge-sans)' }}
-                onClick={() => followInB(s.sampleAddressesInB[0])}
-              >
+              <button className="g-entity g-entity--sans" onClick={() => followInB(s.sampleAddressesInB[0])}>
                 {result.b.isOpen ? 'Open retention path →' : 'Open B and follow the retention path →'}
               </button>
             )}
@@ -240,7 +236,7 @@ function CompareResultView({ result }: { result: CompareResult }) {
                         ? 'var(--gauge-crit)'
                         : 'var(--gauge-warn)'
                       : t.sizeDelta < 0
-                        ? 'var(--gauge-ok)'
+                        ? 'var(--gauge-fg-2)'
                         : 'var(--gauge-fg-3)',
                 }}
               />
@@ -249,7 +245,7 @@ function CompareResultView({ result }: { result: CompareResult }) {
         ))}
         {result.types.length > 25 && (
           <div style={{ padding: '10px 20px' }}>
-            <button className="btn ghost" onClick={() => setAllTypes(!allTypes)}>
+            <button className="g-btn g-btn--ghost" onClick={() => setAllTypes(!allTypes)}>
               {allTypes ? 'Show top 25' : `Show all ${result.types.length} changed types`}
             </button>
           </div>
@@ -263,7 +259,12 @@ function CompareResultView({ result }: { result: CompareResult }) {
               <div className="delta-row" key={i}>
                 <span
                   className="mono"
-                  style={{ color: 'var(--gauge-fg-0)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                  style={{
+                    color: 'var(--gauge-fg-0)',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
                 >
                   {g.where}
                 </span>
@@ -283,7 +284,7 @@ function CompareResultView({ result }: { result: CompareResult }) {
         <div className="pane-h" style={{ borderTop: '1px solid var(--gauge-line)' }}>
           <h2 style={{ fontSize: 13 }}>Findings</h2>
           <div className="r">
-            <button className="btn ghost" onClick={() => useCompare.setState({ result: undefined })}>
+            <button className="g-btn g-btn--ghost" onClick={() => useCompare.setState({ result: undefined })}>
               Change dumps
             </button>
           </div>

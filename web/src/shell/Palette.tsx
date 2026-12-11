@@ -222,9 +222,9 @@ function PaletteBody({ close }: { close(): void }) {
                   {it.sev ? (
                     <Sev severity={it.sev.severity} label={it.sev.label} />
                   ) : it.keys ? (
-                    <span className="kbd">{it.keys}</span>
+                    <span className="g-kbd">{it.keys}</span>
                   ) : i === sel ? (
-                    <span className="kbd">↵</span>
+                    <span className="g-kbd">↵</span>
                   ) : (
                     <span />
                   )}

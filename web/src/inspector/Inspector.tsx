@@ -36,7 +36,7 @@ export function Inspector({ docked = false }: { docked?: boolean }) {
     <aside className={`insp ${docked ? '' : 'overlay'}`} aria-label="Inspector">
       <div className="insp-nav">
         <button
-          className="btn ghost"
+          className="g-btn g-btn--ghost"
           onClick={back}
           disabled={index <= 0}
           aria-label="Back (Alt+Left)"
@@ -45,7 +45,7 @@ export function Inspector({ docked = false }: { docked?: boolean }) {
           ←
         </button>
         <button
-          className="btn ghost"
+          className="g-btn g-btn--ghost"
           onClick={forward}
           disabled={index >= history.length - 1}
           aria-label="Forward (Alt+Right)"
@@ -54,7 +54,12 @@ export function Inspector({ docked = false }: { docked?: boolean }) {
           →
         </button>
         <span className="crumb">{fallbackLabel(current)}</span>
-        <button className="btn ghost" style={{ marginLeft: 'auto' }} onClick={close} aria-label="Close inspector">
+        <button
+          className="g-btn g-btn--ghost"
+          style={{ marginLeft: 'auto' }}
+          onClick={close}
+          aria-label="Close inspector"
+        >
           ✕
         </button>
       </div>
@@ -86,15 +91,15 @@ export function PinButtons({ entity }: { entity: EntityRef }) {
   return (
     <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
       <button
-        className={`btn ${pinned ? 'pinned' : ''}`}
+        className="g-btn"
         onClick={() => (pinned ? pins.unpin(entity.uri) : pins.pin(entity))}
         title={pinned ? 'Unpin (P)' : 'Pin (P)'}
         aria-pressed={pinned}
       >
         {pinned ? 'Pinned' : 'Pin'}
       </button>
-      <button className="btn ghost" onClick={() => navigator.clipboard?.writeText(entity.label)}>
-        Copy
+      <button className="g-btn g-btn--ghost" onClick={() => navigator.clipboard?.writeText(entity.label)}>
+        Copy name
       </button>
     </span>
   );
@@ -105,9 +110,12 @@ export function NoteEditor({ entity }: { entity: EntityRef }) {
   if (!pins.isPinned(entity.uri)) return null;
   return (
     <div className="ib">
-      <span className="lbl">Note</span>
+      <label className="lbl" htmlFor={`note-${entity.uri}`}>
+        Note
+      </label>
       <textarea
-        className="note-input"
+        id={`note-${entity.uri}`}
+        className="g-field note-field"
         defaultValue={pins.noteFor(entity.uri)}
         placeholder="What you found, who to ask, what to check next…"
         onBlur={(e) => pins.setNote(entity, e.target.value)}
@@ -168,7 +176,7 @@ function ThreadBody({ id }: { id: number }) {
           </dd>
         </dl>
         {(t.holds.length > 0 || t.waitingFor) && (
-          <button className="btn" style={{ marginTop: 12 }} onClick={() => navigate('locks', uri.thread(id))}>
+          <button className="g-btn" style={{ marginTop: 12 }} onClick={() => navigate('locks', uri.thread(id))}>
             Show in graph
           </button>
         )}
@@ -260,7 +268,7 @@ function LockBody({ entityUri }: { entityUri: string }) {
         </div>
       )}
       <div className="ib">
-        <button className="btn" onClick={() => navigate('locks', lock.uri)}>
+        <button className="g-btn" onClick={() => navigate('locks', lock.uri)}>
           Show in graph
         </button>
       </div>
@@ -388,12 +396,15 @@ function TypeBody({ name }: { name: string }) {
           </h3>
           <PinButtons entity={entity} />
         </div>
-        <p className="mono" style={{ color: 'var(--gauge-fg-3)', fontSize: 12, margin: '6px 0 0', wordBreak: 'break-all' }}>
+        <p
+          className="mono"
+          style={{ color: 'var(--gauge-fg-3)', fontSize: 12, margin: '6px 0 0', wordBreak: 'break-all' }}
+        >
           {name}
         </p>
       </div>
       <div className="ib">
-        <button className="btn" onClick={() => navigate('memory', name)}>
+        <button className="g-btn" onClick={() => navigate('memory', name)}>
           Show instances in Memory
         </button>
       </div>
@@ -434,7 +445,12 @@ function ObjectBody({ entityUri }: { entityUri: string }) {
                   className="mono"
                   style={{
                     fontSize: 12,
-                    color: f.kind === 'string' ? 'var(--gauge-val-str)' : f.kind === 'null' ? 'var(--gauge-fg-3)' : 'var(--gauge-code)',
+                    color:
+                      f.kind === 'string'
+                        ? 'var(--gauge-val-str)'
+                        : f.kind === 'null'
+                          ? 'var(--gauge-fg-3)'
+                          : 'var(--gauge-code)',
                   }}
                 >
                   {f.display}
@@ -454,7 +470,7 @@ function ObjectBody({ entityUri }: { entityUri: string }) {
         </div>
       )}
       <div className="ib">
-        <button className="btn pri" onClick={() => navigate('objects', `0x${address.toString(16)}`)}>
+        <button className="g-btn g-btn--primary" onClick={() => navigate('objects', `0x${address.toString(16)}`)}>
           Open in object explorer
         </button>
       </div>

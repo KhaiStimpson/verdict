@@ -33,92 +33,8 @@ h4 {
 button {
   font: inherit;
 }
-.callout {
-  border: 1px solid var(--gauge-line-2);
-  background: var(--gauge-bg-2);
-  padding: 12px 16px;
-  border-radius: var(--gauge-r-2);
-  color: var(--gauge-fg-1);
-  margin: 18px 0;
-}
 
 /* ---------- shared components (design system) ---------- */
-/* Severity is plain text; only critical and warning carry color. */
-.sev {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--gauge-fg-2);
-  white-space: nowrap;
-}
-.sev.crit {
-  color: var(--gauge-crit);
-}
-.sev.warn {
-  color: var(--gauge-warn);
-}
-/* Entity references read as underlined text, not badges. */
-.chip {
-  font-family: var(--gauge-mono);
-  font-size: 12px;
-  padding: 0;
-  background: none;
-  border: 0;
-  color: var(--gauge-fg-0);
-  cursor: pointer;
-  text-align: left;
-  text-decoration: underline;
-  text-decoration-color: var(--gauge-fg-3);
-  text-underline-offset: 3px;
-}
-.chip:hover {
-  color: var(--gauge-accent);
-  text-decoration-color: var(--gauge-accent);
-}
-.chip.o,
-.chip.f,
-.chip.t {
-  font-family: var(--gauge-sans);
-  font-size: 13px;
-}
-.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font: inherit;
-  font-size: 13px;
-  border-radius: var(--gauge-r-2);
-  padding: 3px 11px;
-  border: 1px solid var(--gauge-line-2);
-  background: var(--gauge-bg-3);
-  color: var(--gauge-fg-0);
-  cursor: pointer;
-}
-.btn:hover {
-  background: var(--gauge-bg-4);
-}
-.btn.pri {
-  background: var(--gauge-accent);
-  border-color: var(--gauge-accent);
-  color: var(--gauge-accent-ink);
-  font-weight: 600;
-}
-.btn.ghost {
-  background: none;
-}
-.kbd {
-  font-family: var(--gauge-mono);
-  font-size: 11px;
-  color: var(--gauge-fg-2);
-  border: 1px solid var(--gauge-line-2);
-  border-bottom-width: 2px;
-  border-radius: var(--gauge-r-3);
-  padding: 0 5px;
-  background: var(--gauge-bg-2);
-}
-.term {
-  border-bottom: 1px dotted var(--gauge-fg-3);
-  cursor: help;
-}
 .swatch {
   border-radius: var(--gauge-r-2);
   height: 56px;
@@ -284,38 +200,6 @@ button {
   gap: 8px;
   align-items: center;
 }
-.seg {
-  display: inline-flex;
-  flex: none;
-  border: 1px solid var(--gauge-line-2);
-  border-radius: var(--gauge-r-2);
-  overflow: hidden;
-  white-space: nowrap;
-}
-.seg button {
-  font: inherit;
-  font-size: 12px;
-  border: 0;
-  border-left: 1px solid var(--gauge-line-2);
-  background: none;
-  color: var(--gauge-fg-2);
-  padding: 3px 10px;
-  cursor: pointer;
-}
-.seg button:first-child {
-  border-left: 0;
-}
-.seg button:hover {
-  background: var(--gauge-bg-3);
-}
-.seg button.on {
-  background: var(--gauge-bg-4);
-  color: var(--gauge-fg-0);
-}
-.seg button:focus-visible {
-  outline-offset: -2px;
-  border-radius: 0;
-}
 /* Section label. */
 .lbl {
   font-size: 13px;
@@ -372,50 +256,59 @@ button {
 }
 .step {
   display: grid;
-  grid-template-columns: 22px 1fr auto;
+  grid-template-columns: 64px 1fr auto;
   gap: 12px;
-  align-items: center;
+  align-items: baseline;
   padding: 10px 0;
   border-bottom: 1px solid var(--gauge-line);
-  font-size: 13.5px;
 }
-.step .ic {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 2px solid var(--gauge-line-2);
+/* Stage status is a word, so the list reads the same without colour. */
+.step .st {
+  color: var(--gauge-fg-2);
+  font-size: 12px;
 }
-.step.done .ic {
-  background: var(--gauge-ok);
-  border-color: var(--gauge-ok);
+.step.running .st {
+  color: var(--gauge-fg-0);
+  font-weight: 600;
 }
-.step.run .ic {
-  border-color: var(--gauge-accent);
-  border-top-color: transparent;
-  animation: spin 1s linear infinite;
+.step.pending .st,
+.step.pending .sl,
+.step.skipped .st {
+  color: var(--gauge-fg-3);
+}
+.step.failed .st {
+  color: var(--gauge-crit);
+  font-weight: 600;
+}
+.step .sd {
+  color: var(--gauge-fg-2);
+}
+.anz-h {
+  margin-top: 8px;
+  font-size: 14px;
+}
+.anz-prog {
+  margin: 20px 0 8px;
+}
+.anz-note {
+  margin-bottom: 14px;
+  color: var(--gauge-fg-2);
+  font-size: 12px;
+}
+.anz-error {
+  margin: 18px 0;
+  color: var(--gauge-fg-2);
+  white-space: pre-wrap;
+}
+.anz-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 18px;
 }
 .step .t {
   font-family: var(--gauge-mono);
   font-size: 12px;
   color: var(--gauge-fg-3);
-}
-.prog {
-  height: 4px;
-  background: var(--gauge-bg-3);
-  border-radius: var(--gauge-r-3);
-  overflow: hidden;
-  margin: 20px 0 8px;
-}
-.prog i {
-  display: block;
-  height: 100%;
-  width: 62%;
-  background: var(--gauge-accent);
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 /* diagnosis */
@@ -590,24 +483,6 @@ button {
 .trow:hover {
   background: var(--gauge-bg-2);
 }
-.trow.sel,
-.trow.sel:hover {
-  background: var(--gauge-sel);
-}
-.trow.sel > * {
-  color: var(--gauge-sel-fg) !important;
-}
-.trow.sel > .st-blk {
-  color: var(--gauge-sel-crit) !important;
-}
-.trow.sel > .st-wait {
-  color: var(--gauge-sel-warn) !important;
-}
-.trow.sel,
-.bar-row.sel,
-.cand.on {
-  box-shadow: inset 2px 0 0 var(--gauge-sel-edge);
-}
 .trow .cnt {
   color: var(--gauge-fg-1);
   text-align: right;
@@ -620,6 +495,10 @@ button {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* A group without an app frame (idle workers, timers) is quieter than app code. */
+.trow .frame.fw {
+  color: var(--gauge-fg-3);
 }
 .trow .op {
   font-family: var(--gauge-mono);
@@ -637,6 +516,7 @@ button {
   background: var(--gauge-bg-2);
   border-bottom: 1px solid var(--gauge-line);
   font-size: 12px;
+  font-weight: 500;
   color: var(--gauge-fg-2);
 }
 .thead > :first-child {
@@ -684,7 +564,20 @@ button {
 }
 .stack .app,
 .stack .hot {
-  color: var(--gauge-fg-0);
+  color: var(--gauge-syn-text);
+}
+/* Stack frames in Gauge code colours (PLATFORMS.md "Stack frames"). */
+.stack .syn-namespace {
+  color: var(--gauge-syn-namespace);
+}
+.stack .syn-type {
+  color: var(--gauge-syn-type);
+}
+.stack .syn-method {
+  color: var(--gauge-syn-method);
+}
+.stack .syn-param {
+  color: var(--gauge-syn-param);
 }
 .stack .fw {
   color: var(--gauge-fg-3);
@@ -981,7 +874,7 @@ button {
   color: var(--gauge-crit);
 }
 .dn {
-  color: var(--gauge-ok);
+  color: var(--gauge-fg-1);
 }
 .cmp-sum {
   display: grid;
@@ -1081,30 +974,8 @@ button {
   cursor: default;
   background: none;
 }
-.chip .sfx {
+.g-entity .sfx {
   color: var(--gauge-fg-2);
-}
-.btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.btn.pinned {
-  border-color: var(--gauge-accent);
-  color: var(--gauge-accent);
-}
-.linklike {
-  background: none;
-  border: 0;
-  padding: 0;
-  color: var(--gauge-fg-1);
-  cursor: pointer;
-  text-align: left;
-  font: inherit;
-  font-family: var(--gauge-mono);
-  font-size: 12.5px;
-}
-.linklike:hover {
-  color: var(--gauge-accent);
 }
 .view.home,
 .view.anz {
@@ -1125,44 +996,21 @@ button {
   opacity: 0.5;
   cursor: not-allowed;
 }
-.menu {
+.sample-menu [role='menuitem'] b {
+  display: block;
+  color: var(--gauge-fg-0);
+  font-weight: 600;
+}
+.sample-menu {
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
   z-index: 20;
   width: 340px;
-  background: var(--gauge-bg-2);
-  border: 1px solid var(--gauge-line-2);
-  border-radius: var(--gauge-r-3);
-  box-shadow: 0 8px 24px var(--gauge-shadow);
-  padding: 6px;
-  text-align: left;
+  transform-origin: top right;
 }
-.menu button {
-  display: block;
-  width: 100%;
-  text-align: left;
-  background: none;
-  border: 0;
-  color: var(--gauge-fg-1);
-  padding: 8px 10px;
-  border-radius: var(--gauge-r-3);
-  cursor: pointer;
-}
-.menu button:hover {
-  background: var(--gauge-bg-4);
-}
-.menu button b {
-  display: block;
-  color: var(--gauge-fg-0);
-  font-weight: 600;
-}
-.menu button span {
-  font-size: 12px;
-  color: var(--gauge-fg-2);
-}
-.bad-callout {
-  border-color: var(--gauge-crit);
+/* A callout holding a message and its action on one line. */
+.callout-row {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1181,7 +1029,7 @@ button {
   font-size: 13px;
 }
 .find {
-  transition: opacity 0.12s;
+  transition: opacity var(--gauge-motion-fast) var(--gauge-ease-standard);
 }
 
 /* inspector */
@@ -1196,7 +1044,7 @@ button {
   background: var(--gauge-bg-0);
   z-index: 1;
 }
-.insp-nav .btn {
+.insp-nav .g-btn {
   padding: 3px 9px;
 }
 .insp-nav .crumb {
@@ -1210,21 +1058,13 @@ button {
   overflow-wrap: anywhere;
 }
 .stack .src {
-  color: var(--gauge-fg-3);
+  color: var(--gauge-fg-2);
   margin-left: 10px;
 }
-.note-input {
+.note-field {
+  display: block;
   width: 100%;
-  min-height: 64px;
   margin-top: 6px;
-  background: var(--gauge-bg-2);
-  border: 1px solid var(--gauge-line-2);
-  border-radius: var(--gauge-r-2);
-  color: var(--gauge-fg-0);
-  font: inherit;
-  font-size: 13px;
-  padding: 8px 10px;
-  resize: vertical;
 }
 
 /* palette & overlays */
@@ -1234,50 +1074,15 @@ button {
   z-index: 30;
   background: var(--gauge-scrim);
 }
-.palette.help {
-  width: 640px;
-}
-.palette.help .keys {
-  grid-template-columns: 260px 1fr;
+.help-dialog .keys {
+  grid-template-columns: max-content 1fr;
   padding: 14px 18px 18px;
   gap: 10px 14px;
 }
-.ctxmenu {
+/* A menu opened at a point (context menu) rather than below its button. */
+.menu-float {
   position: fixed;
   z-index: 50;
-  min-width: 190px;
-  background: var(--gauge-bg-2);
-  border: 1px solid var(--gauge-line-2);
-  border-radius: var(--gauge-r-2);
-  box-shadow: 0 8px 24px var(--gauge-shadow);
-  padding: 4px;
-}
-.ctxmenu button {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  text-align: left;
-  background: none;
-  border: 0;
-  color: var(--gauge-fg-1);
-  padding: 6px 10px;
-  border-radius: var(--gauge-r-3);
-  cursor: pointer;
-  font-size: 13px;
-}
-.ctxmenu button:hover {
-  background: var(--gauge-bg-4);
-  color: var(--gauge-fg-0);
-}
-.ctxmenu .menu-note {
-  font-size: 12px;
-  color: var(--gauge-fg-3);
-  margin-left: 16px;
-}
-.ctxmenu button[aria-checked='true'] {
-  color: var(--gauge-fg-0);
-  font-weight: 600;
 }
 
 /* scrollbars */
@@ -1296,32 +1101,22 @@ button {
   border-radius: var(--gauge-r-3);
 }
 
-/* motion: 120ms for hover/selection; respect the OS setting */
-.btn,
-.chip,
-.rail button,
-.seg button,
+/* motion, state role: hover and selection change colour only, over motion-fast. Kit classes
+   bring their own; these are the app's own rows. The durations drop to zero under reduced
+   motion, so no separate kill switch is needed for transitions. */
 .symp button,
 .trow,
 .rrow,
-.lobj {
+.lobj,
+.bar-row,
+.cand,
+.delta-row {
   transition:
-    background-color 0.12s,
-    border-color 0.12s,
-    color 0.12s;
+    background-color var(--gauge-motion-fast) var(--gauge-ease-standard),
+    border-color var(--gauge-motion-fast) var(--gauge-ease-standard),
+    color var(--gauge-motion-fast) var(--gauge-ease-standard);
 }
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-  }
-  .step.run .ic {
-    border-top-color: var(--gauge-accent);
-  }
-}
-.rrow .sev {
+.rrow .g-sev {
   justify-self: start;
 }
 
@@ -1336,24 +1131,27 @@ button {
   flex-wrap: wrap;
 }
 .filter {
-  background: var(--gauge-bg-0);
-  border: 1px solid var(--gauge-line-2);
-  border-radius: var(--gauge-r-2);
-  color: var(--gauge-fg-0);
-  font: inherit;
-  font-size: 12.5px;
-  padding: 4px 10px;
   width: 220px;
 }
-.filter::placeholder {
-  color: var(--gauge-fg-3);
+/* A visible label before a field: secondary text. */
+.field-label {
+  color: var(--gauge-fg-2);
+  font-size: 12px;
 }
-.seg .n {
-  color: var(--gauge-fg-3);
+.g-seg .n {
   margin-left: 2px;
 }
-.trow {
+/* Tabs that switch panels keep tab semantics; the kit styles aria-pressed, so mirror it. */
+.g-seg [role='tab'][aria-selected='true'] {
+  background: var(--gauge-bg-4);
+  color: var(--gauge-fg-0);
+  font-weight: 600;
+}
+/* Table rows (Std §7): 1px line between rows, drawn inside the fixed 28px row height. */
+.trow,
+.bar-row:not(.head) {
   box-sizing: border-box;
+  border-top: 1px solid var(--gauge-line);
 }
 .trow .state {
   white-space: nowrap;
@@ -1514,36 +1312,35 @@ button {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.bar-row {
-  box-sizing: border-box;
-}
+
 .bar-row.head {
   position: relative;
-}
-.bar-row.head {
   padding: 4px 14px;
   background: var(--gauge-bg-2);
   border-bottom: 1px solid var(--gauge-line);
   font-size: 12px;
-  font-weight: 400;
+  font-weight: 500;
   color: var(--gauge-fg-2);
 }
-.bar-row.head .linklike {
+/* Column sort buttons in a table header read as the header text. */
+.bar-row.head .sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
   font: inherit;
-  color: var(--gauge-fg-2);
+  text-align: inherit;
+  cursor: pointer;
+}
+.bar-row.head .sort:hover,
+.bar-row.head .sort[aria-pressed='true'] {
+  color: var(--gauge-fg-0);
 }
 .bar-row.clickable {
   cursor: pointer;
 }
 .bar-row.clickable:hover {
   background: var(--gauge-bg-2);
-}
-.bar-row.sel,
-.bar-row.sel:hover {
-  background: var(--gauge-sel);
-}
-.bar-row.sel > span {
-  color: var(--gauge-sel-fg) !important;
 }
 .bar-row .ty {
   white-space: nowrap;
@@ -1614,8 +1411,8 @@ button {
   color: var(--gauge-fg-3);
   font-family: var(--gauge-sans);
 }
-.fields .chip {
-  font-size: 11.5px;
+.fields .g-entity {
+  font-size: 12px;
 }
 .rp-node .ty {
   min-width: 0;
@@ -1651,6 +1448,9 @@ button {
   gap: 8px;
   margin-top: 8px;
   cursor: pointer;
+}
+.export-theme {
+  margin-top: 8px;
 }
 .check input {
   accent-color: var(--gauge-accent);
@@ -1708,10 +1508,6 @@ button {
 .cand:hover {
   background: var(--gauge-bg-2);
 }
-.cand.on,
-.cand.on:hover {
-  background: var(--gauge-sel);
-}
 .cand.off {
   opacity: 0.4;
   cursor: default;
@@ -1744,25 +1540,14 @@ button {
   color: var(--gauge-crit);
 }
 .chg-resolved {
-  color: var(--gauge-ok);
+  color: var(--gauge-fg-1);
 }
 .chg-persisting {
   color: var(--gauge-fg-2);
 }
 
 /* ---------- R8 accessibility (axe-core pass; see ROADMAP) ---------- */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-.seg .n,
+.g-seg .n,
 .palette .pi .mono > span,
 .cand .s {
   color: var(--gauge-fg-2);
@@ -1770,13 +1555,6 @@ button {
 .find .fh h3 {
   font-size: 14px;
   font-weight: 600;
-}
-.term {
-  color: inherit;
-}
-.term:hover {
-  color: var(--gauge-fg-0);
-  border-bottom-color: var(--gauge-fg-2);
 }
 .glossary {
   margin: 0;
@@ -1826,7 +1604,7 @@ button {
 .rrow {
   grid-template-columns: 1fr 200px 120px 90px;
 }
-.rrow .sev {
+.rrow .g-sev {
   white-space: nowrap;
   max-width: 100%;
   overflow: hidden;
@@ -1862,7 +1640,7 @@ button {
   overflow-wrap: anywhere;
 }
 .mcp-state.good {
-  color: var(--gauge-ok);
+  color: var(--gauge-fg-1);
 }
 .mcp-state.bad {
   color: var(--gauge-crit);
@@ -1967,7 +1745,7 @@ button {
   color: var(--gauge-fg-2);
 }
 .sym-state.good {
-  color: var(--gauge-ok);
+  color: var(--gauge-fg-1);
 }
 .sym-state.bad {
   color: var(--gauge-warn);
@@ -1978,22 +1756,6 @@ button {
 }
 
 /* Source lines under a stack frame. */
-.stack .src-link {
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  cursor: pointer;
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
-}
-.stack .src-link:hover {
-  color: var(--gauge-accent);
-}
-.stack .src-link:focus-visible {
-  outline: 2px solid var(--gauge-accent);
-  outline-offset: 2px;
-}
 .stack .snippet,
 .stack .snippet-note {
   margin: 2px 0 6px;
@@ -2019,7 +1781,7 @@ button {
 .stack .snippet pre {
   margin: 0;
   font: inherit;
-  color: var(--gauge-fg-2);
+  color: var(--gauge-syn-text);
   overflow-x: auto;
   user-select: text;
 }
@@ -2038,4 +1800,63 @@ button {
 }
 .worker-lost {
   color: var(--gauge-crit);
+}
+/* ---------- Help dialog ---------- */
+.help-dialog {
+  width: min(640px, calc(100vw - 24px));
+}
+.g-pane-h > h2.dialog-title {
+  font-size: 15px;
+}
+.help-dialog .key {
+  margin-right: 3px;
+}
+.help-dialog .key-sep {
+  margin: 0 3px;
+  color: var(--gauge-fg-3);
+}
+.contents {
+  display: contents;
+}
+/* ---------- selection (Std §7) ----------
+   sel fill, sel-fg text and a 2px sel-edge leading edge, always. A group whose child is open
+   is current instead: bg-3, fg-0, 600 and an fg-2 edge. Kept last so it wins over the row
+   colour rules above without !important. */
+.trow.sel,
+.trow.sel:hover,
+.bar-row.sel,
+.bar-row.sel:hover,
+.cand.on,
+.cand.on:hover {
+  background: var(--gauge-sel);
+  color: var(--gauge-sel-fg);
+  box-shadow: inset 2px 0 var(--gauge-sel-edge);
+}
+.trow.sel > *,
+.bar-row.sel > span,
+.cand.on .n,
+.cand.on .s {
+  color: var(--gauge-sel-fg);
+}
+.trow.sel > .st-blk {
+  color: var(--gauge-sel-crit);
+}
+.trow.sel > .st-wait {
+  color: var(--gauge-sel-warn);
+}
+.trow.is-current,
+.find.is-current > .fh {
+  background: var(--gauge-bg-3);
+  color: var(--gauge-fg-0);
+  box-shadow: inset 2px 0 var(--gauge-fg-2);
+}
+.trow.is-current {
+  font-weight: 600;
+}
+.trow.is-current > * {
+  color: var(--gauge-fg-0);
+}
+.find.is-current > .fh {
+  margin: 0 -24px;
+  padding-inline: 24px;
 }

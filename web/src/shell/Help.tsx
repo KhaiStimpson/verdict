@@ -23,40 +23,53 @@ export function Help() {
   const focus = useApp((s) => s.glossaryFocus);
   const setHelp = useApp((s) => s.setHelp);
   const focused = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
 
   useEffect(() => focused.current?.scrollIntoView({ block: 'center' }), [focus, tab]);
-  if (!open) return null;
+
+  // Focus moves into the dialog on open and back to what had it on close.
+  useEffect(() => {
+    if (open) {
+      opener.current = document.activeElement as HTMLElement | null;
+      // The first tab takes focus, so arrow keys and Tab work at once.
+      dialog.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+    } else if (opener.current) {
+      opener.current.focus();
+      opener.current = null;
+    }
+  }, [open]);
 
   return (
-    <div className="palette-scrim" onClick={() => setHelp(false)}>
+    <>
+      <div className="g-scrim" hidden={!open} onClick={() => setHelp(false)} />
       <div
-        className="palette on help"
+        ref={dialog}
+        className="g-palette help-dialog"
         role="dialog"
         aria-modal="true"
-        aria-label="Help"
-        onClick={(e) => e.stopPropagation()}
+        aria-labelledby="help-title"
+        tabIndex={-1}
+        hidden={!open}
       >
-        <div className="pane-h">
-          <div className="seg" role="tablist" aria-label="Help sections">
-            <button
-              role="tab"
-              aria-selected={tab === 'keys'}
-              className={tab === 'keys' ? 'on' : ''}
-              onClick={() => useApp.setState({ helpTab: 'keys' })}
-            >
+        <div className="g-pane-h">
+          <h2 id="help-title" className="dialog-title">
+            Help
+          </h2>
+          <div className="g-seg" role="tablist" aria-label="Help sections">
+            <button role="tab" aria-selected={tab === 'keys'} onClick={() => useApp.setState({ helpTab: 'keys' })}>
               Keyboard shortcuts
             </button>
             <button
               role="tab"
               aria-selected={tab === 'glossary'}
-              className={tab === 'glossary' ? 'on' : ''}
               onClick={() => useApp.setState({ helpTab: 'glossary' })}
             >
               Glossary
             </button>
           </div>
-          <div className="r">
-            <button className="btn ghost" onClick={() => setHelp(false)} aria-label="Close help">
+          <div className="g-actions">
+            <button className="g-btn g-btn--ghost" onClick={() => setHelp(false)} aria-label="Close help">
               ✕
             </button>
           </div>
@@ -65,15 +78,15 @@ export function Help() {
           <div role="tabpanel" aria-label="Keyboard shortcuts">
             <dl className="kv keys">
               {keys.map(([k, d]) => (
-                <div key={k} style={{ display: 'contents' }}>
+                <div key={k} className="contents">
                   <dt>
                     {k.split(' ').map((p, i) =>
                       ['then', '/', '←', '→'].includes(p) ? (
-                        <span key={i} style={{ margin: '0 3px', color: 'var(--gauge-fg-3)' }}>
+                        <span key={i} className="key-sep">
                           {p}
                         </span>
                       ) : (
-                        <span key={i} className="kbd" style={{ marginRight: 3 }}>
+                        <span key={i} className="g-kbd key">
                           {p}
                         </span>
                       ),
@@ -99,6 +112,6 @@ export function Help() {
           </div>
         )}
       </div>
-    </div>
+    </>
   );
 }

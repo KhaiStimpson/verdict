@@ -83,7 +83,7 @@ function Shell() {
       <div className="body">
         <Rail />
         <main className="main" id="main">
-          <h1 className="sr-only">
+          <h1 className="g-sr-only">
             {productName} · {viewLabels[view]}
           </h1>
           <CurrentView view={view} />

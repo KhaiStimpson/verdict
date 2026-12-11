@@ -19,7 +19,7 @@ export function StatusBar() {
   return (
     <footer className="statusbar">
       <button
-        className="btn ghost"
+        className="g-btn g-btn--ghost"
         onClick={() => useDiagnostics.getState().toggle()}
         title="Live diagnostics (Ctrl+Shift+D)"
       >
@@ -31,7 +31,7 @@ export function StatusBar() {
       {workerLost ? (
         <span role="alert" className="worker-lost" title={worker?.message ?? undefined}>
           Worker stopped{' '}
-          <button className="btn" onClick={() => void reopenDump()}>
+          <button className="g-btn" onClick={() => void reopenDump()}>
             Reopen dump
           </button>
         </span>
@@ -99,7 +99,7 @@ function ThemeMenu() {
     <>
       <button
         ref={button}
-        className="btn ghost"
+        className="g-btn g-btn--ghost"
         onClick={toggle}
         aria-haspopup="menu"
         aria-expanded={!!at}
@@ -108,7 +108,12 @@ function ThemeMenu() {
         Theme: {themeLabels[preference]}
       </button>
       {at && (
-        <div className="ctxmenu" style={{ left: at.left, bottom: at.bottom }} role="menu" aria-label="Colour theme">
+        <div
+          className="g-menu menu-float"
+          style={{ left: at.left, bottom: at.bottom }}
+          role="menu"
+          aria-label="Colour theme"
+        >
           {(['system', 'light', 'dark'] as const).map((p) => (
             <button
               key={p}
@@ -119,7 +124,7 @@ function ThemeMenu() {
               autoFocus={preference === p}
             >
               {themeLabels[p]}
-              <span className="menu-note">
+              <span className="g-note">
                 {p === 'system' ? `Windows: ${themeLabels[systemTheme()]}` : ''}
                 {preference === p ? ' ✓' : ''}
               </span>

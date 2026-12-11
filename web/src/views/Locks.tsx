@@ -18,6 +18,7 @@ import { uri } from '../entities';
 import { PinButtons, useWaitGraph } from '../inspector/Inspector';
 import { navigate, useRoute } from '../router';
 import { useApp } from '../state/store';
+import { tokenMs } from '../styles/motion';
 import { colors } from '../styles/tokens';
 
 const elk = new ELK();
@@ -79,30 +80,19 @@ function LocksInner() {
           {all.data?.cycles.length === 1 ? '' : 's'}
         </span>
         <div className="r">
-          <div className="seg" role="radiogroup" aria-label="Graph scope">
-            <button
-              role="radio"
-              aria-checked={effective === 'cycles'}
-              className={effective === 'cycles' ? 'on' : ''}
-              onClick={() => setMode('cycles')}
-              disabled={!hasCycles}
-            >
+          <div className="g-seg" role="group" aria-label="Graph scope">
+            <button aria-pressed={effective === 'cycles'} onClick={() => setMode('cycles')} disabled={!hasCycles}>
               Cycles only
             </button>
-            <button
-              role="radio"
-              aria-checked={effective === 'all'}
-              className={effective === 'all' ? 'on' : ''}
-              onClick={() => setMode('all')}
-            >
+            <button aria-pressed={effective === 'all'} onClick={() => setMode('all')}>
               All contention
             </button>
           </div>
           <button
-            className="btn"
-            onClick={() => void flow.fitView({ padding: 0.25, maxZoom: 1.1, duration: reducedMotion() ? 0 : 300 })}
+            className="g-btn"
+            onClick={() => void flow.fitView({ padding: 0.25, maxZoom: 1.1, duration: tokenMs('motion-slow') })}
           >
-            Fit
+            Fit graph
           </button>
         </div>
       </div>
@@ -203,7 +193,7 @@ function ExplainCard({ graph, cycleIndex }: { graph: WaitGraph; cycleIndex: numb
       <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
         <PinButtons entity={pinEntity} />
         <button
-          className="btn ghost"
+          className="g-btn g-btn--ghost"
           onClick={() => {
             navigate('diagnosis');
             if (findingId) inspect(uri.finding(findingId));
@@ -308,9 +298,4 @@ function ClusterNode({ data }: NodeProps<Node<GraphNodeData>>) {
 function field(graph: WaitGraph, lockUri: string | undefined) {
   const name = graph.locks.find((l) => l.uri === lockUri)?.name ?? '?';
   return name.slice(name.lastIndexOf('.') + 1);
-}
-
-/** Respect the OS setting: the graph snaps instead of animating. */
-function reducedMotion() {
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 }

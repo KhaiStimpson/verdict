@@ -54,22 +54,19 @@ export function Memory() {
             </span>
           )}
           <div className="r">
+            <label className="field-label" htmlFor="type-filter">
+              Filter types
+            </label>
             <input
-              className="filter"
-              placeholder="Filter types"
+              id="type-filter"
+              className="g-field filter"
+              placeholder="Type or namespace"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              aria-label="Filter types"
             />
-            <div className="seg" role="radiogroup" aria-label="Grouping">
+            <div className="g-seg" role="group" aria-label="Grouping">
               {groupings.map((g) => (
-                <button
-                  key={g.id}
-                  role="radio"
-                  aria-checked={groupBy === g.id}
-                  className={groupBy === g.id ? 'on' : ''}
-                  onClick={() => setGroupBy(g.id)}
-                >
+                <button key={g.id} aria-pressed={groupBy === g.id} onClick={() => setGroupBy(g.id)}>
                   {g.label}
                 </button>
               ))}
@@ -78,14 +75,14 @@ export function Memory() {
         </div>
         {summary.data && <Treemap cells={summary.data.treemap} selected={selected} onSelect={select} />}
         <div className="bar-row lbl head">
-          <button className="linklike" onClick={() => setSort('name')}>
+          <button className="sort" onClick={() => setSort('name')} aria-pressed={sort === 'name'}>
             {groupBy === 'type' ? 'Type' : groupBy === 'namespace' ? 'Namespace' : 'Generation'}{' '}
             {sort === 'name' && '↓'}
           </button>
-          <button className="linklike r" onClick={() => setSort('count')}>
+          <button className="sort r" onClick={() => setSort('count')} aria-pressed={sort === 'count'}>
             Count {sort === 'count' && '↓'}
           </button>
-          <button className="linklike r" onClick={() => setSort('size')}>
+          <button className="sort r" onClick={() => setSort('size')} aria-pressed={sort === 'size'}>
             Size {sort === 'size' && '↓'}
           </button>
           <span>Share</span>
@@ -111,7 +108,10 @@ export function Memory() {
                   onClick={() => select(r.name)}
                   title={r.name}
                 >
-                  <span className="ty" style={r.isApp ? { color: 'var(--gauge-fg-0)' } : { color: 'var(--gauge-fg-1)' }}>
+                  <span
+                    className="ty"
+                    style={r.isApp ? { color: 'var(--gauge-fg-0)' } : { color: 'var(--gauge-fg-1)' }}
+                  >
                     {r.name}
                   </span>
                   <span className="r">{count(r.count)}</span>
@@ -220,11 +220,7 @@ function Instances({ typeName }: { typeName: string }) {
   return (
     <aside className="insp">
       <div className="ih">
-        <button
-          className="linklike"
-          style={{ fontFamily: 'var(--gauge-sans)', color: 'var(--gauge-fg-3)', fontSize: 12 }}
-          onClick={() => navigate('memory')}
-        >
+        <button className="g-entity g-entity--sans" onClick={() => navigate('memory')}>
           ← Largest objects
         </button>
         <div className="lbl" style={{ marginTop: 8 }}>

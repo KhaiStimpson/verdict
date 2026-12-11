@@ -40,7 +40,7 @@ export function McpButton() {
   return (
     <>
       <button
-        className="btn ghost"
+        className="g-btn g-btn--ghost"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         title="Let an AI agent analyze dumps through this app (MCP server)"
@@ -123,7 +123,7 @@ function McpPanel({
         <div className="pane-h">
           <h3 id="mcp-title">MCP server</h3>
           <div className="r">
-            <button className="btn ghost" onClick={onClose} aria-label="Close MCP settings">
+            <button className="g-btn g-btn--ghost" onClick={onClose} aria-label="Close MCP settings">
               ✕
             </button>
           </div>
@@ -166,7 +166,7 @@ function McpPanel({
               aria-describedby="mcp-port-hint"
             />
             <button
-              className="btn"
+              className="g-btn"
               disabled={busy || !portValid || portNumber === status.port}
               onClick={() => void change({ port: portNumber })}
             >
@@ -179,21 +179,11 @@ function McpPanel({
 
           <h4>Connect a client</h4>
           <div className="mcp-row">
-            <div className="seg" role="tablist" aria-label="Client configuration format">
-              <button
-                role="tab"
-                aria-selected={snippet === 'claude'}
-                className={snippet === 'claude' ? 'on' : ''}
-                onClick={() => setSnippet('claude')}
-              >
+            <div className="g-seg" role="tablist" aria-label="Client configuration format">
+              <button role="tab" aria-selected={snippet === 'claude'} onClick={() => setSnippet('claude')}>
                 Claude Code
               </button>
-              <button
-                role="tab"
-                aria-selected={snippet === 'json'}
-                className={snippet === 'json' ? 'on' : ''}
-                onClick={() => setSnippet('json')}
-              >
+              <button role="tab" aria-selected={snippet === 'json'} onClick={() => setSnippet('json')}>
                 JSON config
               </button>
             </div>
@@ -205,10 +195,10 @@ function McpPanel({
             {reveal ? text : hideToken(text, status.token)}
           </pre>
           <div className="mcp-row">
-            <button className="btn pri" onClick={copy}>
+            <button className="g-btn g-btn--primary" onClick={copy}>
               {copied ? 'Copied' : 'Copy'}
             </button>
-            <button className="btn" onClick={() => setReveal(!reveal)} aria-pressed={reveal}>
+            <button className="g-btn" onClick={() => setReveal(!reveal)} aria-pressed={reveal}>
               {reveal ? 'Hide token' : 'Show token'}
             </button>
             <span className="mcp-hint">Copy includes the token. Treat it like a password.</span>
@@ -234,7 +224,7 @@ function McpPanel({
               <>
                 <span>Clients using the current token will stop working.</span>
                 <button
-                  className="btn"
+                  className="g-btn"
                   disabled={busy}
                   onClick={() => {
                     setConfirmRotate(false);
@@ -243,12 +233,12 @@ function McpPanel({
                 >
                   Regenerate
                 </button>
-                <button className="btn ghost" onClick={() => setConfirmRotate(false)}>
+                <button className="g-btn g-btn--ghost" onClick={() => setConfirmRotate(false)}>
                   Cancel
                 </button>
               </>
             ) : (
-              <button className="btn" disabled={busy} onClick={() => setConfirmRotate(true)}>
+              <button className="g-btn" disabled={busy} onClick={() => setConfirmRotate(true)}>
                 Regenerate token…
               </button>
             )}

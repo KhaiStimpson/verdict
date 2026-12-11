@@ -5,6 +5,7 @@
 // Steps:
 //   1. drift      vendored kit files match GAUGE_COMMIT; generated files match a fresh generation
 //   2. contrast   the kit's check-contrast.py against the vendored tokens.json
+//   3. colours    no literal colours in app styles, markup or native code
 //   4. tokens     every var(--gauge-…) exists in theme.css; no other custom properties are read
 //   6. names      no pre-Sagaro product name ("Dump Debugger") where a user can see it
 import { execFileSync } from 'node:child_process';
@@ -90,6 +91,47 @@ function contrast() {
   fail('contrast', 'Python is not on PATH; it is needed for check-contrast.py');
 }
 
+// ---- 3. literal colours --------------------------------------------------------------------
+// Colours come from tokens. Allowed: transparent, currentColor, the platform close-button red
+// and the forced-colour system keywords.
+const NAMED =
+  'white|black|red|green|blue|gray|grey|silver|maroon|purple|fuchsia|lime|olive|yellow|navy|teal|aqua|orange|pink|brown|gold|cyan|magenta|ivory|beige|tan|coral|salmon|crimson|indigo|violet';
+const COLOUR_PROPS =
+  '(?:color|background(?:-color)?|border(?:-[a-z]+)*|outline(?:-color)?|fill|stroke|box-shadow|text-decoration(?:-color)?|caret-color|accent-color)';
+const LITERAL = [
+  /#[0-9a-fA-F]{3,8}\b/g,
+  /\b(?:rgba?|hsla?)\(/g,
+  /\bcolor-mix\(/g,
+  new RegExp(`${COLOUR_PROPS}\\s*:[^;{}]*\\b(?:${NAMED})\\b`, 'gi'),
+];
+const COLOUR_ALLOWED = [/#C42B1C\b/gi];
+function colours() {
+  const files = [
+    ...webSources(['.css', '.ts', '.tsx']).filter((p) => !/\.test\.tsx?$/.test(p)),
+    ...walk(join(repoRoot, 'src'), (p) => /\.(xaml|cs)$/.test(p)).filter(
+      (p) => !p.includes('DumpDebugger.Tests') && !p.endsWith('.g.cs'),
+    ),
+  ];
+  for (const file of files) {
+    const css = file.endsWith('.css');
+    readFileSync(file, 'utf8')
+      .split(/\r?\n/)
+      .forEach((line, i) => {
+        // In code, only string literals and comments can hold a colour; "#14" style ids are
+        // too short to match, and entity URIs never hold a 3+ digit hex run after '#'.
+        const text = COLOUR_ALLOWED.reduce((s, re) => s.replace(re, ''), line);
+        if (!css && /^\s*(\/\/|\*|\/\*)/.test(text)) return;
+        for (const re of LITERAL) {
+          re.lastIndex = 0;
+          if (re.test(text)) {
+            fail('colours', `${rel(file)}:${i + 1} ${line.trim().slice(0, 100)}`);
+            break;
+          }
+        }
+      });
+  }
+}
+
 // ---- 4. unknown tokens ----------------------------------------------------------------------
 function tokens() {
   const theme = readFileSync(join(gaugeDir, 'theme.css'), 'utf8');
@@ -145,7 +187,7 @@ function names() {
   }
 }
 
-const steps = { drift, contrast, tokens, names };
+const steps = { drift, contrast, colours, tokens, names };
 for (const [name, run] of Object.entries(steps)) {
   const before = failures.length;
   run();

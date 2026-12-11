@@ -59,7 +59,7 @@ function ObjectPane({ address }: { address: number }) {
           {crumbs.slice(1).map((s) => (
             <span key={s.object.uri}>
               {' › '}
-              <button className="linklike" onClick={() => go(addr(s.object.uri))}>
+              <button className="g-entity" onClick={() => go(addr(s.object.uri))}>
                 {s.object.label}
               </button>
             </span>
@@ -113,7 +113,7 @@ function ObjectPane({ address }: { address: number }) {
             <span className="nm">{r.via}</span>
             <span className="ty">{r.typeName}</span>
             <span className="val">
-              <button className="chip o" onClick={() => go(addr(r.object.uri))}>
+              <button className="g-entity g-entity--sans" onClick={() => go(addr(r.object.uri))}>
                 {r.object.label}
               </button>
             </span>
@@ -153,7 +153,7 @@ function FieldRow({ f, depth }: { f: FieldValue; depth: number }) {
           {f.kind === 'reference' && f.address != null ? (
             <>
               <span>{f.display}</span>{' '}
-              <button className="chip o" onClick={() => go(f.address!)} title="Open this object">
+              <button className="g-entity g-entity--sans" onClick={() => go(f.address!)} title="Open this object">
                 0x{f.address.toString(16)}
               </button>
             </>
@@ -220,7 +220,7 @@ function Elements({ address, length, first }: { address: number; length: number;
       {pages * 100 < length && (
         <div className="fr">
           <span />
-          <button className="linklike" style={{ fontFamily: 'var(--gauge-sans)' }} onClick={() => setPages(pages + 1)}>
+          <button className="g-btn g-btn--ghost" onClick={() => setPages(pages + 1)}>
             Show 100 more
           </button>
         </div>
@@ -251,21 +251,11 @@ function RootPane({ address }: { address: number }) {
         <h2>Why is it alive?</h2>
         <span className="pill">{mode === 'shortest' ? 'shortest path to a GC root' : 'all paths'}</span>
         <div className="r">
-          <div className="seg" role="radiogroup" aria-label="Paths">
-            <button
-              role="radio"
-              aria-checked={mode === 'shortest'}
-              className={mode === 'shortest' ? 'on' : ''}
-              onClick={() => setMode('shortest')}
-            >
+          <div className="g-seg" role="group" aria-label="Paths">
+            <button aria-pressed={mode === 'shortest'} onClick={() => setMode('shortest')}>
               Shortest
             </button>
-            <button
-              role="radio"
-              aria-checked={mode === 'all'}
-              className={mode === 'all' ? 'on' : ''}
-              onClick={() => setMode('all')}
-            >
+            <button aria-pressed={mode === 'all'} onClick={() => setMode('all')}>
               All paths{all.data ? ` (${all.data.paths.length}${all.data.truncated ? '+' : ''})` : ''}
             </button>
           </div>
@@ -284,7 +274,7 @@ function RootPane({ address }: { address: number }) {
           <Path key={i} path={p} first={i === 0} />
         ))}
         {data && (
-          <div className="callout" style={{ marginTop: 22 }}>
+          <div className="g-callout" style={{ marginTop: 22 }}>
             <Rich text={data.explanation} />
             <div className="conf" style={{ marginTop: 6 }}>
               Found in {seconds(data.seconds)}
@@ -340,7 +330,7 @@ function PickObject() {
         <h2 style={{ fontSize: 22 }}>Pick an object</h2>
         <p style={{ color: 'var(--gauge-fg-2)' }}>
           Open any object chip, an instance from Memory, or one of the largest objects below. Search by address with{' '}
-          <span className="kbd">Ctrl</span> <span className="kbd">K</span>.
+          <span className="g-kbd">Ctrl</span> <span className="g-kbd">K</span>.
         </p>
         <div className="card-list">
           {data?.slice(0, 8).map((o) => (

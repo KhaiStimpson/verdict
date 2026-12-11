@@ -57,7 +57,7 @@ export function SymbolsButton() {
   return (
     <>
       <button
-        className="btn ghost"
+        className="g-btn g-btn--ghost"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         title="Where to find your PDBs and source files, for file and line numbers on stack frames"
@@ -136,7 +136,7 @@ function SymbolsPanel({
         <div className="pane-h">
           <h3 id="sym-title">Symbols &amp; source</h3>
           <div className="r">
-            <button className="btn ghost" onClick={onClose} aria-label="Close symbol settings">
+            <button className="g-btn g-btn--ghost" onClick={onClose} aria-label="Close symbol settings">
               ✕
             </button>
           </div>
@@ -246,7 +246,7 @@ function FolderList({
             <li key={p}>
               <span className="mono">{p}</span>
               <button
-                className="btn ghost"
+                className="g-btn g-btn--ghost"
                 disabled={busy}
                 onClick={() => onChange(paths.filter((x) => x !== p))}
                 aria-label={`Remove ${p}`}
@@ -258,7 +258,7 @@ function FolderList({
         </ul>
       )}
       <div className="mcp-row">
-        <button className="btn" disabled={busy} onClick={() => void browse()}>
+        <button className="g-btn" disabled={busy} onClick={() => void browse()}>
           Add folder…
         </button>
         <input
@@ -271,7 +271,7 @@ function FolderList({
             if (e.key === 'Enter' && typed.trim()) add(typed);
           }}
         />
-        <button className="btn" disabled={busy || !typed.trim()} onClick={() => add(typed)}>
+        <button className="g-btn" disabled={busy || !typed.trim()} onClick={() => add(typed)}>
           Add
         </button>
       </div>
