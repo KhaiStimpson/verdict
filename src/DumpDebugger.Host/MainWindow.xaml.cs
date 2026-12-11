@@ -351,8 +351,14 @@ public sealed partial class MainWindow : Window, IHostPlatform
             core.RemoveScriptToExecuteOnDocumentCreated(old);
         }
 
+        // The script runs before the document is parsed, when <html> may not exist yet: set the
+        // attribute as soon as the root element appears.
         var name = theme == AppTheme.Light ? "light" : "dark";
-        _themeScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync($"document.documentElement.dataset.theme='{name}';");
+        _themeScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(
+            "(function (t) {" +
+            "  var set = function () { var r = document.documentElement; if (r) { r.dataset.theme = t; return true; } return false; };" +
+            "  if (!set()) new MutationObserver(function (_, o) { if (set()) o.disconnect(); }).observe(document, { childList: true });" +
+            $"}})('{name}');");
     }
 
     /// <summary>
