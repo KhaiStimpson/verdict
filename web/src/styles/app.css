@@ -1296,6 +1296,10 @@ button {
   text-align: inherit;
   cursor: pointer;
 }
+/* Numeric columns' headings sit over the right-aligned numbers. */
+.bar-row.head .sort.r {
+  justify-self: end;
+}
 .bar-row.head .sort:hover,
 .bar-row.head .sort[aria-pressed='true'] {
   color: var(--gauge-fg-0);
