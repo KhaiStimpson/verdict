@@ -6,6 +6,7 @@ import { rpc } from '../rpc/client';
 import { usePins } from '../state/pins';
 import { useRpc } from '../state/queries';
 import { useApp } from '../state/store';
+import type { ThemeName } from '../styles/tokens';
 
 const toggles: { key: keyof ReportSections; label: string }[] = [
   { key: 'verdict', label: 'Verdict & vitals' },
@@ -16,12 +17,20 @@ const toggles: { key: keyof ReportSections; label: string }[] = [
   { key: 'heap', label: 'Top 20 heap types' },
 ];
 
+// The export theme is remembered for this session only; a new session starts at Light.
+let sessionExportTheme: ThemeName = 'light';
+
 /** How do I hand this off? Pins and notes on the left, the exact export previewed on the right. */
 export function Report() {
   const diagnosis = useApp((s) => s.diagnosis);
   const pins = usePins();
   const [sections, setSections] = useState<ReportSections>(defaultSections);
   const [status, setStatus] = useState<string | null>(null);
+  const [exportTheme, setExportThemeState] = useState<ThemeName>(sessionExportTheme);
+  const setExportTheme = (t: ThemeName) => {
+    sessionExportTheme = t;
+    setExportThemeState(t);
+  };
   const threads = useRpc('threads.groups', { groupBy: 'stack', state: 'all', search: null }, sections.threads);
   const heap = useRpc(
     'heap.types',
@@ -41,11 +50,12 @@ export function Report() {
               heapTypes: heap.data?.items,
               generatedAt: new Date(),
               appVersion: info.data?.version,
+              exportTheme,
             },
             sections,
           )
         : null,
-    [diagnosis, pins.pins, threads.data, heap.data, sections, info.data],
+    [diagnosis, pins.pins, threads.data, heap.data, sections, info.data, exportTheme],
   );
 
   if (!diagnosis || !report) {
@@ -68,7 +78,7 @@ export function Report() {
 
   return (
     <div className="view on report">
-      <h2 className="sr-only">Incident report</h2>
+      <h2 className="g-sr-only">Incident report</h2>
       <aside className="side" style={{ borderLeft: 0, borderRight: '1px solid var(--gauge-line)' }}>
         <div className="blk">
           <div className="lbl">Include</div>
@@ -88,7 +98,7 @@ export function Report() {
           {pins.pins.length === 0 && (
             <p className="conf" style={{ margin: '6px 0 0' }}>
               Nothing pinned yet. Pin threads, locks, objects or findings (right-click a chip, or press{' '}
-              <span className="kbd">P</span> in the inspector) and add a note: they show up here and in the report.
+              <span className="g-kbd">P</span> in the inspector) and add a note: they show up here and in the report.
             </p>
           )}
           {pins.pins.map((p) => {
@@ -98,7 +108,7 @@ export function Report() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <Chip entity={entity} />
                   <button
-                    className="btn ghost"
+                    className="g-btn g-btn--ghost"
                     style={{ marginLeft: 'auto', padding: '1px 6px' }}
                     onClick={() => pins.unpin(p.uri)}
                     aria-label={`Unpin ${p.label}`}
@@ -107,7 +117,7 @@ export function Report() {
                   </button>
                 </div>
                 <textarea
-                  className="note-input"
+                  className="g-field note-field"
                   defaultValue={p.note}
                   placeholder="Add a note…"
                   onBlur={(e) => e.target.value !== p.note && pins.setNote(entity, e.target.value)}
@@ -117,21 +127,33 @@ export function Report() {
             );
           })}
         </div>
+        <div className="blk">
+          <div className="lbl" id="export-theme-label">
+            Export theme
+          </div>
+          <div className="g-seg export-theme" role="group" aria-labelledby="export-theme-label">
+            {(['light', 'dark'] as const).map((t) => (
+              <button key={t} aria-pressed={exportTheme === t} onClick={() => setExportTheme(t)}>
+                {t === 'light' ? 'Light' : 'Dark'}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="blk" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="btn pri" onClick={() => save('markdown')}>
+          <button className="g-btn g-btn--primary" onClick={() => save('markdown')}>
             Export Markdown
           </button>
-          <button className="btn" onClick={() => save('html')}>
-            HTML
+          <button className="g-btn" onClick={() => save('html')}>
+            Export HTML
           </button>
           <button
-            className="btn ghost"
+            className="g-btn g-btn--ghost"
             onClick={() => {
               void navigator.clipboard?.writeText(report.markdown);
               setStatus('Markdown copied to the clipboard');
             }}
           >
-            Copy
+            Copy Markdown
           </button>
           {status && (
             <p className="conf" style={{ margin: '4px 0 0', wordBreak: 'break-all' }} role="status">
