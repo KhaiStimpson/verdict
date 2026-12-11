@@ -160,16 +160,6 @@ button {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.statusbar {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 0 12px;
-  background: var(--gauge-bg-2);
-  border-top: 1px solid var(--gauge-line);
-  font-size: 11.5px;
-  color: var(--gauge-fg-2);
-}
 .view {
   display: none;
   min-height: 0;
@@ -887,54 +877,6 @@ button {
   grid-template-columns: 300px 1fr;
 }
 
-/* palette overlay */
-.palette {
-  position: absolute;
-  left: 50%;
-  top: 70px;
-  transform: translateX(-50%);
-  width: 600px;
-  background: var(--gauge-bg-2);
-  border: 1px solid var(--gauge-line-2);
-  border-radius: var(--gauge-r-4);
-  box-shadow: 0 12px 32px var(--gauge-shadow);
-  display: none;
-  z-index: 5;
-}
-.palette.on {
-  display: block;
-}
-.palette input {
-  width: 100%;
-  background: none;
-  border: 0;
-  border-bottom: 1px solid var(--gauge-line);
-  padding: 14px 16px;
-  color: var(--gauge-fg-0);
-  font: inherit;
-  font-size: 15px;
-  outline: none;
-}
-.palette .pg {
-  padding: 6px;
-}
-.palette .pi {
-  display: grid;
-  grid-template-columns: 22px 1fr auto;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: var(--gauge-r-2);
-  font-size: 13px;
-  align-items: center;
-}
-.palette .pi.on {
-  background: var(--gauge-sel);
-}
-.palette .gl {
-  font-size: 12px;
-  color: var(--gauge-fg-2);
-  padding: 8px 10px 4px;
-}
 
 /* ---------- shell adaptations (not in the mockup's static frame) ---------- */
 .main {
@@ -1068,12 +1010,6 @@ button {
 }
 
 /* palette & overlays */
-.palette-scrim {
-  position: absolute;
-  inset: 0;
-  z-index: 30;
-  background: var(--gauge-scrim);
-}
 .help-dialog .keys {
   grid-template-columns: max-content 1fr;
   padding: 14px 18px 18px;
@@ -1548,7 +1484,6 @@ button {
 
 /* ---------- R8 accessibility (axe-core pass; see ROADMAP) ---------- */
 .g-seg .n,
-.palette .pi .mono > span,
 .cand .s {
   color: var(--gauge-fg-2);
 }
@@ -1611,17 +1546,8 @@ button {
 }
 
 /* MCP server panel */
-.palette.mcp {
-  width: 620px;
-  max-height: calc(100% - 100px);
-  overflow: auto;
-}
-.palette.mcp.on {
-  display: block;
-}
 .mcp-body {
-  padding: 14px 18px 18px;
-  font-size: 13px;
+  padding: 14px;
   color: var(--gauge-fg-1);
 }
 .mcp-body h4 {
@@ -1638,9 +1564,6 @@ button {
   margin: 8px 0 14px 23px;
   color: var(--gauge-fg-2);
   overflow-wrap: anywhere;
-}
-.mcp-state.good {
-  color: var(--gauge-fg-1);
 }
 .mcp-state.bad {
   color: var(--gauge-crit);
@@ -1660,27 +1583,6 @@ button {
 .mcp-indent {
   margin: 4px 0 0 23px;
 }
-.palette.mcp input:not([type='checkbox']) {
-  width: 84px;
-  padding: 3px 8px;
-  font-size: 13px;
-  font-family: var(--gauge-mono);
-  background: var(--gauge-bg-1);
-  border: 1px solid var(--gauge-line-2);
-  border-radius: var(--gauge-r-2);
-}
-.palette.mcp input[type='checkbox'] {
-  width: 15px;
-  padding: 0;
-  border: 0;
-}
-.palette.mcp input[aria-invalid='true'] {
-  border-color: var(--gauge-crit);
-}
-.palette.mcp input:focus-visible {
-  outline: 2px solid var(--gauge-accent);
-  outline-offset: 2px;
-}
 .mcp-snippet {
   margin: 10px 0 0;
   padding: 10px 12px;
@@ -1696,15 +1598,6 @@ button {
 }
 
 /* Symbols & source panel (reuses the MCP panel's layout). */
-.palette.mcp.sym .mcp-body {
-  max-height: min(70vh, 640px);
-  overflow-y: auto;
-}
-.palette.mcp.sym input.sym-input {
-  flex: 1;
-  min-width: 180px;
-  width: auto;
-}
 .sym-paths,
 .sym-mods {
   list-style: none;
@@ -1859,4 +1752,143 @@ button {
 .find.is-current > .fh {
   margin: 0 -24px;
   padding-inline: 24px;
+}
+/* ---------- settings (Std §5) ---------- */
+.view.settings,
+.view.about {
+  display: block;
+  overflow: auto;
+}
+.settings-in {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 24px 20px 40px;
+}
+.view-title {
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+.settings-sec {
+  margin-bottom: 20px;
+  border: 1px solid var(--gauge-line);
+  border-radius: var(--gauge-r-3);
+  overflow: hidden;
+  scroll-margin-top: 16px;
+}
+/* Pane headers are chrome: bg-2 (Std §3). */
+.g-pane-h {
+  background: var(--gauge-bg-2);
+}
+.settings-body {
+  padding: 14px;
+}
+.settings-row {
+  display: grid;
+  grid-template-columns: 140px auto 1fr;
+  gap: 8px 14px;
+  align-items: center;
+  padding: 6px 0;
+}
+.settings-label {
+  color: var(--gauge-fg-1);
+}
+.settings-hint {
+  color: var(--gauge-fg-2);
+  font-size: 12px;
+}
+.mcp-body > p.settings-hint {
+  margin: 0;
+}
+.port-field {
+  width: 84px;
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+}
+.g-field[aria-invalid='true'] {
+  border-color: var(--gauge-crit);
+}
+.sym-input {
+  flex: 1;
+  min-width: 180px;
+}
+.mcp-state.flush {
+  margin-left: 0;
+}
+
+/* ---------- about (Std §5) ---------- */
+.about-in {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 48px 20px;
+  text-align: center;
+}
+.about-lockup {
+  height: auto;
+  margin-bottom: 24px;
+}
+/* The lockup on dark is the light-ink one, and the other way round. */
+:root[data-theme='light'] .lockup-on-dark,
+:root:not([data-theme='light']) .lockup-on-light {
+  display: none;
+}
+.about-title {
+  margin-top: 6px;
+  font-size: 20px;
+  font-weight: 600;
+}
+.about-version {
+  margin: 0;
+  color: var(--gauge-fg-2);
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+}
+.about-line {
+  margin: 8px 0;
+  color: var(--gauge-fg-1);
+}
+.about-links {
+  display: flex;
+  gap: 18px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---------- status bar (Std §3): compact 20px controls ---------- */
+.g-statusbar .compact {
+  min-height: 20px;
+  padding: 0 8px;
+  font-size: 11.5px;
+}
+
+/* ---------- command palette (g-palette) ---------- */
+.g-palette .pi-label {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  min-width: 0;
+}
+.g-palette .pi-icon {
+  flex: none;
+  width: 14px;
+  text-align: center;
+}
+.g-palette .pi-label > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.g-palette .pi-key + .pi-key {
+  margin-left: 3px;
+}
+.g-palette [aria-selected='true'] .g-kbd {
+  color: var(--gauge-fg-0);
+}
+/* Headings that take focus when a view opens (tabindex=-1) are a reading position, not a control. */
+:is(h2, h3)[tabindex='-1']:focus-visible {
+  outline: none;
 }

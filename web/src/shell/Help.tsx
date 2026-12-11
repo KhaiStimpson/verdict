@@ -7,7 +7,12 @@ const keys: [string, string][] = [
   ['Ctrl O', 'Open a dump'],
   ['Ctrl Shift D', 'Toggle live diagnostics'],
   ['Ctrl E', 'Export incident report'],
-  ['G then H / D / T / L / M / O / C / R', 'Go to Home, Diagnosis, Threads, Locks, Memory, Objects, Compare, Report'],
+  [
+    'G then H / D / T / L / M / O / C / R / S / A',
+    'Go to Home, Diagnosis, Threads, Locks, Memory, Objects, Compare, Report, Settings, About',
+  ],
+  ['Ctrl ,', 'Open settings'],
+  ['F6 / Shift F6', 'Move between the rail, the list and the inspector'],
   ['J / K', 'Next / previous row or finding'],
   ['Enter', 'Open or expand the selected row'],
   ['P', 'Pin or unpin what the inspector is showing'],

@@ -1,7 +1,8 @@
 # Light mode
 
 Approved 2026-11-18: variant **A · Paper** from `docs/design/light-mode.html`, with the theme
-control in the status bar. The HTML is reference material for proportion and behaviour, not
+control in the status bar. (Since 2026-12-12 the theme is set in Settings instead: see "Rejected"
+below. The colours now come from the vendored Gauge kit, `web/src/styles/gauge/`.) The HTML is reference material for proportion and behaviour, not
 markup to copy.
 
 ## Hierarchy
@@ -49,4 +50,6 @@ opens from a button: `ContextMenu` is positioned at the pointer and tied to enti
   the solid selection hides the Blocked and Waiting colours.
 - **Toggle in the title bar.** It's a drag region and there's no room next to the caption buttons.
 - **Toggle in the rail.** The rail only lists views.
-- **A Settings view.** Too heavy for one preference.
+- **A Settings view.** Too heavy for one preference. *Superseded (2026-12-12) by the Sagaro app
+  standard §5: the theme is now changed only in Settings (Ctrl+,), with System / Light / Dark, and
+  the status-bar theme menu is gone. The preference lives in settings.json, not localStorage.*

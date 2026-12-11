@@ -6,7 +6,6 @@ import { StatusBar } from './StatusBar';
 type State = ReturnType<typeof useApp.getState>;
 let state: Partial<State> = {};
 vi.mock('../state/store', () => ({ useApp: (selector: (s: Partial<State>) => unknown) => selector(state) }));
-vi.mock('../debug/diagnostics', () => ({ useDiagnostics: { getState: () => ({ toggle: vi.fn() }) } }));
 
 const running = {
   complete: false,
@@ -30,6 +29,12 @@ describe('StatusBar analysis status', () => {
     const html = renderToStaticMarkup(<StatusBar />);
     expect(html).toContain('Analysis failed');
     expect(html).not.toContain('Analyzing:');
+  });
+
+  it('has no theme control and no debug button (the theme lives in Settings)', () => {
+    const html = renderToStaticMarkup(<StatusBar />);
+    expect(html).not.toContain('Theme:');
+    expect(html).not.toContain('>Debug<');
   });
 
   it('shows the DAC provenance of the primary runtime', () => {

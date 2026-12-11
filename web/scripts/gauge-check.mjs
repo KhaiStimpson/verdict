@@ -166,6 +166,7 @@ const NAME_ALLOWED = [
   /app\.dumpdebugger\.local/g, // the WebView's virtual host name
   /dump-debugger-web/g, // the npm package name
   /dump-debugger-fixture-object/g, // data inside a generated fixture dump
+  /github\.com\/KhaiStimpson\/dump-debugger/g, // the repository's URL (the repo keeps its name)
 ];
 function names() {
   const roots = [

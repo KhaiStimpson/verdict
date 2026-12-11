@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Chip } from '../components/Chip';
 import { refFor } from '../entities';
 import { buildReport, defaultSections, type ReportSections } from '../report/report';
 import { rpc } from '../rpc/client';
+import { navigate, useRoute } from '../router';
 import { usePins } from '../state/pins';
 import { useRpc } from '../state/queries';
 import { useApp } from '../state/store';
@@ -38,6 +39,7 @@ export function Report() {
     sections.heap,
   );
   const info = useRpc('app.info', {});
+  const { arg } = useRoute();
 
   const report = useMemo(
     () =>
@@ -58,6 +60,16 @@ export function Report() {
     [diagnosis, pins.pins, threads.data, heap.data, sections, info.data, exportTheme],
   );
 
+  // Palette commands open the report with an action to run: #/report/export-html and so on.
+  useEffect(() => {
+    if (!report || !arg) return;
+    navigate('report');
+    if (arg === 'export-markdown') void save('markdown');
+    else if (arg === 'export-html') void save('html');
+    else if (arg === 'copy-markdown') copyMarkdown();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arg, !!report]);
+
   if (!diagnosis || !report) {
     return (
       <div className="view on" style={{ placeItems: 'center' }}>
@@ -66,7 +78,14 @@ export function Report() {
     );
   }
 
-  const save = async (format: 'markdown' | 'html') => {
+  function copyMarkdown() {
+    if (!report) return;
+    void navigator.clipboard?.writeText(report.markdown);
+    setStatus('Markdown copied to the clipboard');
+  }
+
+  async function save(format: 'markdown' | 'html') {
+    if (!report) return;
     setStatus(null);
     const saved = await rpc.call('report.save', {
       format,
@@ -74,7 +93,7 @@ export function Report() {
       content: format === 'html' ? report.html : report.markdown,
     });
     if (saved.path) setStatus(`Saved ${saved.path}`);
-  };
+  }
 
   return (
     <div className="view on report">
@@ -146,13 +165,7 @@ export function Report() {
           <button className="g-btn" onClick={() => save('html')}>
             Export HTML
           </button>
-          <button
-            className="g-btn g-btn--ghost"
-            onClick={() => {
-              void navigator.clipboard?.writeText(report.markdown);
-              setStatus('Markdown copied to the clipboard');
-            }}
-          >
+          <button className="g-btn g-btn--ghost" onClick={copyMarkdown}>
             Copy Markdown
           </button>
           {status && (

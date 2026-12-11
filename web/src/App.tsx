@@ -5,7 +5,7 @@ import { refFor } from './entities';
 import { Inspector } from './inspector/Inspector';
 import { rpc } from './rpc/client';
 import { fileName } from './format';
-import { navigate, productName, useRoute, viewLabels, type View } from './router';
+import { dumpFreeViews, navigate, productName, useRoute, viewChords, viewLabels, type View } from './router';
 import { Help } from './shell/Help';
 import { Palette } from './shell/Palette';
 import { Rail } from './shell/Rail';
@@ -14,6 +14,7 @@ import { Titlebar } from './shell/Titlebar';
 import { usePins } from './state/pins';
 import { queryClient } from './state/queries';
 import { useApp } from './state/store';
+import { About } from './views/About';
 import { Analyzing } from './views/Analyzing';
 import { Compare } from './views/Compare';
 import { Diagnosis } from './views/Diagnosis';
@@ -21,6 +22,7 @@ import { Home } from './views/Home';
 import { Memory } from './views/Memory';
 import { Objects } from './views/Objects';
 import { Report } from './views/Report';
+import { Settings } from './views/Settings';
 import { Threads } from './views/Threads';
 import { Placeholder } from './views/Placeholder';
 import { DebugOverlay } from './debug/DebugOverlay';
@@ -74,7 +76,7 @@ function Shell() {
 
   // Dump-bound views make no sense without a dump: send the user home.
   useEffect(() => {
-    if (!dump && !['home', 'analyzing', 'compare'].includes(view) && !useApp.getState().opening) navigate('home');
+    if (!dump && !dumpFreeViews.includes(view) && !useApp.getState().opening) navigate('home');
   }, [dump, view]);
 
   return (
@@ -88,12 +90,13 @@ function Shell() {
           </h1>
           <CurrentView view={view} />
           {inspectorOpen && !docksInspector.includes(view) && <Inspector docked />}
-          <Palette />
-          <Help />
         </main>
       </div>
       <StatusBar />
       <DebugOverlay />
+      {/* Modal layers sit outside <main> so their scrim covers the title bar and rail too. */}
+      <Palette />
+      <Help />
     </div>
   );
 }
@@ -122,21 +125,29 @@ function CurrentView({ view }: { view: View }) {
       return <Report />;
     case 'compare':
       return <Compare />;
+    case 'settings':
+      return <Settings />;
+    case 'about':
+      return <About />;
     default:
       return <Placeholder view={view} />;
   }
 }
 
-const chords: Record<string, View> = {
-  h: 'home',
-  d: 'diagnosis',
-  t: 'threads',
-  l: 'locks',
-  m: 'memory',
-  o: 'objects',
-  c: 'compare',
-  r: 'report',
-};
+/** G then a view's initial (Std §10), built from the one chord table the rail and palette show. */
+const chords: Record<string, View> = Object.fromEntries(
+  Object.entries(viewChords).map(([view, key]) => [key.toLowerCase(), view as View]),
+);
+
+/** A text field, select, editable region or combobox has focus: letters are typing, not shortcuts. */
+export function isTyping(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    (target instanceof HTMLElement && (target.isContentEditable || target.closest('[role="combobox"]') !== null))
+  );
+}
 
 /** Keyboard parity (design system): Ctrl+K, G then a view letter, P pins, ? lists everything. */
 function useGlobalKeys() {
@@ -150,7 +161,13 @@ function useGlobalKeys() {
         return;
       }
       const s = useApp.getState();
-      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+      const typing = isTyping(e.target);
+      if ((e.ctrlKey || e.metaKey) && e.key === ',') {
+        e.preventDefault();
+        s.setPalette(false);
+        navigate('settings');
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         s.setPalette(!s.paletteOpen);
