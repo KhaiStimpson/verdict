@@ -173,7 +173,8 @@ function names() {
     ...walk(join(repoRoot, 'src'), (p) => /\.(cs|xaml|appxmanifest)$/.test(p)).filter(
       (p) => !p.includes(`${'DumpDebugger.Tests'}`) && !p.endsWith('.g.cs'),
     ),
-    ...webSources(['.ts', '.tsx', '.css']),
+    // Tests aren't user-visible: they name the old identifiers on purpose (aliases, migration).
+    ...webSources(['.ts', '.tsx', '.css']).filter((p) => !/\.test\.tsx?$/.test(p)),
     join(webRoot, 'index.html'),
   ];
   for (const file of roots) {
