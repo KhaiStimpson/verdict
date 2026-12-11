@@ -4,8 +4,10 @@ import { Chip } from '../components/Chip';
 import { plain, Rich } from '../components/Rich';
 import { Conf, Sev, toneColor } from '../components/Sev';
 import { refFor, uri } from '../entities';
-import { Inspector, useWaitGraph } from '../inspector/Inspector';
+import { useWaitGraph } from '../inspector/Inspector';
+import { SidePanel } from '../shell/InspectorColumn';
 import { navigate } from '../router';
+import { isTyping } from '../shell/keys';
 import { usePins } from '../state/pins';
 import { useApp } from '../state/store';
 import { MiniWaitGraph } from './MiniWaitGraph';
@@ -21,7 +23,7 @@ const symptoms: { id: Symptom | 'all'; label: string }[] = [
 /** What's wrong, and what do I do? Verdict → evidence → raw, top to bottom (P1). */
 export function Diagnosis() {
   const diagnosis = useApp((s) => s.diagnosis);
-  const inspectorOpen = useApp((s) => s.inspector.open);
+  const inspected = useApp((s) => (s.inspector.open ? s.inspector.history[s.inspector.index] : undefined));
   const [symptom, setSymptom] = useState<Symptom | 'all'>('all');
   const [open, setOpen] = useState<Set<string> | null>(null);
 
@@ -38,7 +40,7 @@ export function Diagnosis() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const s = useApp.getState();
-      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+      const typing = isTyping(e.target);
       if (typing || e.ctrlKey || e.altKey || e.metaKey || s.paletteOpen || s.helpOpen) return;
       const k = e.key.toLowerCase();
       if (k === 'j' || k === 'k') {
@@ -61,7 +63,7 @@ export function Diagnosis() {
   if (!diagnosis) {
     return (
       <div className="view on" style={{ placeItems: 'center' }}>
-        <p style={{ color: 'var(--fg-3)' }}>Waiting for the first analysis results…</p>
+        <p style={{ color: 'var(--gauge-fg-3)' }}>Waiting for the first analysis results…</p>
       </div>
     );
   }
@@ -85,7 +87,7 @@ export function Diagnosis() {
             <Rich text={v.body} entities={v.entities} />
           </p>
           {!diagnosis.complete && (
-            <p className="conf" style={{ marginTop: 8 }}>
+            <p className="hint" style={{ marginTop: 8 }}>
               Deeper analyzers are still running; findings may be added.
             </p>
           )}
@@ -106,13 +108,11 @@ export function Diagnosis() {
         </div>
         <div className="symp">
           What were you seeing?
-          <div className="seg" role="radiogroup" aria-label="What were you seeing?">
+          <div className="g-seg" role="group" aria-label="What were you seeing?">
             {symptoms.map((s) => (
               <button
                 key={s.id}
-                role="radio"
-                aria-checked={symptom === s.id}
-                className={symptom === s.id ? 'on' : ''}
+                aria-pressed={symptom === s.id}
                 onClick={() => {
                   setSymptom(s.id);
                   const first =
@@ -149,18 +149,29 @@ export function Diagnosis() {
               open={openSet.has(f.id)}
               dim={!match}
               focused={i === focus}
+              current={!!inspected && openSet.has(f.id) && f.evidence.some((e) => e.uri === inspected)}
               onToggle={() => toggle(f.id)}
             />
           ))}
         </div>
+        <SidePanel label="Deadlock, requests and pins">
+          <Side />
+        </SidePanel>
       </div>
-      {inspectorOpen ? <Inspector docked /> : <Side />}
     </div>
   );
 }
 
-function FindingCard(props: { f: Finding; open: boolean; dim: boolean; focused: boolean; onToggle(): void }) {
-  const { f, open, dim, focused, onToggle } = props;
+function FindingCard(props: {
+  f: Finding;
+  open: boolean;
+  dim: boolean;
+  focused: boolean;
+  /** The inspector shows a piece of this finding's evidence: the finding is current. */
+  current: boolean;
+  onToggle(): void;
+}) {
+  const { f, open, dim, focused, current, onToggle } = props;
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (focused) ref.current?.scrollIntoView({ block: 'nearest' });
@@ -183,7 +194,7 @@ function FindingCard(props: { f: Finding; open: boolean; dim: boolean; focused: 
   return (
     <div
       ref={ref}
-      className={`find ${open ? 'open' : ''} ${focused ? 'focus' : ''}`}
+      className={`find ${open ? 'open' : ''} ${focused ? 'focus' : ''} ${current ? 'is-current' : ''}`}
       style={{ opacity: dim ? 0.45 : 1 }}
     >
       {/* The whole header toggles on click; the keyboard/AT control is the title button, so
@@ -238,24 +249,24 @@ function FindingCard(props: { f: Finding; open: boolean; dim: boolean; focused: 
               </ol>
               <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
                 {f.visual === 'waitGraph' && (
-                  <button className="btn" onClick={() => navigate('locks')}>
+                  <button className="g-btn" onClick={() => navigate('locks')}>
                     Show graph
                   </button>
                 )}
                 {f.visual === 'heap' && (
-                  <button className="btn" onClick={() => navigate('memory')}>
+                  <button className="g-btn" onClick={() => navigate('memory')}>
                     Show memory
                   </button>
                 )}
                 <button
-                  className={`btn ${pinned ? 'pinned' : ''}`}
+                  className="g-btn"
                   onClick={() => (pinned ? pins.unpin(entity.uri) : pins.pin(entity))}
                   aria-pressed={pinned}
                 >
                   {pinned ? 'Pinned' : 'Pin'}
                 </button>
-                <button className="btn ghost" onClick={copy}>
-                  Copy
+                <button className="g-btn g-btn--ghost" onClick={copy}>
+                  Copy finding
                 </button>
               </div>
             </div>
@@ -274,13 +285,13 @@ function Side() {
   const cycle = graph.data?.cycles[0];
 
   return (
-    <aside className="side">
+    <div className="side">
       {cycle && graph.data && (
         <div className="blk">
           <div className="lbl">The deadlock at a glance</div>
           <MiniWaitGraph graph={graph.data} cycle={cycle} />
-          <div style={{ fontSize: 12, color: 'var(--fg-3)', marginTop: 6 }}>
-            — owns · <span style={{ color: 'var(--crit)' }}>- - waits for</span>
+          <div className="hint legend-line">
+            — owns · <span style={{ color: 'var(--gauge-crit)' }}>- - waits for</span>
           </div>
         </div>
       )}
@@ -293,7 +304,7 @@ function Side() {
             ))}
           </div>
         ) : (
-          <p className="conf" style={{ margin: '6px 0 0' }}>
+          <p className="hint" style={{ margin: '6px 0 0' }}>
             No HTTP requests found on thread stacks.
           </p>
         )}
@@ -301,29 +312,29 @@ function Side() {
       <div className="blk">
         <div className="lbl">Pinned ({pins.pins.length})</div>
         {pins.pins.length === 0 && (
-          <p className="conf" style={{ margin: '6px 0 0' }}>
+          <p className="hint" style={{ margin: '6px 0 0' }}>
             Pin threads, locks, objects or findings to collect them for the report. Right-click any chip, or press{' '}
-            <span className="kbd">P</span>.
+            <span className="g-kbd">P</span>.
           </p>
         )}
         {pins.pins.map((p) => (
           <div className="pin" key={p.uri}>
             <Chip entity={refFor(p.uri, [{ uri: p.uri, kind: p.kind, label: p.label, detail: null }])} />
-            <span className="note">{p.note || <i style={{ color: 'var(--fg-3)' }}>No note</i>}</span>
+            <span className="note">{p.note || <i style={{ color: 'var(--gauge-fg-3)' }}>No note</i>}</span>
           </div>
         ))}
       </div>
-    </aside>
+    </div>
   );
 }
 
 function FragmentRow({ route, n, onClick }: { route: string; n: number; onClick(): void }) {
   return (
     <>
-      <button className="linklike mono" onClick={onClick}>
+      <button className="g-entity" onClick={onClick}>
         {route}
       </button>
-      <b style={{ color: 'var(--fg-0)' }}>{n}</b>
+      <b style={{ color: 'var(--gauge-fg-0)' }}>{n}</b>
     </>
   );
 }

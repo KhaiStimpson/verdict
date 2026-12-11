@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using DumpDebugger.Core.Contracts;
+using DumpDebugger.Session;
 
 namespace DumpDebugger.Tests;
 
@@ -13,9 +14,9 @@ public class CompareTests
         var current = await FixtureDumps.GetAsync("leak");
         foreach (var dump in new[] { baseline, current })
         {
-            if (Directory.Exists(dump + ".dumpdebugger"))
+            if (Directory.Exists(dump + Workspace.SidecarExtension))
             {
-                Directory.Delete(dump + ".dumpdebugger", recursive: true);
+                Directory.Delete(dump + Workspace.SidecarExtension, recursive: true);
             }
         }
 
@@ -38,8 +39,8 @@ public class CompareTests
         Assert.True(first.B.IsOpen);
 
         // Second run: both snapshots are cached; nothing is open and no worker is started.
-        Assert.True(File.Exists(Path.Combine(baseline + ".dumpdebugger", "snapshot.json")));
-        Assert.True(File.Exists(Path.Combine(current + ".dumpdebugger", "snapshot.json")));
+        Assert.True(File.Exists(Path.Combine(baseline + Workspace.SidecarExtension, "snapshot.json")));
+        Assert.True(File.Exists(Path.Combine(current + Workspace.SidecarExtension, "snapshot.json")));
         await using (var bridge = new BridgeHarness())
         {
             var clock = Stopwatch.StartNew();

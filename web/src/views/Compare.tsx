@@ -48,8 +48,8 @@ function Picker() {
   return (
     <div className="view on" style={{ overflow: 'auto' }}>
       <div className="cmp-pick">
-        <h2 style={{ fontSize: 22 }}>Compare two dumps</h2>
-        <p style={{ color: 'var(--fg-2)', margin: '6px 0 18px' }}>
+        <h2 className="view-title">Compare two dumps</h2>
+        <p style={{ color: 'var(--gauge-fg-2)', margin: '6px 0 18px' }}>
           Pick a baseline (A) taken when things were fine, and the current dump (B). Dumps you've opened before compare
           instantly from their cached snapshots; others are analyzed once.
         </p>
@@ -71,21 +71,21 @@ function Picker() {
           />
         </div>
         {list.length < 2 && (
-          <p className="conf">
+          <p className="hint">
             Open at least two dumps (or generate the "Memory: cached reports" sample twice, a while apart) to compare
             them.
           </p>
         )}
         {error && (
-          <div className="callout bad-callout" role="alert">
+          <div className="g-callout g-callout--crit callout-row" role="alert">
             {error}
           </div>
         )}
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 16 }}>
-          <button className="btn pri" disabled={!baseline || !b || running} onClick={run}>
+          <button className="g-btn g-btn--primary" disabled={!baseline || !b || running} onClick={run}>
             {running ? 'Comparing…' : 'Compare'}
           </button>
-          {running && progress && <span className="conf">{progress.stage}</span>}
+          {running && progress && <span className="hint">{progress.stage}</span>}
         </div>
       </div>
     </div>
@@ -124,7 +124,7 @@ function CandidateList(props: {
                 <div className="n">
                   {c.fileName}
                   {c.path === props.openPath && (
-                    <span className="pill" style={{ marginLeft: 8 }}>
+                    <span className="g-facts" style={{ marginLeft: 8 }}>
                       open
                     </span>
                   )}
@@ -145,7 +145,7 @@ function CandidateList(props: {
 
 function Card({ side, label, accent }: { side: CompareSide; label: string; accent?: boolean }) {
   return (
-    <div className="dumpcard" style={accent ? { borderColor: 'var(--accent)' } : undefined}>
+    <div className="dumpcard" style={accent ? { borderColor: 'var(--gauge-accent)' } : undefined}>
       <div className="lbl">{label}</div>
       <div className="n">{side.fileName}</div>
       <div className="s">
@@ -175,7 +175,9 @@ function CompareResultView({ result }: { result: CompareResult }) {
     <div className="view on compare">
       <div className="cmp-h">
         <Card side={result.a} label="Baseline · A" />
-        <div style={{ textAlign: 'center', color: 'var(--fg-3)', fontSize: 20 }}>→</div>
+        <div className="cmp-arrow" aria-hidden="true">
+          →
+        </div>
         <Card side={result.b} label="Current · B" accent />
       </div>
       <div className="cmp-sum">
@@ -191,14 +193,10 @@ function CompareResultView({ result }: { result: CompareResult }) {
       </div>
       <div className="scroll">
         {result.leakSuspects.map((s) => (
-          <div className="callout" style={{ margin: '16px 20px' }} key={s.typeName}>
+          <div className="g-callout" style={{ margin: '16px 20px' }} key={s.typeName}>
             <b>Leak suspect:</b> <Rich text={s.explanation} />{' '}
             {s.sampleAddressesInB.length > 0 && (
-              <button
-                className="linklike"
-                style={{ color: 'var(--accent)', fontFamily: 'var(--sans)' }}
-                onClick={() => followInB(s.sampleAddressesInB[0])}
-              >
+              <button className="g-entity g-entity--sans" onClick={() => followInB(s.sampleAddressesInB[0])}>
                 {result.b.isOpen ? 'Open retention path →' : 'Open B and follow the retention path →'}
               </button>
             )}
@@ -220,7 +218,7 @@ function CompareResultView({ result }: { result: CompareResult }) {
           >
             <span
               className="mono"
-              style={{ color: 'var(--fg-0)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              style={{ color: 'var(--gauge-fg-0)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
             >
               {t.typeName}
             </span>
@@ -237,11 +235,11 @@ function CompareResultView({ result }: { result: CompareResult }) {
                   background:
                     t.sizeDelta > 0
                       ? t.growth != null && t.growth >= 3
-                        ? 'var(--crit)'
-                        : 'var(--warn)'
+                        ? 'var(--gauge-crit)'
+                        : 'var(--gauge-warn)'
                       : t.sizeDelta < 0
-                        ? 'var(--ok)'
-                        : 'var(--fg-3)',
+                        ? 'var(--gauge-fg-2)'
+                        : 'var(--gauge-fg-3)',
                 }}
               />
             </div>
@@ -249,21 +247,26 @@ function CompareResultView({ result }: { result: CompareResult }) {
         ))}
         {result.types.length > 25 && (
           <div style={{ padding: '10px 20px' }}>
-            <button className="btn ghost" onClick={() => setAllTypes(!allTypes)}>
+            <button className="g-btn g-btn--ghost" onClick={() => setAllTypes(!allTypes)}>
               {allTypes ? 'Show top 25' : `Show all ${result.types.length} changed types`}
             </button>
           </div>
         )}
         {result.threadGroups.length > 0 && (
           <>
-            <div className="pane-h" style={{ borderTop: '1px solid var(--line)' }}>
-              <h2 style={{ fontSize: 13 }}>Thread groups that changed</h2>
+            <div className="g-pane-h ruled">
+              <h2>Thread groups that changed</h2>
             </div>
             {result.threadGroups.map((g, i) => (
               <div className="delta-row" key={i}>
                 <span
                   className="mono"
-                  style={{ color: 'var(--fg-0)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                  style={{
+                    color: 'var(--gauge-fg-0)',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
                 >
                   {g.where}
                 </span>
@@ -272,7 +275,7 @@ function CompareResultView({ result }: { result: CompareResult }) {
                 <span className={`r ${g.countB > g.countA ? 'up' : 'dn'}`}>
                   {g.countB > g.countA ? `+${g.countB - g.countA}` : g.countB - g.countA}
                 </span>
-                <span className="conf" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span className="hint" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {g.stateLabel}
                   {g.request ? ` · ${g.request}` : ''}
                 </span>
@@ -280,19 +283,19 @@ function CompareResultView({ result }: { result: CompareResult }) {
             ))}
           </>
         )}
-        <div className="pane-h" style={{ borderTop: '1px solid var(--line)' }}>
-          <h2 style={{ fontSize: 13 }}>Findings</h2>
-          <div className="r">
-            <button className="btn ghost" onClick={() => useCompare.setState({ result: undefined })}>
+        <div className="g-pane-h ruled">
+          <h2>Findings</h2>
+          <div className="g-actions">
+            <button className="g-btn g-btn--ghost" onClick={() => useCompare.setState({ result: undefined })}>
               Change dumps
             </button>
           </div>
         </div>
         <div style={{ padding: '6px 20px 30px' }}>
-          {result.findings.length === 0 && <p className="conf">Neither dump has findings.</p>}
+          {result.findings.length === 0 && <p className="hint">Neither dump has findings.</p>}
           {result.findings.map((f, i) => (
             <div key={i} className="fdiff">
-              <span className={`pill chg-${f.change}`}>{changeLabel[f.change]}</span>
+              <span className={`g-facts chg-${f.change}`}>{changeLabel[f.change]}</span>
               <Sev severity={f.severity} />
               <span>
                 <Rich text={f.title} />

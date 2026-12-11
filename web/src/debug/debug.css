@@ -7,12 +7,12 @@
   max-height: min(720px, calc(100vh - 90px));
   display: flex;
   flex-direction: column;
-  background: var(--bg-1);
-  color: var(--fg-1);
-  border: 1px solid var(--line-2);
-  border-top: 2px solid var(--warn);
-  border-radius: 8px;
-  box-shadow: 0 16px 60px var(--shadow);
+  background: var(--gauge-bg-1);
+  color: var(--gauge-fg-1);
+  border: 1px solid var(--gauge-line-2);
+  border-top: 2px solid var(--gauge-warn);
+  border-radius: var(--gauge-r-3);
+  box-shadow: 0 16px 60px var(--gauge-shadow);
   font-size: 12px;
   overflow: hidden;
 }
@@ -22,11 +22,11 @@
   align-items: center;
   justify-content: space-between;
   padding: 10px 14px;
-  border-bottom: 1px solid var(--line);
-  font-weight: 650;
+  border-bottom: 1px solid var(--gauge-line);
+  font-weight: 600;
 }
 .debug-overlay small {
-  color: var(--fg-3);
+  color: var(--gauge-fg-3);
   font-weight: normal;
   margin-left: 8px;
 }
@@ -34,7 +34,7 @@
   display: inline-block;
   width: 7px;
   height: 7px;
-  background: var(--warn);
+  background: var(--gauge-warn);
   border-radius: 50%;
   margin-right: 8px;
 }
@@ -52,7 +52,7 @@
 }
 .debug-facts b,
 .debug-pending > b {
-  color: var(--fg-3);
+  color: var(--gauge-fg-3);
   font-weight: normal;
 }
 .debug-facts small {
@@ -63,7 +63,7 @@
 .debug-pending {
   flex-shrink: 0;
   padding: 8px 14px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--gauge-line);
   max-height: 110px;
   overflow-y: auto;
 }
@@ -79,7 +79,7 @@
   align-items: center;
   gap: 8px;
   padding: 8px 14px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--gauge-line);
 }
 .debug-tools label {
   display: flex;
@@ -88,7 +88,7 @@
 }
 .debug-tools > span {
   margin-left: auto;
-  color: var(--fg-3);
+  color: var(--gauge-fg-3);
 }
 .debug-events {
   flex: 1 1 auto;
@@ -97,37 +97,37 @@
   padding: 0 14px;
   overflow-y: auto;
   min-height: 70px;
-  font-family: var(--mono);
+  font-family: var(--gauge-mono);
 }
 .debug-events li {
   display: flex;
   gap: 12px;
   padding: 8px 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--gauge-line);
 }
 .debug-events time {
-  color: var(--fg-3);
+  color: var(--gauge-fg-3);
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12px;
 }
 .debug-events b {
-  font-weight: 500;
+  font-weight: 400;
 }
 .debug-events li span {
   display: block;
   margin-top: 3px;
-  color: var(--fg-2);
+  color: var(--gauge-fg-2);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .debug-error,
 .debug-error span {
-  color: var(--crit) !important;
+  color: var(--gauge-crit) !important;
 }
 .debug-failure {
   flex-shrink: 0;
   padding: 8px 14px;
-  color: var(--crit);
+  color: var(--gauge-crit);
   white-space: pre-wrap;
   max-height: 100px;
   overflow-y: auto;
@@ -135,9 +135,9 @@
 .debug-overlay footer {
   flex-shrink: 0;
   padding: 9px 14px;
-  color: var(--fg-3);
-  font-size: 11px;
-  border-top: 1px solid var(--line);
+  color: var(--gauge-fg-3);
+  font-size: 12px;
+  border-top: 1px solid var(--gauge-line);
 }
 @media (max-width: 550px) {
   .debug-facts > div {

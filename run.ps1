@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Builds what's out of date and starts Dump Debugger.
+  Builds what's out of date and starts Sagaro Verdict.
 
 .DESCRIPTION
   Does the "Run locally" steps from the README in one go:
@@ -29,12 +29,18 @@
 .PARAMETER Cdp
   Expose the WebView's Chrome DevTools Protocol on this port (for web/scripts/shot.mjs).
 
+.PARAMETER Check
+  Build, then run the Gauge check (npm run gauge-check) instead of starting the app. With a
+  dump, also run its axe pass over the built app.
+
 .EXAMPLE
   ./run.ps1
 .EXAMPLE
   ./run.ps1 fixtures/deadlock.dmp
 .EXAMPLE
   ./run.ps1 -Dev
+.EXAMPLE
+  ./run.ps1 -Check fixtures/deadlock.dmp
 #>
 param(
     [Parameter(Position = 0)]
@@ -43,7 +49,8 @@ param(
     [switch]$NoBuild,
     [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Debug',
-    [int]$Cdp
+    [int]$Cdp,
+    [switch]$Check
 )
 
 $ErrorActionPreference = 'Stop'
@@ -123,6 +130,16 @@ if (-not $NoBuild) {
     Step 'Host and workers'
     dotnet build (Join-Path $root 'src/DumpDebugger.Host') -c $Configuration -p:Platform=$platform -nologo -v q
     if ($LASTEXITCODE) { throw 'Host build failed' }
+}
+
+if ($Check) {
+    Step 'Gauge check'
+    $checkArgs = @('run', 'gauge-check')
+    if ($Dump) { $checkArgs += '--', '--axe', (Resolve-Path $Dump).Path }
+    Push-Location $web
+    try { npm @checkArgs; if ($LASTEXITCODE) { throw 'Gauge check failed' } }
+    finally { Pop-Location }
+    return
 }
 
 $exe = Get-ChildItem $hostBin -Recurse -Filter 'DumpDebugger.Host.exe' -ErrorAction SilentlyContinue |

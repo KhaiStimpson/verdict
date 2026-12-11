@@ -50,7 +50,7 @@ export function Rich({
 export function Term({ term, text }: { term: string; text?: string }) {
   return (
     <span
-      className="term"
+      className="g-term"
       title={glossary[term]}
       role="button"
       tabIndex={0}

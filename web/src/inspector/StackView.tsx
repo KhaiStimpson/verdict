@@ -65,11 +65,11 @@ export function StackView({ frames }: { frames: StackFrame[] }) {
     <>
       <div style={{ display: 'flex', alignItems: 'center' }}>
         <span className="lbl">Stack</span>
-        <span style={{ marginLeft: 'auto' }} className="seg">
-          <button className={mode === 'app' ? 'on' : ''} onClick={() => setMode('app')}>
+        <span style={{ marginLeft: 'auto' }} className="g-seg" role="group" aria-label="Frames shown">
+          <button aria-pressed={mode === 'app'} onClick={() => setMode('app')}>
             App frames
           </button>
-          <button className={mode === 'all' ? 'on' : ''} onClick={() => setMode('all')}>
+          <button aria-pressed={mode === 'all'} onClick={() => setMode('all')}>
             All
           </button>
         </span>
@@ -87,6 +87,54 @@ export const frameLocation = (f: StackFrame) =>
       ? `IL +0x${f.ilOffset.toString(16)}`
       : '';
 
+/**
+ * A frame's display name split into the parts Gauge colours (PLATFORMS.md "Stack frames"):
+ * namespace, type, method, then parameter types and names. "Ns.Type.Method(A a, B)" splits at
+ * the first "(" and the last "." before it; anything that doesn't fit is plain text.
+ */
+export function frameParts(display: string): { text: string; role?: string }[] {
+  const open = display.indexOf('(');
+  const head = open < 0 ? display : display.slice(0, open);
+  const close = display.lastIndexOf(')');
+  const dot = head.lastIndexOf('.');
+  if (dot <= 0 || (open >= 0 && close < open)) return [{ text: display }];
+  const owner = head.slice(0, dot);
+  const nsDot = owner.lastIndexOf('.');
+  const out: { text: string; role?: string }[] = [];
+  if (nsDot > 0) out.push({ text: owner.slice(0, nsDot + 1), role: 'namespace' });
+  out.push({ text: owner.slice(nsDot + 1), role: 'type' }, { text: '.' });
+  out.push({ text: head.slice(dot + 1), role: 'method' });
+  if (open < 0) return out;
+  out.push({ text: '(' });
+  display
+    .slice(open + 1, close)
+    .split(',')
+    .forEach((p, i, all) => {
+      const [type, ...name] = p.trim().split(/\s+/);
+      if (type) out.push({ text: type, role: 'type' });
+      if (name.length) out.push({ text: ' ' }, { text: name.join(' '), role: 'param' });
+      if (i < all.length - 1) out.push({ text: ', ' });
+    });
+  out.push({ text: display.slice(close) });
+  return out;
+}
+
+function FrameName({ display }: { display: string }) {
+  return (
+    <>
+      {frameParts(display).map((p, i) =>
+        p.role ? (
+          <span key={i} className={`syn-${p.role}`}>
+            {p.text}
+          </span>
+        ) : (
+          p.text
+        ),
+      )}
+    </>
+  );
+}
+
 function FrameRow({ f, hot }: { f: StackFrame; hot?: boolean }) {
   const [open, setOpen] = useState(false);
   const cls = hot ? 'hot' : f.kind === 'app' ? 'app' : 'fw';
@@ -95,12 +143,13 @@ function FrameRow({ f, hot }: { f: StackFrame; hot?: boolean }) {
   return (
     <>
       <div className={cls} title={f.fullName ?? f.display}>
-        {f.display}
+        {/* Framework frames stay quiet (fg-3): the ranking means more than their syntax. */}
+        {cls === 'fw' ? f.display : <FrameName display={f.display} />}
         {hot && <span className="wait">waiting here</span>}
         {where &&
           (hasSource ? (
             <button
-              className="src src-link"
+              className="src g-entity"
               onClick={() => setOpen(!open)}
               aria-expanded={open}
               title={open ? 'Hide the source' : `Show the source around line ${f.line}`}

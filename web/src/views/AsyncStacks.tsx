@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import type { AsyncStackGroup } from '../contracts.gen';
 import { Chip } from '../components/Chip';
+import { Loading } from '../components/Loading';
 import { count } from '../format';
 import { uri } from '../entities';
+import { SidePanel } from '../shell/InspectorColumn';
 import { useRpc } from '../state/queries';
 
 /**
@@ -27,7 +29,7 @@ export function AsyncStacks({ header }: { header: React.ReactNode }) {
           <span>State</span>
         </div>
         <div className="scroll" role="listbox" aria-label="Async stack groups">
-          {isLoading && <div className="empty-row">Walking async state machines…</div>}
+          <Loading loading={isLoading} className="empty-row" label="Walking async state machines…" />
           {data && groups.length === 0 && <div className="empty-row">No pending async operations.</div>}
           {groups.map((g, i) => (
             <div
@@ -40,7 +42,7 @@ export function AsyncStacks({ header }: { header: React.ReactNode }) {
               <span className="cnt">{count(g.count)}</span>
               <span
                 className="frame"
-                style={g.firstAppFrame ? undefined : { color: 'var(--fg-3)' }}
+                style={g.firstAppFrame ? undefined : { color: 'var(--gauge-fg-3)' }}
                 title={g.frames.join(' ← ')}
               >
                 {g.firstAppFrame ?? g.frames[0]}
@@ -53,17 +55,21 @@ export function AsyncStacks({ header }: { header: React.ReactNode }) {
           ))}
         </div>
       </div>
-      {current ? <AsyncChain group={current} pending={data?.pending ?? 0} /> : <aside className="insp" />}
+      {current && (
+        <SidePanel label="Async logical stack">
+          <AsyncChain group={current} pending={data?.pending ?? 0} />
+        </SidePanel>
+      )}
     </>
   );
 }
 
 function AsyncChain({ group, pending }: { group: AsyncStackGroup; pending: number }) {
   return (
-    <aside className="insp" aria-label="Async logical stack">
+    <div className="side">
       <div className="ih">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <h3 style={{ fontSize: 16 }}>{count(group.count)} async operations</h3>
+          <h3 className="insp-title">{count(group.count)} async operations</h3>
           <span className="state st-wait">Suspended</span>
         </div>
         <dl className="kv">
@@ -84,7 +90,7 @@ function AsyncChain({ group, pending }: { group: AsyncStackGroup; pending: numbe
             </div>
           ))}
         </div>
-        <p className="conf" style={{ marginTop: 10 }}>
+        <p className="hint" style={{ marginTop: 10 }}>
           These operations aren't on any thread: each is a state machine on the heap, resumed when what it awaits
           completes.
         </p>
@@ -102,6 +108,6 @@ function AsyncChain({ group, pending }: { group: AsyncStackGroup; pending: numbe
           </div>
         </div>
       )}
-    </aside>
+    </div>
   );
 }

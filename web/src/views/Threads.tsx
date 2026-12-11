@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ThreadGroup, ThreadGrouping, ThreadStateFilter } from '../contracts.gen';
 import { StatePill } from '../components/Sev';
 import { threadIdOf, uri } from '../entities';
-import { Inspector } from '../inspector/Inspector';
+import { isTyping } from '../shell/keys';
 import { useRpc } from '../state/queries';
 import { AsyncStacks } from './AsyncStacks';
 import { useApp } from '../state/store';
@@ -67,7 +67,8 @@ export function Threads() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.ctrlKey || e.altKey || e.metaKey) return;
+      const s = useApp.getState();
+      if (isTyping(e.target) || e.ctrlKey || e.altKey || e.metaKey || s.paletteOpen || s.helpOpen) return;
       const k = e.key.toLowerCase();
       if (k !== 'j' && k !== 'k' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
       e.preventDefault();
@@ -82,26 +83,27 @@ export function Threads() {
 
   const threadsShown = groups.reduce((n, g) => n + g.count, 0);
   const header = (
-    <div className="pane-h">
+    <div className="g-pane-h">
       <h2>Threads</h2>
-      <span className="pill">
+      <span className="g-facts">
         {threadsShown} thread{threadsShown === 1 ? '' : 's'} · {groups.length} {groupBy === 'flat' ? 'rows' : 'groups'}
       </span>
+      <label className="field-label" htmlFor="thread-filter">
+        Filter threads
+      </label>
       <input
-        className="filter"
-        placeholder="Filter by frame, request or #id"
+        id="thread-filter"
+        className="g-field filter"
+        placeholder="Frame, request or #id"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        aria-label="Filter threads"
       />
-      <div className="r">
-        <div className="seg" role="radiogroup" aria-label="Grouping">
+      <div className="g-actions">
+        <div className="g-seg" role="group" aria-label="Grouping">
           {groupings.map((g) => (
             <button
               key={g.id}
-              role="radio"
-              aria-checked={mode === 'threads' && groupBy === g.id}
-              className={mode === 'threads' && groupBy === g.id ? 'on' : ''}
+              aria-pressed={mode === 'threads' && groupBy === g.id}
               onClick={() => {
                 setMode('threads');
                 setGroupBy(g.id);
@@ -110,24 +112,13 @@ export function Threads() {
               {g.label}
             </button>
           ))}
-          <button
-            role="radio"
-            aria-checked={mode === 'async'}
-            className={mode === 'async' ? 'on' : ''}
-            onClick={() => setMode('async')}
-          >
+          <button aria-pressed={mode === 'async'} onClick={() => setMode('async')}>
             Async stacks
           </button>
         </div>
-        <div className="seg" role="radiogroup" aria-label="State filter">
+        <div className="g-seg" role="group" aria-label="State filter">
           {filters.map((f) => (
-            <button
-              key={f.id}
-              role="radio"
-              aria-checked={state === f.id}
-              className={state === f.id ? 'on' : ''}
-              onClick={() => setState(f.id)}
-            >
+            <button key={f.id} aria-pressed={state === f.id} onClick={() => setState(f.id)}>
               {f.label} <span className="n">{counts.get(f.id) ?? ''}</span>
             </button>
           ))}
@@ -158,11 +149,14 @@ export function Threads() {
           <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
             {virtualizer.getVirtualItems().map((v) => {
               const g = groups[v.index];
-              const sel = v.index === selectedIndex;
+              // The row is selected when it is what the inspector shows. When the inspector shows
+              // another thread inside the group (opened from a link), the group is only current.
+              const holds = v.index === selectedIndex;
+              const sel = holds && (g.count === 1 || g.threadIds[0] === selectedId);
               return (
                 <div
                   key={g.key}
-                  className={`trow ${sel ? 'sel' : ''}`}
+                  className={`trow ${sel ? 'sel' : holds ? 'is-current' : ''}`}
                   role="option"
                   aria-selected={sel}
                   style={{
@@ -176,7 +170,7 @@ export function Threads() {
                   onClick={() => select(g)}
                 >
                   <span className="cnt">{groupBy === 'flat' ? `#${g.threadIds[0]}` : g.count}</span>
-                  <span className="frame" style={g.whereIsApp ? undefined : { color: 'var(--fg-3)' }} title={g.where}>
+                  <span className={g.whereIsApp ? 'frame' : 'frame fw'} title={g.where}>
                     {g.where}
                   </span>
                   <span className="op" title={g.request ?? undefined}>
@@ -190,8 +184,6 @@ export function Threads() {
           {data && groups.length === 0 && <div className="empty-row">No threads match.</div>}
         </div>
       </div>
-      <Inspector docked />
-      {!inspector.open && <aside className="insp" />}
     </div>
   );
 }

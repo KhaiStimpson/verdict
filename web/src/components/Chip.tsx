@@ -1,8 +1,9 @@
 import type { MouseEvent, ReactNode } from 'react';
 import type { EntityRef } from '../contracts.gen';
-import { chipClass } from '../entities';
+import { entityReadsAsProse } from '../entities';
 import { useApp } from '../state/store';
 import { useContextMenu } from './ContextMenu';
+import { opensContextMenu } from './menuKeys';
 
 interface ChipProps {
   entity: EntityRef;
@@ -16,17 +17,27 @@ interface ChipProps {
  */
 export function Chip({ entity, suffix }: ChipProps) {
   const inspect = useApp((s) => s.inspect);
+  // The link whose entity the inspector shows is the current one.
+  const current = useApp((s) => s.inspector.open && s.inspector.history[s.inspector.index] === entity.uri);
   const menu = useContextMenu();
   return (
     <button
       type="button"
-      className={`chip ${chipClass[entity.kind]}`}
+      className={entityReadsAsProse[entity.kind] ? 'g-entity g-entity--sans' : 'g-entity'}
       title={entity.detail ?? entity.label}
+      aria-current={current ? 'true' : undefined}
       onClick={(e: MouseEvent) => {
         e.stopPropagation();
         inspect(entity.uri);
       }}
       onContextMenu={(e) => menu.open(e, entity)}
+      onKeyDown={(e) => {
+        // Shift+F10 and the context-menu key open the same menu from the keyboard.
+        if (opensContextMenu(e)) {
+          e.preventDefault();
+          menu.openFrom(e.currentTarget, entity);
+        }
+      }}
     >
       {entity.kind === 'thread' && entity.label.startsWith('#') ? `thread ${entity.label}` : entity.label}
       {suffix && <span className="sfx">{suffix}</span>}

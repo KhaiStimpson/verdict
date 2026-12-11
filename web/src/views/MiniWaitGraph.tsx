@@ -52,7 +52,7 @@ export function MiniWaitGraph({ graph, cycle }: { graph: WaitGraph; cycle: LockC
           );
         })}
       </g>
-      <g fontFamily="Cascadia Code,Consolas,monospace" fontSize="10">
+      <g className="mini-graph-text">
         {cycle.threads.map((t, i) => {
           const sub = node(`thread/${t}`)?.sub ?? node(`thread/${t}`)?.detail ?? '';
           return (

@@ -1,10 +1,13 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { HeapGrouping, HeapSort, TreemapCell } from '../contracts.gen';
 import { squarify } from '../components/treemap';
 import { shortType } from '../entities';
 import { bytes, count } from '../format';
 import { navigate, useRoute } from '../router';
+import { SidePanel } from '../shell/InspectorColumn';
+import { isTyping } from '../shell/keys';
+import { useApp } from '../state/store';
 import { useRpc } from '../state/queries';
 
 const groupings: { id: HeapGrouping; label: string }[] = [
@@ -13,8 +16,8 @@ const groupings: { id: HeapGrouping; label: string }[] = [
   { id: 'namespace', label: 'By namespace' },
 ];
 
-// Treemap ramp from tokens.css (--tm-1…--tm-9), largest cell most saturated.
-const shades = Array.from({ length: 9 }, (_, i) => `var(--tm-${i + 1})`);
+// Treemap ramp from the Gauge theme (--gauge-tm-1…--gauge-tm-9), largest cell most saturated.
+const shades = Array.from({ length: 9 }, (_, i) => `var(--gauge-tm-${i + 1})`);
 const ROW = 28;
 
 /** What's eating memory? Treemap and type table from the worker's aggregates; never raw objects. */
@@ -38,38 +41,54 @@ export function Memory() {
   const ov = summary.data?.overview;
   const select = (name: string) => groupBy === 'type' && navigate('memory', name === selected ? undefined : name);
 
+  // J/K and Up/Down step through the type rows, as in Threads (Std §10).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const s = useApp.getState();
+      if (isTyping(e.target) || e.ctrlKey || e.altKey || e.metaKey || s.paletteOpen || s.helpOpen) return;
+      if (groupBy !== 'type' || !rows.length) return;
+      const k = e.key.toLowerCase();
+      if (k !== 'j' && k !== 'k' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      const at = rows.findIndex((r) => r.name === selected);
+      const down = k === 'j' || e.key === 'ArrowDown';
+      const next = Math.min(rows.length - 1, Math.max(0, (at < 0 ? -1 : at) + (down ? 1 : -1)));
+      navigate('memory', rows[next].name);
+      virtualizer.scrollToIndex(next, { align: 'auto' });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   return (
     <div className="view on memory">
       <div className="mem-main">
-        <div className="pane-h">
+        <div className="g-pane-h">
           <h2>Managed heap</h2>
           {ov && (
-            <span className="pill">
+            <span className="g-facts">
               {bytes(ov.totalBytes)} · {count(ov.objectCount)} objects
             </span>
           )}
           {summary.data && summary.data.freeBytes > 0 && (
-            <span className="pill" title="Free space between objects (fragmentation)">
+            <span className="g-facts" title="Free space between objects (fragmentation)">
               {bytes(summary.data.freeBytes)} free
             </span>
           )}
-          <div className="r">
+          <div className="g-actions">
+            <label className="field-label" htmlFor="type-filter">
+              Filter types
+            </label>
             <input
-              className="filter"
-              placeholder="Filter types"
+              id="type-filter"
+              className="g-field filter"
+              placeholder="Type or namespace"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              aria-label="Filter types"
             />
-            <div className="seg" role="radiogroup" aria-label="Grouping">
+            <div className="g-seg" role="group" aria-label="Grouping">
               {groupings.map((g) => (
-                <button
-                  key={g.id}
-                  role="radio"
-                  aria-checked={groupBy === g.id}
-                  className={groupBy === g.id ? 'on' : ''}
-                  onClick={() => setGroupBy(g.id)}
-                >
+                <button key={g.id} aria-pressed={groupBy === g.id} onClick={() => setGroupBy(g.id)}>
                   {g.label}
                 </button>
               ))}
@@ -78,14 +97,14 @@ export function Memory() {
         </div>
         {summary.data && <Treemap cells={summary.data.treemap} selected={selected} onSelect={select} />}
         <div className="bar-row lbl head">
-          <button className="linklike" onClick={() => setSort('name')}>
+          <button className="sort" onClick={() => setSort('name')} aria-pressed={sort === 'name'}>
             {groupBy === 'type' ? 'Type' : groupBy === 'namespace' ? 'Namespace' : 'Generation'}{' '}
             {sort === 'name' && '↓'}
           </button>
-          <button className="linklike r" onClick={() => setSort('count')}>
+          <button className="sort r" onClick={() => setSort('count')} aria-pressed={sort === 'count'}>
             Count {sort === 'count' && '↓'}
           </button>
-          <button className="linklike r" onClick={() => setSort('size')}>
+          <button className="sort r" onClick={() => setSort('size')} aria-pressed={sort === 'size'}>
             Size {sort === 'size' && '↓'}
           </button>
           <span>Share</span>
@@ -111,7 +130,10 @@ export function Memory() {
                   onClick={() => select(r.name)}
                   title={r.name}
                 >
-                  <span className="ty" style={r.isApp ? { color: 'var(--fg-0)' } : { color: 'var(--fg-1)' }}>
+                  <span
+                    className="ty"
+                    style={r.isApp ? { color: 'var(--gauge-fg-0)' } : { color: 'var(--gauge-fg-1)' }}
+                  >
                     {r.name}
                   </span>
                   <span className="r">{count(r.count)}</span>
@@ -126,7 +148,9 @@ export function Memory() {
           {types.data && rows.length === 0 && <div className="empty-row">No types match.</div>}
         </div>
       </div>
-      {selected ? <Instances typeName={selected} /> : <LargestObjects />}
+      <SidePanel label={selected ? 'Instances' : 'Largest objects'}>
+        {selected ? <Instances typeName={selected} /> : <LargestObjects />}
+      </SidePanel>
     </div>
   );
 }
@@ -164,7 +188,7 @@ function Treemap({
               top: `${(r.y / H) * 100}%`,
               width: `${(r.w / W) * 100}%`,
               height: `${(r.h / H) * 100}%`,
-              background: c.isOther ? 'var(--tm-9)' : (shades[i] ?? shades[shades.length - 1]),
+              background: c.isOther ? 'var(--gauge-tm-9)' : (shades[i] ?? shades[shades.length - 1]),
             }}
             onClick={() => !c.isOther && onSelect(c.name)}
             title={`${c.name} · ${c.label} · ${Math.round(c.share * 100)}%`}
@@ -185,15 +209,13 @@ function Treemap({
 function LargestObjects() {
   const { data, isLoading } = useRpc('heap.largeObjects', {});
   return (
-    <aside className="insp">
+    <div className="side">
       <div className="ih">
         <div className="lbl">Largest objects, identified</div>
-        <p style={{ margin: '6px 0 0', color: 'var(--fg-2)', fontSize: 12.5 }}>
-          Named by reading their own fields and their owner.
-        </p>
+        <p className="hint tight">Named by reading their own fields and their owner.</p>
       </div>
-      {isLoading && <div className="ib conf">Indexing references…</div>}
-      {data?.length === 0 && <div className="ib conf">No objects over 85 KB (nothing on the Large Object Heap).</div>}
+      {isLoading && <div className="ib hint">Indexing references…</div>}
+      {data?.length === 0 && <div className="ib hint">No objects over 85 KB (nothing on the Large Object Heap).</div>}
       {data?.map((o) => (
         <div
           key={o.uri}
@@ -211,36 +233,32 @@ function LargestObjects() {
           </div>
         </div>
       ))}
-    </aside>
+    </div>
   );
 }
 
 function Instances({ typeName }: { typeName: string }) {
   const { data, isLoading } = useRpc('heap.instances', { typeName, offset: 0, limit: 100 });
   return (
-    <aside className="insp">
+    <div className="side">
       <div className="ih">
-        <button
-          className="linklike"
-          style={{ fontFamily: 'var(--sans)', color: 'var(--fg-3)', fontSize: 12 }}
-          onClick={() => navigate('memory')}
-        >
+        <button className="g-entity g-entity--sans" onClick={() => navigate('memory')}>
           ← Largest objects
         </button>
         <div className="lbl" style={{ marginTop: 8 }}>
           Instances, largest first
         </div>
-        <div className="mono" style={{ color: 'var(--fg-0)', marginTop: 4, wordBreak: 'break-all' }}>
+        <div className="mono" style={{ color: 'var(--gauge-fg-0)', marginTop: 4, wordBreak: 'break-all' }}>
           {typeName}
         </div>
         {data && (
-          <p className="conf" style={{ margin: '4px 0 0' }}>
+          <p className="hint" style={{ margin: '4px 0 0' }}>
             {count(data.total)} instance{data.total === 1 ? '' : 's'}
             {data.total > data.items.length ? ` · showing ${data.items.length}` : ''}
           </p>
         )}
       </div>
-      {isLoading && <div className="ib conf">Indexing references…</div>}
+      {isLoading && <div className="ib hint">Indexing references…</div>}
       {data?.items.map((o) => (
         <div
           key={o.uri}
@@ -256,6 +274,6 @@ function Instances({ typeName }: { typeName: string }) {
           </div>
         </div>
       ))}
-    </aside>
+    </div>
   );
 }

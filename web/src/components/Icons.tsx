@@ -49,6 +49,12 @@ export const icons = {
       <path d="M9 12h7M9 16h5" />
     </svg>
   ),
+  settings: (
+    <svg viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" />
+    </svg>
+  ),
   search: (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
       <circle cx="11" cy="11" r="7" />
@@ -56,7 +62,7 @@ export const icons = {
     </svg>
   ),
   drop: (
-    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="var(--fg-2)" strokeWidth="1.6">
+    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="var(--gauge-fg-2)" strokeWidth="1.6">
       <path d="M12 3v12m0 0-4-4m4 4 4-4" />
       <path d="M4 17v3h16v-3" />
     </svg>

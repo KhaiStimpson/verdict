@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { icons } from '../components/Icons';
+import { Loading } from '../components/Loading';
+import { useMenuKeys } from '../components/menuKeys';
 import { Sev } from '../components/Sev';
 import { ago, bytes } from '../format';
 import { rpc } from '../rpc/client';
@@ -17,6 +19,13 @@ export function Home() {
   const [dragging, setDragging] = useState(false);
   const [sampleMenu, setSampleMenu] = useState(false);
   const [generating, setGenerating] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const closeMenu = () => {
+    setSampleMenu(false);
+    menuButton.current?.focus();
+  };
+  const onMenuKey = useMenuKeys(menuRef, sampleMenu, closeMenu);
 
   const browse = async () => {
     const picked = await rpc.call('dump.pick', {});
@@ -39,14 +48,14 @@ export function Home() {
   return (
     <div className="view on home">
       <div className="home-in">
-        <h2 style={{ fontSize: 26 }}>Open a dump</h2>
-        <p style={{ color: 'var(--fg-2)', margin: '6px 0 20px' }}>
+        <h2 className="view-title">Open a dump</h2>
+        <p style={{ color: 'var(--gauge-fg-2)', margin: '6px 0 20px' }}>
           Hang, crash or memory dump from .NET Framework 4.8, .NET 6 or .NET 8+ (x86 or x64).
         </p>
         {error && (
-          <div className="callout bad-callout" role="alert">
+          <div className="g-callout g-callout--crit callout-row" role="alert">
             {error}{' '}
-            <button className="btn ghost" onClick={clearError}>
+            <button className="g-btn g-btn--ghost" onClick={clearError}>
               Dismiss
             </button>
           </div>
@@ -66,35 +75,53 @@ export function Home() {
           }}
         >
           {icons.drop}
-          <div style={{ color: 'var(--fg-0)', fontSize: 15, marginTop: 10 }}>
+          <div className="drop-title">
             Drop a <code>.dmp</code> here
           </div>
           <div style={{ marginTop: 14, display: 'flex', gap: 8, justifyContent: 'center', position: 'relative' }}>
-            <button className="btn pri" onClick={browse}>
+            <button className="g-btn g-btn--primary" onClick={browse}>
               Browse…
             </button>
-            <button className="btn" onClick={() => navigate('compare')}>
+            <button className="g-btn" onClick={() => navigate('compare')}>
               Compare two dumps
             </button>
             <button
-              className="btn ghost"
+              ref={menuButton}
+              className="g-btn g-btn--ghost"
               onClick={() => setSampleMenu((v) => !v)}
               disabled={!!generating}
+              aria-haspopup="menu"
               aria-expanded={sampleMenu}
             >
               {generating ? `Generating ${generating} sample…` : 'Generate a sample'}
             </button>
-            {sampleMenu && (
-              <div className="menu" role="menu">
-                {samples.data?.map((s) => (
-                  <button key={s.id} role="menuitem" onClick={() => generate(s.id)}>
+            <div
+              ref={menuRef}
+              className="g-menu sample-menu"
+              role="menu"
+              aria-label="Sample dumps"
+              hidden={!sampleMenu}
+              onKeyDown={onMenuKey}
+              onBlur={(e) => {
+                if (!menuRef.current?.contains(e.relatedTarget as Node) && e.relatedTarget !== menuButton.current)
+                  setSampleMenu(false);
+              }}
+            >
+              {samples.data?.map((s) => (
+                <button key={s.id} role="menuitem" tabIndex={-1} onClick={() => generate(s.id)}>
+                  <span>
                     <b>{s.title}</b>
-                    <span>{s.description}</span>
-                  </button>
-                ))}
-              </div>
-            )}
+                    <span className="g-note">{s.description}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
+          <Loading
+            loading={!!generating}
+            className="sample-loading"
+            label={generating ? `Generating ${generating} sample…` : ''}
+          />
         </div>
         <div className="recent">
           <div className="lbl" style={{ padding: '0 14px 8px' }}>

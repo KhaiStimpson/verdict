@@ -1,11 +1,14 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect } from 'react';
 import { ContextMenuProvider } from './components/ContextMenu';
+import { Loading } from './components/Loading';
 import { refFor } from './entities';
-import { Inspector } from './inspector/Inspector';
 import { rpc } from './rpc/client';
-import { navigate, useRoute, type View } from './router';
+import { fileName } from './format';
+import { dumpFreeViews, navigate, productName, useRoute, viewLabels, type View } from './router';
 import { Help } from './shell/Help';
+import { InspectorColumn } from './shell/InspectorColumn';
+import { cycleRegion, keyIntent } from './shell/keys';
 import { Palette } from './shell/Palette';
 import { Rail } from './shell/Rail';
 import { StatusBar } from './shell/StatusBar';
@@ -13,6 +16,7 @@ import { Titlebar } from './shell/Titlebar';
 import { usePins } from './state/pins';
 import { queryClient } from './state/queries';
 import { useApp } from './state/store';
+import { About } from './views/About';
 import { Analyzing } from './views/Analyzing';
 import { Compare } from './views/Compare';
 import { Diagnosis } from './views/Diagnosis';
@@ -20,6 +24,7 @@ import { Home } from './views/Home';
 import { Memory } from './views/Memory';
 import { Objects } from './views/Objects';
 import { Report } from './views/Report';
+import { Settings } from './views/Settings';
 import { Threads } from './views/Threads';
 import { Placeholder } from './views/Placeholder';
 import { DebugOverlay } from './debug/DebugOverlay';
@@ -38,13 +43,9 @@ export function App() {
   );
 }
 
-/** Views with their own docked inspector column; elsewhere it slides over the right edge. */
-const docksInspector: View[] = ['diagnosis', 'threads'];
-
 function Shell() {
   const { view } = useRoute();
   const dump = useApp((s) => s.dump);
-  const inspectorOpen = useApp((s) => s.inspector.open);
   useGlobalKeys();
 
   useEffect(() => {
@@ -65,9 +66,15 @@ function Shell() {
     });
   }, []);
 
+  // The window title (taskbar, Alt+Tab) follows the page title: the host copies it across.
+  const dumpPath = dump?.metadata.dumpPath;
+  useEffect(() => {
+    document.title = dumpPath ? `${fileName(dumpPath)} — ${productName}` : productName;
+  }, [dumpPath]);
+
   // Dump-bound views make no sense without a dump: send the user home.
   useEffect(() => {
-    if (!dump && !['home', 'analyzing', 'compare'].includes(view) && !useApp.getState().opening) navigate('home');
+    if (!dump && !dumpFreeViews.includes(view) && !useApp.getState().opening) navigate('home');
   }, [dump, view]);
 
   return (
@@ -76,15 +83,19 @@ function Shell() {
       <div className="body">
         <Rail />
         <main className="main" id="main">
-          <h1 className="sr-only">Dump Debugger · {view}</h1>
-          <CurrentView view={view} />
-          {inspectorOpen && !docksInspector.includes(view) && <Inspector docked />}
-          <Palette />
-          <Help />
+          <h1 className="g-sr-only">
+            {productName} · {viewLabels[view]}
+          </h1>
+          <InspectorColumn>
+            <CurrentView view={view} />
+          </InspectorColumn>
         </main>
       </div>
       <StatusBar />
       <DebugOverlay />
+      {/* Modal layers sit outside <main> so their scrim covers the title bar and rail too. */}
+      <Palette />
+      <Help />
     </div>
   );
 }
@@ -101,7 +112,13 @@ function CurrentView({ view }: { view: View }) {
       return <Threads />;
     case 'locks':
       return (
-        <Suspense fallback={<div className="view on" />}>
+        <Suspense
+          fallback={
+            <div className="view on loading-view">
+              <Loading loading label="Loading the lock graph…" />
+            </div>
+          }
+        >
           <Locks />
         </Suspense>
       );
@@ -113,76 +130,72 @@ function CurrentView({ view }: { view: View }) {
       return <Report />;
     case 'compare':
       return <Compare />;
+    case 'settings':
+      return <Settings />;
+    case 'about':
+      return <About />;
     default:
       return <Placeholder view={view} />;
   }
 }
 
-const chords: Record<string, View> = {
-  h: 'home',
-  d: 'diagnosis',
-  t: 'threads',
-  l: 'locks',
-  m: 'memory',
-  o: 'objects',
-  c: 'compare',
-  r: 'report',
-};
-
-/** Keyboard parity (design system): Ctrl+K, G then a view letter, P pins, ? lists everything. */
 function useGlobalKeys() {
   const pins = usePins();
   useEffect(() => {
     let pendingG = 0;
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'd') {
-        e.preventDefault();
-        useDiagnostics.getState().toggle();
-        return;
-      }
       const s = useApp.getState();
-      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        s.setPalette(!s.paletteOpen);
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o') {
-        e.preventDefault();
-        void rpc.call('dump.pick', {}).then((p) => {
-          if (p.path) void s.openDump(p.path);
-        });
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e' && s.dump) {
-        e.preventDefault();
-        navigate('report');
-        return;
-      }
-      if (e.key === 'Escape') {
-        if (useDiagnostics.getState().visible) useDiagnostics.getState().toggle();
-        else if (s.paletteOpen) s.setPalette(false);
-        else if (s.helpOpen) s.setHelp(false);
-        else if (s.inspector.open) s.closeInspector();
-        return;
-      }
-      if (typing || e.ctrlKey || e.altKey || e.metaKey) return;
-      if (e.key === '?') {
-        s.setHelp(!s.helpOpen);
-        return;
-      }
-      if (e.key.toLowerCase() === 'g') {
-        pendingG = Date.now();
-        return;
-      }
-      if (Date.now() - pendingG < 1200 && chords[e.key.toLowerCase()]) {
-        pendingG = 0;
-        navigate(chords[e.key.toLowerCase()]);
-        return;
-      }
-      if (e.key.toLowerCase() === 'p' && s.dump) {
-        const current = s.inspector.open ? s.inspector.history[s.inspector.index] : undefined;
-        if (current) {
+      const intent = keyIntent(e, pendingG, Date.now(), !!s.dump);
+      if (!intent) return;
+      switch (intent.type) {
+        case 'diagnostics':
+          e.preventDefault();
+          useDiagnostics.getState().toggle();
+          return;
+        case 'settings':
+          e.preventDefault();
+          s.setPalette(false);
+          navigate('settings');
+          return;
+        case 'palette':
+          e.preventDefault();
+          s.setPalette(!s.paletteOpen);
+          return;
+        case 'open':
+          e.preventDefault();
+          void rpc.call('dump.pick', {}).then((p) => {
+            if (p.path) void s.openDump(p.path);
+          });
+          return;
+        case 'report':
+          e.preventDefault();
+          navigate('report');
+          return;
+        case 'escape':
+          if (useDiagnostics.getState().visible) useDiagnostics.getState().toggle();
+          else if (s.paletteOpen) s.setPalette(false);
+          else if (s.helpOpen) s.setHelp(false);
+          else if (s.inspector.open) s.closeInspector();
+          return;
+        case 'region':
+          // F6 does nothing while a modal layer has focus.
+          if (s.paletteOpen || s.helpOpen) return;
+          e.preventDefault();
+          cycleRegion(intent.back);
+          return;
+        case 'help':
+          s.setHelp(!s.helpOpen);
+          return;
+        case 'chord':
+          pendingG = Date.now();
+          return;
+        case 'go':
+          pendingG = 0;
+          navigate(intent.view);
+          return;
+        case 'pin': {
+          const current = s.inspector.open ? s.inspector.history[s.inspector.index] : undefined;
+          if (!current) return;
           if (pins.isPinned(current)) void pins.unpin(current);
           else
             void pins.pin(

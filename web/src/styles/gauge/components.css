@@ -1,0 +1,709 @@
+/* Gauge 6189364 (KhaiStimpson/gauge-design-kit). Vendored; do not edit. */
+/* Gauge components. Optional: load after theme.css. Every class is prefixed `g-` so it can
+   sit beside a project's own styles. Dimensions, states and keyboard behaviour are in
+   COMPONENTS.md. */
+
+.g-root {
+  background: var(--gauge-bg-0);
+  color: var(--gauge-fg-1);
+  font: 13px/1.45 var(--gauge-sans);
+}
+.g-mono {
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+}
+
+/* Focus: 2px accent ring, 2px offset, never removed. */
+.g-root :focus {
+  outline: none;
+}
+.g-root :focus-visible {
+  outline: 2px solid var(--gauge-accent);
+  outline-offset: 2px;
+  border-radius: var(--gauge-r-3);
+}
+
+/* Button: secondary by default, --primary for the one main action, --ghost inside toolbars. */
+.g-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  padding: 3px 11px;
+  border: 1px solid var(--gauge-line-2);
+  border-radius: var(--gauge-r-2);
+  background: var(--gauge-bg-3);
+  color: var(--gauge-fg-0);
+  font: inherit;
+  cursor: pointer;
+}
+.g-btn:hover {
+  background: var(--gauge-bg-4);
+}
+.g-btn--primary {
+  background: var(--gauge-accent);
+  border-color: var(--gauge-accent);
+  color: var(--gauge-accent-ink);
+  font-weight: 600;
+}
+.g-btn--primary:hover:not(:disabled) {
+  background: var(--gauge-accent-hover);
+  border-color: var(--gauge-accent-hover);
+}
+/* Danger: the one high-risk or destructive confirmation in a view or dialog. */
+.g-btn--danger {
+  background: var(--gauge-crit);
+  border-color: var(--gauge-crit);
+  color: var(--gauge-crit-ink);
+  font-weight: 600;
+}
+.g-btn--danger:hover:not(:disabled) {
+  background: var(--gauge-crit-hover);
+  border-color: var(--gauge-crit-hover);
+}
+/* A ghost button has no fill, so its border is the control boundary. */
+.g-btn--ghost {
+  background: none;
+  border-color: var(--gauge-line-ctl);
+}
+.g-btn--ghost:hover {
+  background: var(--gauge-bg-3);
+}
+.g-btn[aria-pressed='true'] {
+  border-color: var(--gauge-accent);
+  color: var(--gauge-accent);
+}
+.g-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Fields: the border is the only boundary, so it uses line-ctl. */
+.g-field {
+  min-height: 26px;
+  padding: 3px 8px;
+  border: 1px solid var(--gauge-line-ctl);
+  border-radius: var(--gauge-r-2);
+  background: var(--gauge-bg-0);
+  color: var(--gauge-fg-0);
+  font: inherit;
+}
+select.g-field {
+  padding-right: 4px;
+  cursor: pointer;
+}
+textarea.g-field {
+  min-height: 64px;
+  padding: 8px 10px;
+  resize: vertical;
+}
+.g-field::placeholder {
+  color: var(--gauge-fg-3);
+}
+
+/* Segmented control: mutually exclusive views or filters, 2-5 short options. */
+.g-seg {
+  display: inline-flex;
+  flex: none;
+  border: 1px solid var(--gauge-line-ctl);
+  border-radius: var(--gauge-r-2);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.g-seg button {
+  min-height: 22px;
+  padding: 2px 10px;
+  border: 0;
+  border-left: 1px solid var(--gauge-line-2);
+  background: none;
+  color: var(--gauge-fg-2);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.g-seg button:first-child {
+  border-left: 0;
+}
+.g-seg button:hover {
+  background: var(--gauge-bg-3);
+  color: var(--gauge-fg-0);
+}
+.g-seg button[aria-pressed='true'] {
+  background: var(--gauge-bg-4);
+  color: var(--gauge-fg-0);
+  font-weight: 600;
+}
+.g-root .g-seg button:focus-visible {
+  outline-offset: -2px;
+  border-radius: 0;
+}
+
+/* Entity link: any named thing that opens details. Underlined text, never a badge. */
+.g-entity {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gauge-fg-0);
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--gauge-fg-3);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.g-entity:hover {
+  color: var(--gauge-accent);
+  text-decoration-color: var(--gauge-accent);
+}
+/* Entities with human names (files, types, people) read in sans. */
+.g-entity--sans {
+  font-family: var(--gauge-sans);
+  font-size: 13px;
+}
+
+/* Severity: always a word. Only critical and warning carry colour. */
+.g-sev {
+  color: var(--gauge-fg-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.g-sev--crit {
+  color: var(--gauge-crit);
+}
+.g-sev--warn {
+  color: var(--gauge-warn);
+}
+.g-sev--ok {
+  color: var(--gauge-ok);
+}
+
+.g-kbd {
+  padding: 0 5px;
+  border: 1px solid var(--gauge-line-2);
+  border-bottom-width: 2px;
+  border-radius: var(--gauge-r-3);
+  background: var(--gauge-bg-2);
+  color: var(--gauge-fg-2);
+  font-family: var(--gauge-mono);
+  font-size: 11px;
+}
+/* A glossary term: dotted underline, definition on hover or in a help view. */
+.g-term {
+  border-bottom: 1px dotted var(--gauge-fg-3);
+  cursor: help;
+}
+.g-term:hover {
+  border-bottom-color: var(--gauge-fg-2);
+  color: var(--gauge-fg-0);
+}
+
+.g-callout {
+  margin: 18px 0;
+  padding: 12px 16px;
+  border: 1px solid var(--gauge-line-2);
+  border-radius: var(--gauge-r-2);
+  background: var(--gauge-bg-2);
+  color: var(--gauge-fg-1);
+}
+.g-callout--crit {
+  border-color: var(--gauge-crit);
+}
+
+/* Pane header: title, inline facts, actions pushed right. */
+.g-pane-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--gauge-line);
+}
+.g-pane-h > h2,
+.g-pane-h > h3 {
+  margin: 0;
+  color: var(--gauge-fg-0);
+  font-size: 14px;
+  font-weight: 600;
+}
+.g-pane-h .g-facts {
+  color: var(--gauge-fg-2);
+  font-size: 12.5px;
+}
+.g-pane-h .g-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* Navigation rail. Mark the current item with aria-current="page". */
+.g-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 6px;
+  border-right: 1px solid var(--gauge-line);
+  background: var(--gauge-bg-2);
+}
+.g-nav button,
+.g-nav a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--gauge-r-3);
+  background: none;
+  color: var(--gauge-fg-2);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.g-nav :is(button, a):hover {
+  background: var(--gauge-bg-3);
+  color: var(--gauge-fg-0);
+}
+.g-nav [aria-current='page'] {
+  background: var(--gauge-bg-4);
+  color: var(--gauge-fg-0);
+  font-weight: 600;
+}
+.g-nav .g-count {
+  margin-left: auto;
+  color: var(--gauge-fg-3);
+  font-size: 12px;
+  font-weight: 400;
+}
+/* fg-3 drops below 4.5:1 on bg-3 and bg-4. */
+.g-nav :is(:hover, [aria-current='page']) .g-count {
+  color: var(--gauge-fg-2);
+}
+.g-nav .g-count.g-count--crit {
+  color: var(--gauge-crit);
+}
+/* crit falls below 4.5:1 on dark bg-4; the current section no longer needs the alert. */
+.g-nav [aria-current='page'] .g-count.g-count--crit {
+  color: var(--gauge-fg-0);
+}
+.g-nav hr {
+  margin: 5px 2px;
+  border: 0;
+  border-top: 1px solid var(--gauge-line);
+}
+
+/* Data table with a selectable row. Mark the selected row with .is-selected; the control that
+   selected it carries aria-current="true". */
+.g-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.g-table th {
+  padding: 6px 14px;
+  background: var(--gauge-bg-2);
+  color: var(--gauge-fg-2);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+}
+.g-table td {
+  padding: 6px 14px;
+  border-top: 1px solid var(--gauge-line);
+}
+.g-table .g-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.g-table tbody tr:hover {
+  background: var(--gauge-bg-2);
+}
+.g-table tbody tr.is-selected {
+  background: var(--gauge-sel);
+  color: var(--gauge-sel-fg);
+  box-shadow: inset 2px 0 var(--gauge-sel-edge);
+}
+.g-table tbody tr.is-selected :is(.g-entity, .g-sev) {
+  color: var(--gauge-sel-fg);
+  text-decoration-color: currentColor;
+}
+.g-table tbody tr.is-selected .g-sev--warn {
+  color: var(--gauge-sel-warn);
+}
+.g-table tbody tr.is-selected .g-sev--crit {
+  color: var(--gauge-sel-crit);
+}
+/* A group row whose child is selected is current, not selected: one sel fill per view. */
+.g-table tbody tr.is-current {
+  background: var(--gauge-bg-3);
+  color: var(--gauge-fg-0);
+  font-weight: 600;
+  box-shadow: inset 2px 0 var(--gauge-fg-2);
+}
+
+/* Menus: dropdown and context menu share one look. */
+.g-menu {
+  min-width: 190px;
+  padding: 4px;
+  border: 1px solid var(--gauge-line-2);
+  border-radius: var(--gauge-r-3);
+  background: var(--gauge-bg-2);
+  box-shadow: 0 8px 24px var(--gauge-shadow);
+}
+.g-menu [role^='menuitem'] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--gauge-r-3);
+  background: none;
+  color: var(--gauge-fg-1);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.g-menu [role^='menuitem']:is(:hover, :focus-visible) {
+  background: var(--gauge-bg-4);
+  color: var(--gauge-fg-0);
+}
+.g-root .g-menu [role^='menuitem']:focus-visible {
+  outline-offset: -2px;
+}
+.g-menu [aria-checked='true'] {
+  color: var(--gauge-fg-0);
+  font-weight: 600;
+}
+.g-menu .g-note {
+  color: var(--gauge-fg-2);
+  font-size: 12px;
+  font-weight: 400;
+}
+.g-menu hr {
+  margin: 4px 2px;
+  border: 0;
+  border-top: 1px solid var(--gauge-line);
+}
+
+/* Command palette: a modal dialog over a scrim. */
+.g-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: var(--gauge-scrim);
+}
+.g-palette {
+  position: fixed;
+  top: 70px;
+  left: 50%;
+  z-index: 31;
+  width: min(600px, calc(100vw - 24px));
+  margin: 0;
+  padding: 0;
+  translate: -50% 0;
+  border: 1px solid var(--gauge-line-2);
+  border-radius: var(--gauge-r-4);
+  background: var(--gauge-bg-2);
+  color: var(--gauge-fg-1);
+  box-shadow: 0 12px 32px var(--gauge-shadow);
+}
+.g-palette input {
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--gauge-line);
+  background: none;
+  color: var(--gauge-fg-0);
+  font: inherit;
+  font-size: 15px;
+}
+.g-root .g-palette input:focus-visible {
+  outline: none;
+}
+.g-palette [role='listbox'] {
+  max-height: 50vh;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  list-style: none;
+}
+.g-palette .g-group {
+  padding: 8px 10px 4px;
+  color: var(--gauge-fg-2);
+  font-size: 12px;
+}
+.g-palette [role='option'] {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: var(--gauge-r-2);
+  cursor: pointer;
+}
+.g-palette [role='option'][aria-selected='true'] {
+  background: var(--gauge-sel);
+  color: var(--gauge-sel-fg);
+  box-shadow: inset 2px 0 var(--gauge-sel-edge);
+}
+.g-palette [role='option'] .g-note {
+  color: var(--gauge-fg-2);
+  font-size: 12px;
+}
+.g-palette [aria-selected='true'] .g-note {
+  color: var(--gauge-sel-fg);
+}
+
+/* Dialog: a confirmation over a scrim. Label it with aria-labelledby on its h2. */
+.g-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 31;
+  width: min(440px, calc(100vw - 24px));
+  margin: 0;
+  padding: 16px 18px;
+  translate: -50% -50%;
+  border: 1px solid var(--gauge-line-2);
+  border-radius: var(--gauge-r-4);
+  background: var(--gauge-bg-2);
+  color: var(--gauge-fg-1);
+  box-shadow: 0 12px 32px var(--gauge-shadow);
+}
+.g-dialog > h2 {
+  margin: 0 0 8px;
+  color: var(--gauge-fg-0);
+  font-size: 15px;
+  font-weight: 600;
+}
+.g-dialog > p {
+  margin: 0 0 8px;
+}
+.g-dialog .g-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* Status bar: counts, background work, theme control. */
+.g-statusbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 24px;
+  padding: 0 12px;
+  border-top: 1px solid var(--gauge-line);
+  background: var(--gauge-bg-2);
+  color: var(--gauge-fg-2);
+  font-size: 11.5px;
+}
+
+.g-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Motion. Each rule uses one role from COMPONENTS.md. Durations come from theme.css and drop to
+   0ms when the system asks for reduced motion. Showing and hiding uses the hidden attribute:
+   browsers without @starting-style or discrete transitions simply show and hide instantly. */
+
+/* state: hover, pressed and selected change colour only. */
+.g-btn,
+.g-entity,
+.g-seg button,
+.g-nav :is(button, a),
+.g-table tr,
+.g-menu [role^='menuitem'] {
+  transition:
+    background-color var(--gauge-motion-fast) var(--gauge-ease-standard),
+    border-color var(--gauge-motion-fast) var(--gauge-ease-standard),
+    color var(--gauge-motion-fast) var(--gauge-ease-standard);
+}
+
+/* reveal: a menu fades in and grows from 0.96 at its anchor. Set transform-origin to the corner
+   nearest the anchor. */
+.g-menu {
+  transform-origin: top left;
+  transition-property: opacity, scale, display;
+  transition-duration: var(--gauge-motion-fast);
+  transition-timing-function: var(--gauge-ease-enter);
+  transition-behavior: allow-discrete;
+}
+.g-menu[hidden] {
+  display: none;
+  pointer-events: none;
+  opacity: 0;
+  scale: 0.96;
+  transition-timing-function: var(--gauge-ease-exit);
+}
+@starting-style {
+  .g-menu:not([hidden]) {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+/* panel: the command palette and a dialog are centred, so they fade and grow from 0.98. The
+   scrim fades with them. In over base, out over fast. */
+.g-palette,
+.g-dialog,
+.g-scrim {
+  transition-property: opacity, scale, display;
+  transition-duration: var(--gauge-motion-base);
+  transition-timing-function: var(--gauge-ease-enter);
+  transition-behavior: allow-discrete;
+}
+.g-palette {
+  transform-origin: top center;
+}
+.g-palette[hidden],
+.g-dialog[hidden],
+.g-scrim[hidden] {
+  display: none;
+  pointer-events: none;
+  opacity: 0;
+  transition-duration: var(--gauge-motion-fast);
+  transition-timing-function: var(--gauge-ease-exit);
+}
+.g-palette[hidden],
+.g-dialog[hidden] {
+  scale: 0.98;
+}
+@starting-style {
+  .g-palette:not([hidden]),
+  .g-dialog:not([hidden]) {
+    opacity: 0;
+    scale: 0.98;
+  }
+  .g-scrim:not([hidden]) {
+    opacity: 0;
+  }
+}
+
+/* panel: a sheet or docked inspector that opens and closes slides in by shift from its edge.
+   It comes from the right by default. Set --g-panel-from: -1 for a panel on the left. */
+.g-panel {
+  transition-property: opacity, translate, display;
+  transition-duration: var(--gauge-motion-base);
+  transition-timing-function: var(--gauge-ease-enter);
+  transition-behavior: allow-discrete;
+}
+.g-panel[hidden] {
+  display: none;
+  pointer-events: none;
+  opacity: 0;
+  translate: calc(var(--g-panel-from, 1) * var(--gauge-motion-shift)) 0;
+  transition-duration: var(--gauge-motion-fast);
+  transition-timing-function: var(--gauge-ease-exit);
+}
+@starting-style {
+  .g-panel:not([hidden]) {
+    opacity: 0;
+    translate: calc(var(--g-panel-from, 1) * var(--gauge-motion-shift)) 0;
+  }
+}
+
+/* layout: fade a list in as a whole when it loads, or a row as it is added. Never stagger rows.
+   To remove a row, add .g-leaving and remove the element when its transition ends. */
+.g-appear {
+  animation: g-appear var(--gauge-motion-base) var(--gauge-ease-standard);
+}
+@keyframes g-appear {
+  from {
+    opacity: 0;
+  }
+}
+.g-leaving {
+  opacity: 0;
+  transition: opacity var(--gauge-motion-base) var(--gauge-ease-standard);
+}
+
+/* progress: always paired with a written label. A determinate bar eases to each new value. */
+.g-progress {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--gauge-bg-4);
+}
+.g-progress > span {
+  display: block;
+  width: var(--g-value, 0%);
+  height: 100%;
+  background: var(--gauge-accent);
+  transition: width var(--gauge-motion-base) var(--gauge-ease-standard);
+}
+/* The only endless animation Gauge allows. */
+.g-progress--indeterminate > span {
+  width: 30%;
+  animation: g-indeterminate var(--gauge-indeterminate-cycle) linear infinite;
+}
+@keyframes g-indeterminate {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 340% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class^='g-'],
+  [class^='g-'] * {
+    transition: none !important;
+    animation: none !important;
+  }
+  /* Indeterminate progress becomes a static bar. Its label carries the meaning. */
+  .g-progress--indeterminate > span {
+    width: 100%;
+  }
+}
+
+/* Windows high contrast and other forced-colour modes replace every colour above. Restore the
+   cues that were carried by fill alone: selection, the current nav item and pressed toggles. */
+@media (forced-colors: active) {
+  .g-table tbody tr.is-selected,
+  .g-palette [role='option'][aria-selected='true'],
+  .g-nav [aria-current='page'],
+  .g-seg button[aria-pressed='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .g-table tbody tr.is-selected :is(.g-entity, .g-sev) {
+    color: HighlightText;
+  }
+  .g-table tbody tr.is-current {
+    forced-color-adjust: none;
+    box-shadow: inset 4px 0 CanvasText;
+  }
+  .g-btn,
+  .g-seg,
+  .g-field {
+    border-color: ButtonText;
+  }
+  /* Without its fill, the danger button keeps a heavier border. Its label carries the risk. */
+  .g-btn--danger {
+    padding: 2px 10px;
+    border-width: 2px;
+  }
+  .g-dialog {
+    border-color: CanvasText;
+  }
+  .g-root :focus-visible {
+    outline-color: Highlight;
+  }
+}

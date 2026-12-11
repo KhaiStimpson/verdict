@@ -23,18 +23,34 @@ public sealed partial class MainWindow : Window, IHostPlatform
     private readonly HostOptions _options;
     private readonly HostRpcServer _server;
     private readonly McpHost _mcp;
+    private const string ProductName = "Sagaro Verdict";
+
+    /// <summary>Standard minimum window size, in effective (DPI-independent) pixels.</summary>
+    private const int MinWidth = 960;
+    private const int MinHeight = 600;
+
+    // Raised when Windows colours change, including turning a contrast theme on or off.
+    private readonly Windows.UI.ViewManagement.UISettings _uiSettings = new();
     private ElementTheme _theme = ElementTheme.Dark;
+    private AppTheme _appTheme = AppTheme.Dark;
+    private AppSettings _settings;
+    private string? _themeScriptId;
 
     public MainWindow(HostOptions options)
     {
         _options = options;
         InitializeComponent();
+        Title = ProductName;
 
         ExtendsContentIntoTitleBar = true;
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;
         AppWindow.TitleBar.ButtonBackgroundColor = Colors.Transparent;
         AppWindow.TitleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
-        ApplyTheme(AppTheme.Dark);
+
+        // Theme before first paint (Sagaro app standard §6): settings.json decides, and System
+        // follows Windows, so the window never opens in the wrong theme.
+        _settings = SettingsStore.Default.Load();
+        ApplyTheme(ResolveTheme(_settings.Theme));
         var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
         if (File.Exists(icon))
         {
@@ -42,8 +58,16 @@ public sealed partial class MainWindow : Window, IHostPlatform
         }
 
         AppWindow.Resize(new SizeInt32(1480, 920));
+        Root.Loaded += (_, _) =>
+        {
+            ApplyMinimumSize();
+            Root.XamlRoot.Changed += (_, _) => ApplyMinimumSize();
+        };
+        _uiSettings.ColorValuesChanged += (_, _) => DispatcherQueue.TryEnqueue(() =>
+            ApplyTheme(_settings.Theme == ThemePreference.System ? ResolveTheme(ThemePreference.System) : _appTheme));
 
-        _server = new HostRpcServer(this, SendToWebAsync, new HostRpcServerOptions(options.StartupDumpPath));
+        _server = new HostRpcServer(this, SendToWebAsync, new HostRpcServerOptions(options.StartupDumpPath, WebViewVersion: WebViewVersion()));
+        _server.SettingsChanged += settings => DispatcherQueue.TryEnqueue(() => _ = ApplySettingsAsync(settings));
 
         // The MCP server shares the dump on screen with AI agents. It stays off until the user
         // turns it on in the status bar; if they left it on, it comes back with the app.
@@ -80,6 +104,13 @@ public sealed partial class MainWindow : Window, IHostPlatform
         core.Settings.IsZoomControlEnabled = false;
         core.Settings.IsGeneralAutofillEnabled = false;
         core.WebMessageReceived += OnWebMessageReceived;
+        await SetThemeScriptAsync(_appTheme);
+        await ApplyReducedMotionAsync(_settings.ReducedMotion);
+        // Emulated media is per page; re-apply it after every navigation (reloads included).
+        core.NavigationCompleted += (_, _) => _ = ApplyReducedMotionAsync(_settings.ReducedMotion);
+        // The page keeps document.title as "<dump> — Sagaro Verdict"; the taskbar and Alt+Tab show it.
+        core.DocumentTitleChanged += (_, _) =>
+            Title = string.IsNullOrWhiteSpace(core.DocumentTitle) ? ProductName : core.DocumentTitle;
 
         if (_options.DevServerUrl is { } devUrl)
         {
@@ -222,34 +253,151 @@ public sealed partial class MainWindow : Window, IHostPlatform
 
     public void SetTheme(AppTheme theme) => DispatcherQueue.TryEnqueue(() => ApplyTheme(theme));
 
-    /// <summary>Matches the caption buttons, window background and native dialogs to the page's theme.</summary>
+    /// <summary>
+    /// Matches the caption buttons, window background and native dialogs to the page's theme,
+    /// using the Gauge colours generated from tokens.json (PLATFORMS.md "Native window chrome").
+    /// In a high-contrast theme the system draws the caption buttons and the background.
+    /// </summary>
     private void ApplyTheme(AppTheme theme)
     {
+        _appTheme = theme;
         var light = theme == AppTheme.Light;
         _theme = light ? ElementTheme.Light : ElementTheme.Dark;
         Root.RequestedTheme = _theme;
-        var background = light ? Colors.White : ColorHelper.FromArgb(0xff, 0x0b, 0x0d, 0x10);
-        Root.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(background);
-        Web.DefaultBackgroundColor = background;
-
         var bar = AppWindow.TitleBar;
-        if (light)
+
+        if (NativeMethods.IsHighContrastOn())
         {
-            bar.ButtonForegroundColor = ColorHelper.FromArgb(0xff, 0x4d, 0x4d, 0x4d);
-            bar.ButtonInactiveForegroundColor = ColorHelper.FromArgb(0xff, 0x9e, 0x9e, 0x9e);
-            bar.ButtonHoverBackgroundColor = ColorHelper.FromArgb(0xff, 0xe8, 0xe8, 0xe8);
-            bar.ButtonHoverForegroundColor = ColorHelper.FromArgb(0xff, 0x1b, 0x1b, 0x1b);
-            bar.ButtonPressedBackgroundColor = ColorHelper.FromArgb(0xff, 0xdc, 0xdc, 0xdc);
-            bar.ButtonPressedForegroundColor = ColorHelper.FromArgb(0xff, 0x1b, 0x1b, 0x1b);
+            var window = _uiSettings.UIElementColor(Windows.UI.ViewManagement.UIElementType.Window);
+            Root.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(window);
+            Web.DefaultBackgroundColor = window;
+            bar.ButtonForegroundColor = null;
+            bar.ButtonInactiveForegroundColor = null;
+            bar.ButtonHoverBackgroundColor = null;
+            bar.ButtonHoverForegroundColor = null;
+            bar.ButtonPressedBackgroundColor = null;
+            bar.ButtonPressedForegroundColor = null;
+            return;
         }
-        else
+
+        var bg0 = light ? GaugeColors.Light.Bg0 : GaugeColors.Dark.Bg0;
+        Root.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(bg0);
+        Web.DefaultBackgroundColor = bg0;
+
+        // Glyphs fg-2 (fg-3 when inactive), hover bg-3, pressed bg-4. The close button's hover
+        // stays the system red, which Windows draws itself.
+        bar.ButtonForegroundColor = light ? GaugeColors.Light.Fg2 : GaugeColors.Dark.Fg2;
+        bar.ButtonInactiveForegroundColor = light ? GaugeColors.Light.Fg3 : GaugeColors.Dark.Fg3;
+        bar.ButtonHoverBackgroundColor = light ? GaugeColors.Light.Bg3 : GaugeColors.Dark.Bg3;
+        bar.ButtonHoverForegroundColor = light ? GaugeColors.Light.Fg0 : GaugeColors.Dark.Fg0;
+        bar.ButtonPressedBackgroundColor = light ? GaugeColors.Light.Bg4 : GaugeColors.Dark.Bg4;
+        bar.ButtonPressedForegroundColor = light ? GaugeColors.Light.Fg0 : GaugeColors.Dark.Fg0;
+    }
+
+    /// <summary>
+    /// 960x600 effective pixels. The presenter takes physical pixels, so this is re-applied when
+    /// the window moves to a monitor with another scale.
+    /// </summary>
+    private void ApplyMinimumSize()
+    {
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
-            bar.ButtonForegroundColor = ColorHelper.FromArgb(0xff, 0x8b, 0x93, 0xa1);
-            bar.ButtonInactiveForegroundColor = ColorHelper.FromArgb(0xff, 0x5e, 0x66, 0x73);
-            bar.ButtonHoverBackgroundColor = ColorHelper.FromArgb(0xff, 0x1e, 0x23, 0x2b);
-            bar.ButtonHoverForegroundColor = ColorHelper.FromArgb(0xff, 0xee, 0xf0, 0xf3);
-            bar.ButtonPressedBackgroundColor = ColorHelper.FromArgb(0xff, 0x26, 0x2c, 0x35);
-            bar.ButtonPressedForegroundColor = ColorHelper.FromArgb(0xff, 0xee, 0xf0, 0xf3);
+            var scale = Root.XamlRoot?.RasterizationScale ?? 1.0;
+            presenter.PreferredMinimumWidth = (int)Math.Ceiling(MinWidth * scale);
+            presenter.PreferredMinimumHeight = (int)Math.Ceiling(MinHeight * scale);
+        }
+    }
+
+    /// <summary>A saved settings change: re-apply the theme (chrome and injected script) and motion.</summary>
+    private async Task ApplySettingsAsync(AppSettings settings)
+    {
+        var themeChanged = settings.Theme != _settings.Theme;
+        var motionChanged = settings.ReducedMotion != _settings.ReducedMotion;
+        _settings = settings;
+        if (themeChanged)
+        {
+            var theme = ResolveTheme(settings.Theme);
+            ApplyTheme(theme);
+            await SetThemeScriptAsync(theme);
+        }
+
+        if (motionChanged)
+        {
+            await ApplyReducedMotionAsync(settings.ReducedMotion);
+        }
+    }
+
+    /// <summary>System follows the Windows app mode: a light background colour means light.</summary>
+    private AppTheme ResolveTheme(ThemePreference preference) => preference switch
+    {
+        ThemePreference.Light => AppTheme.Light,
+        ThemePreference.Dark => AppTheme.Dark,
+        _ => _uiSettings.GetColorValue(Windows.UI.ViewManagement.UIColorType.Background) is { R: > 128 } ? AppTheme.Light : AppTheme.Dark,
+    };
+
+    /// <summary>
+    /// Sets data-theme on the page's root before any page script runs, so the first paint is in
+    /// the right theme. Re-registered when the theme changes so a reload stays right too.
+    /// </summary>
+    private async Task SetThemeScriptAsync(AppTheme theme)
+    {
+        if (Web.CoreWebView2 is not { } core)
+        {
+            return;
+        }
+
+        if (_themeScriptId is { } old)
+        {
+            core.RemoveScriptToExecuteOnDocumentCreated(old);
+        }
+
+        // The script runs before the document is parsed, when <html> may not exist yet: set the
+        // attribute as soon as the root element appears.
+        var name = theme == AppTheme.Light ? "light" : "dark";
+        _themeScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(
+            "(function (t) {" +
+            "  var set = function () { var r = document.documentElement; if (r) { r.dataset.theme = t; return true; } return false; };" +
+            "  if (!set()) new MutationObserver(function (_, o) { if (set()) o.disconnect(); }).observe(document, { childList: true });" +
+            $"}})('{name}');");
+    }
+
+    /// <summary>
+    /// The ReducedMotion setting, applied as emulated prefers-reduced-motion so the Gauge motion
+    /// tokens (theme.css, components.css) and app CSS all follow it. System clears the override.
+    /// </summary>
+    private async Task ApplyReducedMotionAsync(ReducedMotionPreference preference)
+    {
+        if (Web.CoreWebView2 is not { } core)
+        {
+            return;
+        }
+
+        var features = preference switch
+        {
+            ReducedMotionPreference.On => "[{\"name\":\"prefers-reduced-motion\",\"value\":\"reduce\"}]",
+            ReducedMotionPreference.Off => "[{\"name\":\"prefers-reduced-motion\",\"value\":\"no-preference\"}]",
+            _ => "[]",
+        };
+        try
+        {
+            await core.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia", $"{{\"features\":{features}}}");
+        }
+        catch (Exception)
+        {
+            // The DevTools protocol is unavailable (for example mid-navigation); the next
+            // navigation re-applies it.
+        }
+    }
+
+    private static string? WebViewVersion()
+    {
+        try
+        {
+            return CoreWebView2Environment.GetAvailableBrowserVersionString();
+        }
+        catch (Exception)
+        {
+            return null;
         }
     }
 

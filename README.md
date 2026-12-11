@@ -1,8 +1,8 @@
-# Dump Debugger
+# Sagaro Verdict
 
 [![Proudly Vibe Coded - Molten Ember](https://vibecoded.fyi/badges/flat/main/proudly-vibe-coded-molten-ember.svg)](https://vibecoded.fyi/)
 
-Dump Debugger is a Windows app for investigating .NET memory dumps, built for the on-call developer with a hang dump at 2 a.m. and no WinDbg muscle memory. It opens with a **verdict in plain English**, says **what it means and what to do next**, and backs every claim with evidence you can click through: thread, lock, object, and the path that keeps it alive.
+Sagaro Verdict (formerly Dump Debugger) is a Windows app for investigating .NET memory dumps, built for the on-call developer with a hang dump at 2 a.m. and no WinDbg muscle memory. It opens with a **verdict in plain English**, says **what it means and what to do next**, and backs every claim with evidence you can click through: thread, lock, object, and the path that keeps it alive.
 
 ![Diagnosis: a plain-English verdict, vitals, and ranked findings for a deadlocked ASP.NET Core app](docs/screenshots/diagnosis.png)
 
@@ -86,10 +86,10 @@ Dump Debugger can host an [MCP](https://modelcontextprotocol.io) server, so an a
 Click **MCP: off** in the status bar, tick **Run the MCP server**, and copy the configuration the panel shows. For Claude Code that is one command:
 
 ```bash
-claude mcp add --transport http dump-debugger http://127.0.0.1:47600/mcp --header "Authorization: Bearer <token>"
+claude mcp add --transport http sagaro-verdict http://127.0.0.1:47600/mcp --header "Authorization: Bearer <token>"
 ```
 
-Then ask, for example, *"Use dump-debugger to find out why this process hung"*.
+Then ask, for example, *"Use sagaro-verdict to find out why this process hung"*.
 
 | Tool | Answers |
 |---|---|
@@ -101,7 +101,7 @@ Then ask, for example, *"Use dump-debugger to find out why this process hung"*.
 | `compare_dumps` | Baseline vs. current: what grew, leak suspects and the root holding them |
 | `list_dumps`, `open_dump`, `close_dump` | The app's dump is `app`; an agent can open up to three more by path without changing what the app shows |
 
-- **Read-only.** Agents can't pin, export reports or generate samples. Dumps they open get the same `<dump>.dumpdebugger/` cache as the app's, and don't appear in recents.
+- **Read-only.** Agents can't pin, export reports or generate samples. Dumps they open get the same `<dump>.verdict/` cache as the app's, and don't appear in recents.
 - **Off by default, local only.** Nothing listens until you turn it on (the choice is then remembered). The server binds to `127.0.0.1`, requires the bearer token on every request, and rejects anything a web page could send (an `Origin` header or a foreign `Host`). The token is stored encrypted for your Windows user; **Regenerate token** locks out whoever has the old one.
 - **Dump contents are data.** Tool output includes strings from the dumped process's memory, which can hold secrets and customer data, and which the server labels as untrusted so an agent reports them without acting on them. Only connect agents you'd let read the dump.
 - **DACs.** A dump an agent opens whose runtime has no matching DAC on the machine fails with an explanation. **Allow DAC downloads for dumps agents open** lets those be fetched from the Microsoft symbol server without a prompt.
@@ -120,7 +120,14 @@ MCP client (Claude Code, …)  ── Streamable HTTP, 127.0.0.1 + token ── 
 - **DACs are never bundled.** They're resolved from the dump, the machine, an app cache, or (opt-in) the Microsoft symbol server.
 - **The worker aggregates and pages.** Nothing ships a raw heap over the bridge: the UI asks for what's on screen. A compact reverse-reference index (built in parallel, ~3 s for a 2 GB / 12M-object heap) makes referrers and root paths near-instant.
 - **One contract.** `DumpDebugger.Core`'s RPC catalog drives both the host dispatcher and the generated TypeScript types (`web/src/contracts.gen.ts`).
-- **Workspaces.** Opening a dump creates `<dump>.dumpdebugger/` next to it (or under `%LOCALAPPDATA%` if that folder isn't writable) with the cached diagnosis, the compare snapshot, and your pins and notes. Reopening is instant.
+- **Workspaces.** Opening a dump creates `<dump>.verdict/` next to it (or under `%LOCALAPPDATA%\Sagaro\Verdict` if that folder isn't writable) with the cached diagnosis, the compare snapshot, and your pins and notes. Reopening is instant. A dump that already has a `<dump>.dumpdebugger/` folder from before the rename keeps using it.
+- **Settings and data.** Settings live in one file, `%LOCALAPPDATA%\Sagaro\Verdict\settings.json` (theme, reduced motion, inspector width, the MCP server and the symbol folders); change them in **Settings** (Ctrl+,). Recents, generated samples, the DAC cache and the WebView2 profile live in the same folder.
+
+## Upgrading from Dump Debugger
+
+Sagaro Verdict is the new name of Dump Debugger. On first run it copies your settings (the MCP server's port, token and options, and your symbol and source folders) into `%LOCALAPPDATA%\Sagaro\Verdict\settings.json`. The theme was kept in the old WebView2 profile, so it carries over only if you ran a build that still used that profile; otherwise it starts at System, which was the old default. Everything else starts fresh: the Home recent list is empty, and generated samples and downloaded DACs are fetched again when needed. Existing `<dump>.dumpdebugger/` workspaces next to your dumps keep working.
+
+The old `%LOCALAPPDATA%\DumpDebugger` folder is neither moved nor deleted. Once you have run Sagaro Verdict, you can delete it. MCP clients configured with the old `dump-debugger` key keep working: they connect by URL and token, which are unchanged. The MSIX package has a new identity (`Sagaro.Verdict`), so uninstall the old Dump Debugger package.
 
 ## Run locally
 
@@ -174,9 +181,15 @@ cd web && npm test && npm run lint && npm run typecheck
 
 Every analyzer has a golden snapshot of what it says about its scenario (`src/DumpDebugger.Tests/Golden/`; `UPDATE_GOLDEN=1` to accept a deliberate change). After changing a contract in `DumpDebugger.Core`, run `npm run gen:types` in `web/`; a test fails if the generated TypeScript is stale.
 
-`web/scripts/shot.mjs` drives the real app over WebView2's DevTools port to take screenshots and run axe-core accessibility checks (`--cdp <port>` on the host).
+`web/scripts/shot.mjs` drives the real app over WebView2's DevTools port to take screenshots and run axe-core accessibility checks (`--cdp <port>` on the host). Set `SAGARO_VERDICT_DATA_ROOT` to a scratch folder for such runs so they don't touch your own settings or recents (the tests set it for themselves).
 
-For live troubleshooting, click **Debug** in the status bar or press **Ctrl+Shift+D**. The panel shows pending RPC calls with elapsed time, worker identity/build information, runtime/DAC lookup and consent events, analysis stages, and errors. It keeps the most recent 300 events in memory, including activity before the panel was opened. **Save log** downloads a local JSON report; it can contain file paths and error messages, but does not retain RPC arguments, heap pages, or dump contents. Close the panel with the same shortcut or Escape.
+### UI and the Gauge design system
+
+The UI uses Gauge `6189364` (`KhaiStimpson/gauge-design-kit`), vendored unmodified in `web/src/styles/gauge/` and pinned in `GAUGE_COMMIT`. Never edit those files; app styles use `var(--gauge-*)` only. To update, run `npm run update-gauge -- <path-to-gauge-design-kit> <commit>`, which re-vendors the files and regenerates `gauge-palettes.gen.ts` and `GaugeColors.g.cs` (`npm run gen:gauge` does only the generation).
+
+`npm run gauge-check` (in `web/`, or `./run.ps1 -Check`) checks that the vendored files and generated output match the pinned commit, runs the kit's contrast check, and fails on literal colours, unknown tokens or the old product name in user-visible strings. `npm run gauge-check -- --axe <dump.dmp>` (or `./run.ps1 -Check <dump.dmp>`) also runs axe over every view, the palette and Help in both themes, with forced colours, and at 1100px with the inspector sheet open, against the built app. There is no CI, so run it before you push.
+
+For live troubleshooting, press **Ctrl+Shift+D** or run **Toggle live diagnostics** from the palette. The panel shows pending RPC calls with elapsed time, worker identity/build information, runtime/DAC lookup and consent events, analysis stages, and errors. It keeps the most recent 300 events in memory, including activity before the panel was opened. **Save log** downloads a local JSON report; it can contain file paths and error messages, but does not retain RPC arguments, heap pages, or dump contents. Close the panel with the same shortcut or Escape.
 
 ## Package
 
@@ -185,7 +198,7 @@ For live troubleshooting, click **Debug** in the status bar or press **Ctrl+Shif
 ./build/package.ps1 -Install   # also installs it (elevated: trusts the dev certificate; otherwise Developer Mode)
 ```
 
-The script creates a self-signed development certificate (`CN=Dump Debugger Dev`) on first run. To ship to other machines, pass a real code-signing certificate with `-CertificatePath` and match its subject in `src/DumpDebugger.Host/Package.appxmanifest`.
+The script creates a self-signed development certificate (`CN=Sagaro Dev`) on first run. To ship to other machines, pass a real code-signing certificate with `-CertificatePath` and match its subject in `src/DumpDebugger.Host/Package.appxmanifest`.
 
 ## Project layout
 

@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { SourceSnippet, StackFrame } from '../contracts.gen';
-import { frameLocation, SourceLines } from './StackView';
+import { frameLocation, frameParts, SourceLines } from './StackView';
 
 const frame = (over: Partial<StackFrame>): StackFrame => ({
   display: 'OrderLedger.Post(Order)',
@@ -61,5 +61,26 @@ describe('Source lines', () => {
     );
     expect(html).toContain('Add the folder that holds it.');
     expect(html).not.toContain('<pre>');
+  });
+});
+
+describe('frameParts', () => {
+  const roles = (display: string) =>
+    frameParts(display)
+      .map((p) => (p.role ? `${p.role}:${p.text}` : p.text))
+      .join('|');
+
+  it('splits namespace, type, method and parameter types', () => {
+    expect(roles('Contoso.Orders.OrderLedger.Post(Order, int)')).toBe(
+      'namespace:Contoso.Orders.|type:OrderLedger|.|method:Post|(|type:Order|, |type:int|)',
+    );
+  });
+
+  it('marks parameter names when the frame has them', () => {
+    expect(roles('OrderLedger.Post(Order order)')).toBe('type:OrderLedger|.|method:Post|(|type:Order| |param:order|)');
+  });
+
+  it('leaves names it cannot split as plain text', () => {
+    expect(roles('[Native frames]')).toBe('[Native frames]');
   });
 });

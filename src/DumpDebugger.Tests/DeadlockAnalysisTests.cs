@@ -1,4 +1,5 @@
 using DumpDebugger.Core.Contracts;
+using DumpDebugger.Session;
 
 namespace DumpDebugger.Tests;
 
@@ -38,7 +39,7 @@ public class DeadlockAnalysisTests
     public async Task Bridge_streams_the_diagnosis_after_open_and_caches_it_in_the_workspace()
     {
         var dump = await FixtureDumps.GetAsync("deadlock");
-        var workspaceDir = dump + ".dumpdebugger";
+        var workspaceDir = dump + Workspace.SidecarExtension;
         if (Directory.Exists(workspaceDir))
         {
             Directory.Delete(workspaceDir, recursive: true);

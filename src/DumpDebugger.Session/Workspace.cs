@@ -8,7 +8,7 @@ using DumpDebugger.Core.Rpc;
 namespace DumpDebugger.Session;
 
 /// <summary>
-/// The sidecar folder for one dump (PLAN.md §3.1): <c>&lt;dump&gt;.dumpdebugger/</c> next to the
+/// The sidecar folder for one dump (PLAN.md §3.1): <c>&lt;dump&gt;.verdict/</c> next to the
 /// .dmp, or under %LOCALAPPDATA% when the dump's folder isn't writable. It caches the
 /// diagnosis (so reopening is instant) and, from R6/R7, pins, notes and the heap snapshot.
 /// Cached analysis is only reused when the dump file, the analysis engine and the loaded runtimes are unchanged.
@@ -17,6 +17,12 @@ public sealed class Workspace
 {
     private const string ManifestFile = "workspace.json";
     private const string DiagnosisFile = "diagnosis.json";
+
+    /// <summary>The sidecar folder's suffix: <c>deadlock.dmp.verdict</c>.</summary>
+    public const string SidecarExtension = ".verdict";
+
+    /// <summary>Deprecated alias: the pre-Sagaro suffix, still used when it already exists.</summary>
+    public const string LegacySidecarExtension = ".dumpdebugger"; // Deprecated alias (pre-Sagaro)
 
     private Workspace(string dumpPath, string directory)
     {
@@ -31,7 +37,16 @@ public sealed class Workspace
     public static Workspace For(string dumpPath)
     {
         var full = Path.GetFullPath(dumpPath);
-        var beside = full + ".dumpdebugger";
+        var beside = full + SidecarExtension;
+
+        // Deprecated alias: .dumpdebugger (pre-Sagaro). A dump that already has the old sidecar
+        // keeps using it, unmoved, so its cached analysis, pins and notes stay with it.
+        var legacy = full + LegacySidecarExtension;
+        if (!System.IO.Directory.Exists(beside) && System.IO.Directory.Exists(legacy) && TryEnsureWritable(legacy))
+        {
+            return new Workspace(full, legacy);
+        }
+
         if (TryEnsureWritable(beside))
         {
             return new Workspace(full, beside);

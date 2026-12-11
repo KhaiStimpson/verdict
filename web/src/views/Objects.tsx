@@ -42,14 +42,14 @@ function ObjectPane({ address }: { address: number }) {
 
   return (
     <div className="scroll obj-left">
-      <div className="pane-h">
+      <div className="g-pane-h">
         <h2 className="obj-title" title={o.identity}>
           {o.identity}
         </h2>
-        <span className="pill">
+        <span className="g-facts">
           {shortType(o.typeName)} · {bytes(o.size)} · {o.generation}
         </span>
-        <div className="r">
+        <div className="g-actions">
           <PinButtons entity={entity} />
         </div>
       </div>
@@ -59,7 +59,7 @@ function ObjectPane({ address }: { address: number }) {
           {crumbs.slice(1).map((s) => (
             <span key={s.object.uri}>
               {' › '}
-              <button className="linklike" onClick={() => go(addr(s.object.uri))}>
+              <button className="g-entity" onClick={() => go(addr(s.object.uri))}>
                 {s.object.label}
               </button>
             </span>
@@ -79,7 +79,7 @@ function ObjectPane({ address }: { address: number }) {
       )}
       {o.fields.length > 0 && (
         <div className="fields">
-          <div className="fr lbl" style={{ fontFamily: 'var(--sans)' }}>
+          <div className="fr lbl" style={{ fontFamily: 'var(--gauge-sans)' }}>
             <span />
             <span>Field</span>
             <span>Type</span>
@@ -94,7 +94,7 @@ function ObjectPane({ address }: { address: number }) {
         <div className="fields">
           <div className="fr">
             <span />
-            <span className="nm" style={{ color: 'var(--fg-2)' }}>
+            <span className="nm" style={{ color: 'var(--gauge-fg-2)' }}>
               [0..15]
             </span>
             <span className="ty">preview</span>
@@ -103,8 +103,8 @@ function ObjectPane({ address }: { address: number }) {
         </div>
       )}
       {o.elements && o.elements.length > 0 && <Elements address={address} length={o.length ?? 0} first={o.elements} />}
-      <div className="pane-h" style={{ borderTop: '1px solid var(--line)', marginTop: 10 }}>
-        <h2 style={{ fontSize: 13 }}>Referenced by ({referrers.data?.total ?? '…'})</h2>
+      <div className="g-pane-h ruled spaced">
+        <h2>Referenced by ({referrers.data?.total ?? '…'})</h2>
       </div>
       <div className="fields">
         {referrers.data?.items.map((r) => (
@@ -113,7 +113,7 @@ function ObjectPane({ address }: { address: number }) {
             <span className="nm">{r.via}</span>
             <span className="ty">{r.typeName}</span>
             <span className="val">
-              <button className="chip o" onClick={() => go(addr(r.object.uri))}>
+              <button className="g-entity g-entity--sans" onClick={() => go(addr(r.object.uri))}>
                 {r.object.label}
               </button>
             </span>
@@ -149,18 +149,18 @@ function FieldRow({ f, depth }: { f: FieldValue; depth: number }) {
           {f.name}
         </span>
         <span className="ty">{f.typeName}</span>
-        <span className={valClass} style={f.kind === 'null' && f.note ? { color: 'var(--crit)' } : undefined}>
+        <span className={valClass} style={f.kind === 'null' && f.note ? { color: 'var(--gauge-crit)' } : undefined}>
           {f.kind === 'reference' && f.address != null ? (
             <>
               <span>{f.display}</span>{' '}
-              <button className="chip o" onClick={() => go(f.address!)} title="Open this object">
+              <button className="g-entity g-entity--sans" onClick={() => go(f.address!)} title="Open this object">
                 0x{f.address.toString(16)}
               </button>
             </>
           ) : (
             f.display
           )}
-          {f.note && <span style={{ color: 'var(--crit)' }}> — {f.note}</span>}
+          {f.note && <span style={{ color: 'var(--gauge-crit)' }}> — {f.note}</span>}
         </span>
       </div>
       {open && f.kind === 'struct' && f.children?.map((c) => <FieldRow key={c.name} f={c} depth={depth + 1} />)}
@@ -175,7 +175,7 @@ function NestedFields({ address, depth }: { address: number; depth: number }) {
     return (
       <div className="fr">
         <span />
-        <span className="nm" style={{ paddingLeft: depth * 16, color: 'var(--fg-3)' }}>
+        <span className="nm" style={{ paddingLeft: depth * 16, color: 'var(--gauge-fg-3)' }}>
           …
         </span>
       </div>
@@ -185,7 +185,7 @@ function NestedFields({ address, depth }: { address: number; depth: number }) {
     return (
       <div className="fr">
         <span />
-        <span className="nm" style={{ paddingLeft: depth * 16, color: 'var(--fg-2)' }}>
+        <span className="nm" style={{ paddingLeft: depth * 16, color: 'var(--gauge-fg-2)' }}>
           value
         </span>
         <span className="ty">string</span>
@@ -205,7 +205,7 @@ function Elements({ address, length, first }: { address: number; length: number;
   const [pages, setPages] = useState(1);
   return (
     <div className="fields">
-      <div className="fr lbl" style={{ fontFamily: 'var(--sans)' }}>
+      <div className="fr lbl" style={{ fontFamily: 'var(--gauge-sans)' }}>
         <span />
         <span>Element</span>
         <span>Type</span>
@@ -220,7 +220,7 @@ function Elements({ address, length, first }: { address: number; length: number;
       {pages * 100 < length && (
         <div className="fr">
           <span />
-          <button className="linklike" style={{ fontFamily: 'var(--sans)' }} onClick={() => setPages(pages + 1)}>
+          <button className="g-btn g-btn--ghost" onClick={() => setPages(pages + 1)}>
             Show 100 more
           </button>
         </div>
@@ -247,33 +247,23 @@ function RootPane({ address }: { address: number }) {
 
   return (
     <div className="scroll">
-      <div className="pane-h">
+      <div className="g-pane-h">
         <h2>Why is it alive?</h2>
-        <span className="pill">{mode === 'shortest' ? 'shortest path to a GC root' : 'all paths'}</span>
-        <div className="r">
-          <div className="seg" role="radiogroup" aria-label="Paths">
-            <button
-              role="radio"
-              aria-checked={mode === 'shortest'}
-              className={mode === 'shortest' ? 'on' : ''}
-              onClick={() => setMode('shortest')}
-            >
+        <span className="g-facts">{mode === 'shortest' ? 'shortest path to a GC root' : 'all paths'}</span>
+        <div className="g-actions">
+          <div className="g-seg" role="group" aria-label="Paths">
+            <button aria-pressed={mode === 'shortest'} onClick={() => setMode('shortest')}>
               Shortest
             </button>
-            <button
-              role="radio"
-              aria-checked={mode === 'all'}
-              className={mode === 'all' ? 'on' : ''}
-              onClick={() => setMode('all')}
-            >
+            <button aria-pressed={mode === 'all'} onClick={() => setMode('all')}>
               All paths{all.data ? ` (${all.data.paths.length}${all.data.truncated ? '+' : ''})` : ''}
             </button>
           </div>
         </div>
       </div>
       <div className="root-path">
-        {isLoading && <p className="conf">Searching back from the object to the GC roots…</p>}
-        {error && <p className="conf">{String((error as Error).message ?? error)}</p>}
+        {isLoading && <p className="hint">Searching back from the object to the GC roots…</p>}
+        {error && <p className="hint">{String((error as Error).message ?? error)}</p>}
         {data?.unrooted && (
           <div className="rp-node">
             <Sev severity="ok" label="Unrooted" />
@@ -284,9 +274,9 @@ function RootPane({ address }: { address: number }) {
           <Path key={i} path={p} first={i === 0} />
         ))}
         {data && (
-          <div className="callout" style={{ marginTop: 22 }}>
+          <div className="g-callout" style={{ marginTop: 22 }}>
             <Rich text={data.explanation} />
-            <div className="conf" style={{ marginTop: 6 }}>
+            <div className="hint" style={{ marginTop: 6 }}>
               Found in {seconds(data.seconds)}
               {data.truncated ? ' · search limit reached' : ''}
             </div>
@@ -337,10 +327,10 @@ function PickObject() {
   return (
     <div className="view on" style={{ placeItems: 'center' }}>
       <div style={{ width: 640 }}>
-        <h2 style={{ fontSize: 22 }}>Pick an object</h2>
-        <p style={{ color: 'var(--fg-2)' }}>
+        <h2 className="view-title">Pick an object</h2>
+        <p style={{ color: 'var(--gauge-fg-2)' }}>
           Open any object chip, an instance from Memory, or one of the largest objects below. Search by address with{' '}
-          <span className="kbd">Ctrl</span> <span className="kbd">K</span>.
+          <span className="g-kbd">Ctrl</span> <span className="g-kbd">K</span>.
         </p>
         <div className="card-list">
           {data?.slice(0, 8).map((o) => (

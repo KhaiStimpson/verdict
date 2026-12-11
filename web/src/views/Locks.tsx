@@ -18,6 +18,8 @@ import { uri } from '../entities';
 import { PinButtons, useWaitGraph } from '../inspector/Inspector';
 import { navigate, useRoute } from '../router';
 import { useApp } from '../state/store';
+import { useSettings } from '../state/settings';
+import { tokenMs } from '../styles/motion';
 import { colors } from '../styles/tokens';
 
 const elk = new ELK();
@@ -49,6 +51,7 @@ function LocksInner() {
   const inspect = useApp((s) => s.inspect);
   const [laid, setLaid] = useState<{ nodes: Node<GraphNodeData>[]; edges: Edge[] } | null>(null);
   const flow = useReactFlow();
+  const resolvedTheme = useSettings((s) => s.resolvedTheme);
 
   useEffect(() => {
     if (!graph) return;
@@ -72,41 +75,30 @@ function LocksInner() {
 
   return (
     <div className="view on locks">
-      <div className="pane-h">
+      <div className="g-pane-h">
         <h2>Locks &amp; waits</h2>
-        <span className="pill">
+        <span className="g-facts">
           {contended} contended lock{contended === 1 ? '' : 's'} · {all.data?.cycles.length ?? 0} cycle
           {all.data?.cycles.length === 1 ? '' : 's'}
         </span>
-        <div className="r">
-          <div className="seg" role="radiogroup" aria-label="Graph scope">
-            <button
-              role="radio"
-              aria-checked={effective === 'cycles'}
-              className={effective === 'cycles' ? 'on' : ''}
-              onClick={() => setMode('cycles')}
-              disabled={!hasCycles}
-            >
+        <div className="g-actions">
+          <div className="g-seg" role="group" aria-label="Graph scope">
+            <button aria-pressed={effective === 'cycles'} onClick={() => setMode('cycles')} disabled={!hasCycles}>
               Cycles only
             </button>
-            <button
-              role="radio"
-              aria-checked={effective === 'all'}
-              className={effective === 'all' ? 'on' : ''}
-              onClick={() => setMode('all')}
-            >
+            <button aria-pressed={effective === 'all'} onClick={() => setMode('all')}>
               All contention
             </button>
           </div>
           <button
-            className="btn"
-            onClick={() => void flow.fitView({ padding: 0.25, maxZoom: 1.1, duration: reducedMotion() ? 0 : 300 })}
+            className="g-btn"
+            onClick={() => void flow.fitView({ padding: 0.25, maxZoom: 1.1, duration: tokenMs('motion-slow') })}
           >
-            Fit
+            Fit graph
           </button>
         </div>
       </div>
-      <div className="graph-wrap">
+      <div className={cycle ? 'graph-wrap with-card' : 'graph-wrap'}>
         {graph && graph.nodes.length === 0 ? (
           <div className="graph-empty">
             <Sev severity="ok" label="No contention" />
@@ -117,7 +109,6 @@ function LocksInner() {
           </div>
         ) : (
           <ReactFlow
-            className={cycle ? 'with-card' : ''}
             nodes={laid?.nodes ?? []}
             edges={laid?.edges ?? []}
             nodeTypes={nodeTypes}
@@ -131,7 +122,7 @@ function LocksInner() {
             proOptions={{ hideAttribution: true }}
             minZoom={0.2}
             maxZoom={2}
-            colorMode="dark"
+            colorMode={resolvedTheme}
           />
         )}
         {cycle && graph && <ExplainCard graph={graph} cycleIndex={0} />}
@@ -171,10 +162,10 @@ function ExplainCard({ graph, cycleIndex }: { graph: WaitGraph; cycleIndex: numb
   return (
     <div className="explain">
       <Sev severity="critical" label="Cycle" />
-      <h3 style={{ margin: '10px 0 6px', fontSize: 15 }}>
+      <h3 className="insp-title card-title">
         {cycle.threads.length === 2 ? 'Lock-order inversion' : `${cycle.threads.length}-thread lock cycle`}
       </h3>
-      <p style={{ margin: 0, color: 'var(--fg-2)', fontSize: 13 }}>
+      <p className="card-text">
         {cycle.threads.map((t) => {
           const held = graph.edges.find(
             (e) => e.from === uri.thread(t) && e.kind === 'owns' && cycle.locks.includes(e.to),
@@ -195,7 +186,7 @@ function ExplainCard({ graph, cycleIndex }: { graph: WaitGraph; cycleIndex: numb
       <div className="lbl" style={{ marginTop: 12 }}>
         Acquired at
       </div>
-      <div className="mono" style={{ color: 'var(--fg-0)', marginTop: 4 }}>
+      <div className="mono" style={{ color: 'var(--gauge-fg-0)', marginTop: 4 }}>
         {cycle.acquiredAt.filter(Boolean).map((a) => (
           <div key={a}>{a}</div>
         ))}
@@ -203,7 +194,7 @@ function ExplainCard({ graph, cycleIndex }: { graph: WaitGraph; cycleIndex: numb
       <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
         <PinButtons entity={pinEntity} />
         <button
-          className="btn ghost"
+          className="g-btn g-btn--ghost"
           onClick={() => {
             navigate('diagnosis');
             if (findingId) inspect(uri.finding(findingId));
@@ -308,9 +299,4 @@ function ClusterNode({ data }: NodeProps<Node<GraphNodeData>>) {
 function field(graph: WaitGraph, lockUri: string | undefined) {
   const name = graph.locks.find((l) => l.uri === lockUri)?.name ?? '?';
   return name.slice(name.lastIndexOf('.') + 1);
-}
-
-/** Respect the OS setting: the graph snaps instead of animating. */
-function reducedMotion() {
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 }

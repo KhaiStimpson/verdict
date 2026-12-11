@@ -79,11 +79,12 @@ const aliases: Record<string, string> = {
   Decimal: 'decimal',
 };
 
-export const chipClass: Record<EntityKind, string> = {
-  thread: 't',
-  lock: 'l',
-  object: 'o',
-  type: 'ty',
-  request: 'rq',
-  finding: 'f',
+/** Entities with human names read in sans (g-entity--sans); code identifiers stay mono. */
+export const entityReadsAsProse: Record<EntityKind, boolean> = {
+  thread: true,
+  lock: false,
+  object: true,
+  type: false,
+  request: false,
+  finding: true,
 };

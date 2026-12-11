@@ -4,7 +4,7 @@ import type { View } from '../router';
 export function Placeholder({ view }: { view: View }) {
   return (
     <div className="view on" style={{ placeItems: 'center' }}>
-      <p style={{ color: 'var(--fg-3)' }}>The {view} view isn't available yet.</p>
+      <p style={{ color: 'var(--gauge-fg-3)' }}>The {view} view isn't available yet.</p>
     </div>
   );
 }

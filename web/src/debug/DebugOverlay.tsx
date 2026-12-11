@@ -48,7 +48,7 @@ function LiveDiagnostics() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `dump-debugger-diagnostics-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+    link.download = `sagaro-verdict-diagnostics-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -59,7 +59,7 @@ function LiveDiagnostics() {
         <div>
           <span className="debug-live" /> Live diagnostics <small>Ctrl+Shift+D</small>
         </div>
-        <button className="btn ghost" onClick={toggle} aria-label="Close diagnostics">
+        <button className="g-btn g-btn--ghost" onClick={toggle} aria-label="Close diagnostics">
           ✕
         </button>
       </header>
@@ -109,10 +109,10 @@ function LiveDiagnostics() {
           <input type="checkbox" checked={errorsOnly} onChange={(e) => setErrorsOnly(e.target.checked)} /> Errors only
         </label>
         <span>{events.length}/300 events</span>
-        <button className="btn ghost" onClick={clear}>
+        <button className="g-btn g-btn--ghost" onClick={clear}>
           Clear
         </button>
-        <button className="btn" onClick={save}>
+        <button className="g-btn" onClick={save}>
           Save log
         </button>
       </div>

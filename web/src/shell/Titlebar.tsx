@@ -35,29 +35,48 @@ export function Titlebar() {
     };
   }, [dump]);
 
-  const atHome = view === 'home' || (view === 'analyzing' && !dump);
-  const name =
-    view === 'compare' ? 'Compare · 2 dumps' : atHome || !dump ? 'Dump Debugger' : fileName(dump.metadata.dumpPath);
   const md = dump?.metadata;
+  // The open dump's name and facts, or what Compare is comparing; nothing on Home.
+  const doc =
+    view === 'compare' ? 'Compare · 2 dumps' : dump && view !== 'home' ? fileName(dump.metadata.dumpPath) : null;
 
   return (
     <header className="titlebar" ref={ref}>
-      <span className="dump">{name}</span>
-      {md && !atHome && view !== 'compare' && (
-        <span className="meta">
-          {[diagnosis?.dump.runtime ?? primaryRuntime(md)?.productVersion, md.architecture, bytes(md.fileSizeBytes)]
-            .filter(Boolean)
-            .join(' · ')}
-        </span>
-      )}
-      <button className="search" data-interactive onClick={() => setPalette(true)} aria-keyshortcuts="Control+K">
+      <div className="tb-left">
+        <img
+          className="tb-icon"
+          src="brand/verdict-small-16.png"
+          srcSet="brand/verdict-small-16.png 1x, brand/verdict-small-32.png 2x"
+          width={16}
+          height={16}
+          alt=""
+        />
+        <span className="tb-product">Verdict</span>
+        {doc && <span className="dump">{doc}</span>}
+        {md && doc && view !== 'compare' && (
+          <span className="meta">
+            {[diagnosis?.dump.runtime ?? primaryRuntime(md)?.productVersion, md.architecture, bytes(md.fileSizeBytes)]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        )}
+      </div>
+      <button
+        className="g-btn g-btn--ghost search"
+        data-interactive
+        onClick={() => setPalette(true)}
+        aria-keyshortcuts="Control+K"
+      >
         {icons.search}
-        Search threads, types, objects…
-        <span style={{ marginLeft: 'auto' }}>
-          <span className="kbd">Ctrl</span> <span className="kbd">K</span>
+        Search…
+        <span className="search-keys">
+          <kbd className="g-kbd">Ctrl</kbd> <kbd className="g-kbd">K</kbd>
         </span>
       </button>
-      <span className="wc" />
+      <div className="tb-right">
+        {/* Room for the system caption buttons (3 × 46px), which Windows draws over the page. */}
+        <span className="wc" />
+      </div>
     </header>
   );
 }

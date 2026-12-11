@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Diagnosis, Pin } from '../contracts.gen';
 import { buildReport, defaultSections } from './report';
+import { palettes } from '../styles/tokens';
 
 const diagnosis: Diagnosis = {
   schemaVersion: 2,
@@ -101,6 +102,23 @@ describe('buildReport', () => {
     expect(html).toContain('&lt;script&gt;');
     expect(html).not.toMatch(/<link|src=|https?:\/\//);
     expect(html).toContain('<code>OrderLedger._gate</code>');
+  });
+
+  it('exports in the Gauge light palette unless dark is chosen', () => {
+    const light = buildReport({ diagnosis, pins, generatedAt: at }, defaultSections).html;
+    expect(light).toContain(':root{color-scheme:light}');
+    expect(light).toContain(`body{margin:0;background:${palettes.light.bg0};color:${palettes.light.fg1}`);
+    const dark = buildReport({ diagnosis, pins, generatedAt: at, exportTheme: 'dark' }, defaultSections).html;
+    expect(dark).toContain(`body{margin:0;background:${palettes.dark.bg0};color:${palettes.dark.fg1}`);
+    // Print always uses the light palette, from the tokens rather than literals.
+    expect(dark).toContain(`@media print{:root{color-scheme:light}body{background:${palettes.light.bg0}`);
+  });
+
+  it('uses the Gauge type scale', () => {
+    const { html } = buildReport({ diagnosis, pins, generatedAt: at }, defaultSections);
+    expect(html).toContain('font:13px/1.45');
+    expect(html).toContain('h1{font-size:20px');
+    expect(html).not.toMatch(/font-size:(12\.5|16|24)px/);
   });
 
   it('honours section toggles', () => {

@@ -3,9 +3,9 @@ import type { Severity } from '../contracts.gen';
 import { Sev } from '../components/Sev';
 import { uri } from '../entities';
 import { rpc } from '../rpc/client';
-import { navigate, type View } from '../router';
+import { useDiagnostics } from '../debug/diagnostics';
+import { dumpFreeViews, navigate, productName, viewChords, viewLabels, type View } from '../router';
 import { useRpc } from '../state/queries';
-import { themeLabels, useTheme } from '../state/theme';
 import { useApp } from '../state/store';
 
 interface Item {
@@ -19,18 +19,57 @@ interface Item {
   run(): void;
 }
 
-/** Ctrl+K: jump to anything by name, address, type or route. */
+/** Views the palette can go to, in rail order. Analyzing is a state, not a destination. */
+const destinations: View[] = [
+  'home',
+  'diagnosis',
+  'threads',
+  'locks',
+  'memory',
+  'objects',
+  'compare',
+  'report',
+  'settings',
+  'about',
+];
+
+/**
+ * Ctrl+K: jump to anything by name, address, type or route (Gauge g-palette, Std §4). It stays
+ * mounted so the panel motion runs; the scrim covers the whole window, title bar included.
+ * Closing returns focus to whatever had it, unless the command moved focus on purpose.
+ */
 export function Palette() {
   const open = useApp((s) => s.paletteOpen);
   const setOpen = useApp((s) => s.setPalette);
-  if (!open) return null;
-  return <PaletteBody close={() => setOpen(false)} />;
+  const box = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      return;
+    }
+    const active = document.activeElement;
+    const lost = !active || active === document.body || !!box.current?.contains(active);
+    if (lost) opener.current?.focus();
+    opener.current = null;
+  }, [open]);
+
+  return (
+    <>
+      <div className="g-scrim" hidden={!open} onClick={() => setOpen(false)} />
+      <div ref={box} className="g-palette" role="dialog" aria-modal="true" aria-label="Command palette" hidden={!open}>
+        <PaletteBody open={open} close={() => setOpen(false)} />
+      </div>
+    </>
+  );
 }
 
-function PaletteBody({ close }: { close(): void }) {
+function PaletteBody({ open, close }: { open: boolean; close(): void }) {
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const dump = useApp((s) => s.dump);
   const diagnosis = useApp((s) => s.diagnosis);
   const inspect = useApp((s) => s.inspect);
@@ -44,7 +83,13 @@ function PaletteBody({ close }: { close(): void }) {
     !!dump && !!diagnosis?.complete,
   );
 
-  useEffect(() => input.current?.focus(), []);
+  // Each opening starts from an empty query with the first result active.
+  useEffect(() => {
+    if (!open) return;
+    setQ('');
+    setSel(0);
+    input.current?.focus();
+  }, [open]);
 
   const items = useMemo(() => {
     const all: Item[] = [];
@@ -56,7 +101,7 @@ function PaletteBody({ close }: { close(): void }) {
       all.push({
         group: 'Requests',
         icon: '⇢',
-        iconColor: 'var(--info)',
+        iconColor: 'var(--gauge-info)',
         label: route,
         meta: `${n} thread${n === 1 ? '' : 's'}`,
         run: () => inspect(uri.request(route)),
@@ -127,22 +172,25 @@ function PaletteBody({ close }: { close(): void }) {
       },
       'Ctrl O',
     );
+    // Every view, with its G-chord. Dump-bound views are only offered with a dump open.
+    for (const v of destinations) {
+      if (!dump && !dumpFreeViews.includes(v)) continue;
+      const chord = viewChords[v];
+      cmd(`Go to ${viewLabels[v]}`, go(v), chord ? `G ${chord}` : undefined);
+    }
+    cmd('Open settings', go('settings'), 'Ctrl ,');
+    cmd(`About ${productName}`, go('about'));
     if (dump) {
-      cmd('Go to Diagnosis', go('diagnosis'), 'G D');
-      cmd('Go to Threads', go('threads'), 'G T');
-      cmd('Go to Locks', go('locks'), 'G L');
-      cmd('Go to Memory', go('memory'), 'G M');
-      cmd('Go to Objects', go('objects'), 'G O');
       cmd('Export incident report', go('report'), 'Ctrl E');
+      cmd('Export Markdown', go('report', 'export-markdown'));
+      cmd('Export HTML', go('report', 'export-html'));
+      cmd('Copy report as Markdown', go('report', 'copy-markdown'));
       cmd('Re-run analysis', () => void useApp.getState().retryAnalysis(true));
       cmd('Close dump', () => void closeDump());
     }
-    cmd('Compare two dumps', go('compare'), 'G C');
-    cmd('Home', go('home'), 'G H');
+    cmd('Compare two dumps', go('compare'));
     cmd('Keyboard shortcuts', () => useApp.getState().setHelp(true), '?');
-    for (const p of ['system', 'light', 'dark'] as const) {
-      cmd(`Theme: ${themeLabels[p]}`, () => useTheme.getState().setPreference(p));
-    }
+    cmd('Toggle live diagnostics', () => useDiagnostics.getState().toggle(), 'Ctrl Shift D');
     return all;
   }, [threads.data, graph.data, types.data, q, diagnosis, dump, inspect, openDump, closeDump]);
 
@@ -159,7 +207,7 @@ function PaletteBody({ close }: { close(): void }) {
     const byGroup = new Map<string, Item[]>();
     for (const { it } of scored.sort((a, b) => a.score - b.score)) {
       const list = byGroup.get(it.group) ?? [];
-      if (list.length < (q ? 6 : 4)) list.push(it);
+      if (list.length < (q ? 6 : it.group === 'Commands' ? 8 : 4)) list.push(it);
       byGroup.set(it.group, list);
     }
     const order = ['Objects', 'Requests', 'Threads', 'Locks', 'Types', 'Findings', 'Commands'];
@@ -172,68 +220,90 @@ function PaletteBody({ close }: { close(): void }) {
     it.run();
   };
 
+  useEffect(() => {
+    list.current?.querySelector(`#palette-opt-${sel}`)?.scrollIntoView({ block: 'nearest' });
+  }, [sel]);
+
+  const n = filtered.length;
   let lastGroup = '';
   return (
-    <div className="palette-scrim" onClick={close}>
-      <div className="palette on" role="dialog" aria-label="Command palette" onClick={(e) => e.stopPropagation()}>
-        <input
-          ref={input}
-          value={q}
-          spellCheck={false}
-          placeholder="Search requests, threads, locks, types, commands…"
-          aria-label="Search"
-          onChange={(e) => {
-            setQ(e.target.value);
-            setSel(0);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'ArrowDown') {
-              e.preventDefault();
-              setSel((s) => Math.min(s + 1, filtered.length - 1));
-            } else if (e.key === 'ArrowUp') {
-              e.preventDefault();
-              setSel((s) => Math.max(s - 1, 0));
-            } else if (e.key === 'Enter') {
-              choose(filtered[sel]);
-            } else if (e.key === 'Escape') {
-              close();
-            }
-          }}
-        />
-        <div className="pg" role="listbox" aria-label="Results">
-          {filtered.length === 0 && <div className="gl">No matches</div>}
-          {filtered.map((it, i) => {
-            const header = it.group !== lastGroup ? <div className="gl">{it.group}</div> : null;
-            lastGroup = it.group;
-            return (
-              <div key={`${it.group}-${i}`}>
-                {header}
-                <div
-                  className={`pi ${i === sel ? 'on' : ''}`}
-                  role="option"
-                  aria-selected={i === sel}
-                  onMouseEnter={() => setSel(i)}
-                  onClick={() => choose(it)}
-                >
-                  <span style={{ color: it.iconColor }}>{it.icon}</span>
-                  <span className={it.group === 'Commands' || it.group === 'Findings' ? '' : 'mono'}>
-                    {it.label} {it.meta && <span style={{ color: 'var(--fg-2)' }}>· {it.meta}</span>}
-                  </span>
-                  {it.sev ? (
-                    <Sev severity={it.sev.severity} label={it.sev.label} />
-                  ) : it.keys ? (
-                    <span className="kbd">{it.keys}</span>
-                  ) : i === sel ? (
-                    <span className="kbd">↵</span>
-                  ) : (
-                    <span />
-                  )}
-                </div>
+    <>
+      <input
+        ref={input}
+        value={q}
+        spellCheck={false}
+        placeholder="Search requests, threads, locks, types, commands…"
+        aria-label="Search"
+        role="combobox"
+        aria-expanded="true"
+        aria-controls="palette-list"
+        aria-autocomplete="list"
+        aria-activedescendant={n ? `palette-opt-${sel}` : undefined}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setSel(0);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (n) setSel((s) => (s + 1) % n);
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (n) setSel((s) => (s - 1 + n) % n);
+          } else if (e.key === 'Enter') {
+            choose(filtered[sel]);
+          } else if (e.key === 'Escape') {
+            e.stopPropagation();
+            close();
+          }
+        }}
+      />
+      <div ref={list} id="palette-list" role="listbox" aria-label="Results">
+        {n === 0 && <div className="g-group">No matches</div>}
+        {filtered.map((it, i) => {
+          const header =
+            it.group !== lastGroup ? (
+              <div className="g-group" role="presentation">
+                {it.group}
               </div>
-            );
-          })}
-        </div>
+            ) : null;
+          lastGroup = it.group;
+          return (
+            <div key={`${it.group}-${i}`} role="presentation">
+              {header}
+              <div
+                id={`palette-opt-${i}`}
+                role="option"
+                aria-selected={i === sel}
+                onMouseEnter={() => setSel(i)}
+                onClick={() => choose(it)}
+              >
+                <span className="pi-label">
+                  <span className="pi-icon" style={{ color: it.iconColor }} aria-hidden="true">
+                    {it.icon}
+                  </span>
+                  <span className={it.group === 'Commands' || it.group === 'Findings' ? '' : 'mono'}>
+                    {it.label} {it.meta && <span className="g-note">· {it.meta}</span>}
+                  </span>
+                </span>
+                {it.sev ? (
+                  <Sev severity={it.sev.severity} label={it.sev.label} />
+                ) : it.keys ? (
+                  <span className="g-note">
+                    {it.keys.split(' ').map((k, j) => (
+                      <span key={j} className="g-kbd pi-key">
+                        {k}
+                      </span>
+                    ))}
+                  </span>
+                ) : (
+                  <span />
+                )}
+              </div>
+            </div>
+          );
+        })}
       </div>
-    </div>
+    </>
   );
 }

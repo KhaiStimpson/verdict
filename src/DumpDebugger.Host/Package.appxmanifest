@@ -8,13 +8,13 @@
   <!-- Publisher must match the signing certificate's subject (build/package.ps1 creates a
        matching self-signed development certificate unless one is supplied). -->
   <Identity
-    Name="DumpDebugger"
-    Publisher="CN=Dump Debugger Dev"
+    Name="Sagaro.Verdict"
+    Publisher="CN=Sagaro Dev"
     Version="2.0.0.0" />
 
   <Properties>
-    <DisplayName>Dump Debugger</DisplayName>
-    <PublisherDisplayName>Dump Debugger</PublisherDisplayName>
+    <DisplayName>Sagaro Verdict</DisplayName>
+    <PublisherDisplayName>Sagaro</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
 
@@ -29,13 +29,13 @@
   <Applications>
     <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="$targetentrypoint$">
       <uap:VisualElements
-        DisplayName="Dump Debugger"
-        Description="Investigate .NET memory dumps: a plain-English verdict first, evidence one click away."
+        DisplayName="Sagaro Verdict"
+        Description="A plain-English verdict on a .NET memory dump, with every claim one click from the evidence."
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">
         <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
-        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#0b0d10" />
+        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#181818" />
       </uap:VisualElements>
       <Extensions>
         <uap:Extension Category="windows.fileTypeAssociation">
