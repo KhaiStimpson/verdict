@@ -13,8 +13,8 @@ const groupings: { id: HeapGrouping; label: string }[] = [
   { id: 'namespace', label: 'By namespace' },
 ];
 
-// Treemap ramp from tokens.css (--tm-1…--tm-9), largest cell most saturated.
-const shades = Array.from({ length: 9 }, (_, i) => `var(--tm-${i + 1})`);
+// Treemap ramp from the Gauge theme (--gauge-tm-1…--gauge-tm-9), largest cell most saturated.
+const shades = Array.from({ length: 9 }, (_, i) => `var(--gauge-tm-${i + 1})`);
 const ROW = 28;
 
 /** What's eating memory? Treemap and type table from the worker's aggregates; never raw objects. */

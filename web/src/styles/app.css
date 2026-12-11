@@ -2045,7 +2045,7 @@ button {
 }
 .stack .snippet-note {
   color: var(--gauge-fg-2);
-  font-family: var(--sans, inherit);
+  font-family: var(--gauge-sans);
 }
 .stack .snippet-h {
   padding: 0 0 4px;

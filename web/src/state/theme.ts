@@ -32,7 +32,7 @@ interface ThemeState {
   setPreference(p: ThemePreference): void;
 }
 
-/** Light, dark or follow Windows. The preference lives in localStorage; tokens.css does the rest. */
+/** Light, dark or follow Windows. The preference lives in localStorage; the Gauge theme.css does the rest. */
 export const useTheme = create<ThemeState>((set) => ({
   preference: readPreference(),
   resolved: resolve(readPreference()),
