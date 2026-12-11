@@ -1,12 +1,14 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect } from 'react';
 import { ContextMenuProvider } from './components/ContextMenu';
+import { Loading } from './components/Loading';
 import { refFor } from './entities';
 import { rpc } from './rpc/client';
 import { fileName } from './format';
-import { dumpFreeViews, navigate, productName, useRoute, viewChords, viewLabels, type View } from './router';
+import { dumpFreeViews, navigate, productName, useRoute, viewLabels, type View } from './router';
 import { Help } from './shell/Help';
 import { InspectorColumn } from './shell/InspectorColumn';
+import { cycleRegion, keyIntent } from './shell/keys';
 import { Palette } from './shell/Palette';
 import { Rail } from './shell/Rail';
 import { StatusBar } from './shell/StatusBar';
@@ -110,7 +112,13 @@ function CurrentView({ view }: { view: View }) {
       return <Threads />;
     case 'locks':
       return (
-        <Suspense fallback={<div className="view on" />}>
+        <Suspense
+          fallback={
+            <div className="view on loading-view">
+              <Loading loading label="Loading the lock graph…" />
+            </div>
+          }
+        >
           <Locks />
         </Suspense>
       );
@@ -131,81 +139,63 @@ function CurrentView({ view }: { view: View }) {
   }
 }
 
-/** G then a view's initial (Std §10), built from the one chord table the rail and palette show. */
-const chords: Record<string, View> = Object.fromEntries(
-  Object.entries(viewChords).map(([view, key]) => [key.toLowerCase(), view as View]),
-);
-
-/** A text field, select, editable region or combobox has focus: letters are typing, not shortcuts. */
-export function isTyping(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement ||
-    (target instanceof HTMLElement && (target.isContentEditable || target.closest('[role="combobox"]') !== null))
-  );
-}
-
-/** Keyboard parity (design system): Ctrl+K, G then a view letter, P pins, ? lists everything. */
 function useGlobalKeys() {
   const pins = usePins();
   useEffect(() => {
     let pendingG = 0;
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'd') {
-        e.preventDefault();
-        useDiagnostics.getState().toggle();
-        return;
-      }
       const s = useApp.getState();
-      const typing = isTyping(e.target);
-      if ((e.ctrlKey || e.metaKey) && e.key === ',') {
-        e.preventDefault();
-        s.setPalette(false);
-        navigate('settings');
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        s.setPalette(!s.paletteOpen);
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o') {
-        e.preventDefault();
-        void rpc.call('dump.pick', {}).then((p) => {
-          if (p.path) void s.openDump(p.path);
-        });
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e' && s.dump) {
-        e.preventDefault();
-        navigate('report');
-        return;
-      }
-      if (e.key === 'Escape') {
-        if (useDiagnostics.getState().visible) useDiagnostics.getState().toggle();
-        else if (s.paletteOpen) s.setPalette(false);
-        else if (s.helpOpen) s.setHelp(false);
-        else if (s.inspector.open) s.closeInspector();
-        return;
-      }
-      if (typing || e.ctrlKey || e.altKey || e.metaKey) return;
-      if (e.key === '?') {
-        s.setHelp(!s.helpOpen);
-        return;
-      }
-      if (e.key.toLowerCase() === 'g') {
-        pendingG = Date.now();
-        return;
-      }
-      if (Date.now() - pendingG < 1200 && chords[e.key.toLowerCase()]) {
-        pendingG = 0;
-        navigate(chords[e.key.toLowerCase()]);
-        return;
-      }
-      if (e.key.toLowerCase() === 'p' && s.dump) {
-        const current = s.inspector.open ? s.inspector.history[s.inspector.index] : undefined;
-        if (current) {
+      const intent = keyIntent(e, pendingG, Date.now(), !!s.dump);
+      if (!intent) return;
+      switch (intent.type) {
+        case 'diagnostics':
+          e.preventDefault();
+          useDiagnostics.getState().toggle();
+          return;
+        case 'settings':
+          e.preventDefault();
+          s.setPalette(false);
+          navigate('settings');
+          return;
+        case 'palette':
+          e.preventDefault();
+          s.setPalette(!s.paletteOpen);
+          return;
+        case 'open':
+          e.preventDefault();
+          void rpc.call('dump.pick', {}).then((p) => {
+            if (p.path) void s.openDump(p.path);
+          });
+          return;
+        case 'report':
+          e.preventDefault();
+          navigate('report');
+          return;
+        case 'escape':
+          if (useDiagnostics.getState().visible) useDiagnostics.getState().toggle();
+          else if (s.paletteOpen) s.setPalette(false);
+          else if (s.helpOpen) s.setHelp(false);
+          else if (s.inspector.open) s.closeInspector();
+          return;
+        case 'region':
+          // F6 does nothing while a modal layer has focus.
+          if (s.paletteOpen || s.helpOpen) return;
+          e.preventDefault();
+          cycleRegion(intent.back);
+          return;
+        case 'help':
+          s.setHelp(!s.helpOpen);
+          return;
+        case 'chord':
+          pendingG = Date.now();
+          return;
+        case 'go':
+          pendingG = 0;
+          navigate(intent.view);
+          return;
+        case 'pin': {
+          const current = s.inspector.open ? s.inspector.history[s.inspector.index] : undefined;
+          if (!current) return;
           if (pins.isPinned(current)) void pins.unpin(current);
           else
             void pins.pin(

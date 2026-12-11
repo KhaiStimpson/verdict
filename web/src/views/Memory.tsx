@@ -1,11 +1,13 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { HeapGrouping, HeapSort, TreemapCell } from '../contracts.gen';
 import { squarify } from '../components/treemap';
 import { shortType } from '../entities';
 import { bytes, count } from '../format';
 import { navigate, useRoute } from '../router';
 import { SidePanel } from '../shell/InspectorColumn';
+import { isTyping } from '../shell/keys';
+import { useApp } from '../state/store';
 import { useRpc } from '../state/queries';
 
 const groupings: { id: HeapGrouping; label: string }[] = [
@@ -38,6 +40,25 @@ export function Memory() {
   });
   const ov = summary.data?.overview;
   const select = (name: string) => groupBy === 'type' && navigate('memory', name === selected ? undefined : name);
+
+  // J/K and Up/Down step through the type rows, as in Threads (Std §10).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const s = useApp.getState();
+      if (isTyping(e.target) || e.ctrlKey || e.altKey || e.metaKey || s.paletteOpen || s.helpOpen) return;
+      if (groupBy !== 'type' || !rows.length) return;
+      const k = e.key.toLowerCase();
+      if (k !== 'j' && k !== 'k' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      const at = rows.findIndex((r) => r.name === selected);
+      const down = k === 'j' || e.key === 'ArrowDown';
+      const next = Math.min(rows.length - 1, Math.max(0, (at < 0 ? -1 : at) + (down ? 1 : -1)));
+      navigate('memory', rows[next].name);
+      virtualizer.scrollToIndex(next, { align: 'auto' });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   return (
     <div className="view on memory">

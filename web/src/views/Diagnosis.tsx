@@ -7,6 +7,7 @@ import { refFor, uri } from '../entities';
 import { useWaitGraph } from '../inspector/Inspector';
 import { SidePanel } from '../shell/InspectorColumn';
 import { navigate } from '../router';
+import { isTyping } from '../shell/keys';
 import { usePins } from '../state/pins';
 import { useApp } from '../state/store';
 import { MiniWaitGraph } from './MiniWaitGraph';
@@ -39,7 +40,7 @@ export function Diagnosis() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const s = useApp.getState();
-      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+      const typing = isTyping(e.target);
       if (typing || e.ctrlKey || e.altKey || e.metaKey || s.paletteOpen || s.helpOpen) return;
       const k = e.key.toLowerCase();
       if (k === 'j' || k === 'k') {

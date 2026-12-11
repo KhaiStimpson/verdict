@@ -1945,3 +1945,69 @@ button {
   font-family: var(--gauge-mono);
   font-size: 12px;
 }
+/* ---------- loading (Std §9): indeterminate bar with its label ---------- */
+.loading {
+  display: grid;
+  gap: 6px;
+  min-width: 200px;
+}
+.loading-label {
+  color: var(--gauge-fg-2);
+  font-size: 12px;
+}
+.loading-view {
+  place-items: center;
+}
+.sample-loading {
+  max-width: 320px;
+  margin: 14px auto 0;
+}
+/* navigate (peers): switching views is a fast crossfade, never a slide. It drops to nothing
+   under reduced motion, because the duration token does. */
+.main > .view.on {
+  animation: view-in var(--gauge-motion-fast) var(--gauge-ease-standard);
+}
+@keyframes view-in {
+  from {
+    opacity: 0;
+  }
+}
+/* ---------- forced colours (Std §13) ----------
+   components.css covers the kit's selection, nav, segments, fields and focus. These restore the
+   app's own cues that were carried by fill alone. */
+@media (forced-colors: active) {
+  .trow.sel,
+  .bar-row.sel,
+  .cand.on,
+  .g-seg [role='tab'][aria-selected='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  /* forced-color-adjust: none is inherited, so the text inside a highlighted row, segment, nav
+     item or palette option must be set to HighlightText too. */
+  .trow.sel > *,
+  .trow.sel > .st-blk,
+  .trow.sel > .st-wait,
+  .bar-row.sel > span,
+  .cand.on *,
+  .g-seg button[aria-pressed='true'] *,
+  .g-nav [aria-current='page'] *,
+  .g-palette [role='option'][aria-selected='true'] * {
+    color: HighlightText;
+  }
+  .trow.is-current,
+  .find.is-current > .fh {
+    forced-color-adjust: none;
+    box-shadow: inset 4px 0 CanvasText;
+  }
+  .insp-col {
+    border-left-color: CanvasText;
+  }
+  .splitter:hover,
+  .is-resizing > .splitter,
+  .splitter:focus-visible {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}

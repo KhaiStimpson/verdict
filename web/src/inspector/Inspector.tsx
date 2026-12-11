@@ -8,6 +8,7 @@ import { navigate } from '../router';
 import { usePins } from '../state/pins';
 import { useRpc } from '../state/queries';
 import { useApp } from '../state/store';
+import { Loading } from '../components/Loading';
 import { StackView } from './StackView';
 
 /**
@@ -125,7 +126,7 @@ export function NoteEditor({ entity }: { entity: EntityRef }) {
 
 function ThreadBody({ id }: { id: number }) {
   const { data: t, isLoading, error } = useRpc('threads.get', { id });
-  if (isLoading) return <div className="ih">Loading thread #{id}…</div>;
+  if (isLoading) return <Loading loading className="ih" label={`Loading thread #${id}…`} />;
   if (error || !t)
     return (
       <div className="ih">

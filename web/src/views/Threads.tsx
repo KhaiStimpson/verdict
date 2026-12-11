@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ThreadGroup, ThreadGrouping, ThreadStateFilter } from '../contracts.gen';
 import { StatePill } from '../components/Sev';
 import { threadIdOf, uri } from '../entities';
+import { isTyping } from '../shell/keys';
 import { useRpc } from '../state/queries';
 import { AsyncStacks } from './AsyncStacks';
 import { useApp } from '../state/store';
@@ -66,7 +67,8 @@ export function Threads() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.ctrlKey || e.altKey || e.metaKey) return;
+      const s = useApp.getState();
+      if (isTyping(e.target) || e.ctrlKey || e.altKey || e.metaKey || s.paletteOpen || s.helpOpen) return;
       const k = e.key.toLowerCase();
       if (k !== 'j' && k !== 'k' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
       e.preventDefault();

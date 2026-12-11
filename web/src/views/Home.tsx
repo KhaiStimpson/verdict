@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { icons } from '../components/Icons';
+import { Loading } from '../components/Loading';
 import { useMenuKeys } from '../components/menuKeys';
 import { Sev } from '../components/Sev';
 import { ago, bytes } from '../format';
@@ -116,6 +117,11 @@ export function Home() {
               ))}
             </div>
           </div>
+          <Loading
+            loading={!!generating}
+            className="sample-loading"
+            label={generating ? `Generating ${generating} sample…` : ''}
+          />
         </div>
         <div className="recent">
           <div className="lbl" style={{ padding: '0 14px 8px' }}>

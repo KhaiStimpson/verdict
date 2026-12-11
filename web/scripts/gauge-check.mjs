@@ -1,12 +1,14 @@
 // The Gauge check (Sagaro app standard §12). Exits non-zero when any step fails.
 //
-//   npm run gauge-check            every static step
+//   npm run gauge-check                          every static step
+//   npm run gauge-check -- --axe <dump.dmp>      and step 5, axe over the built app (scripts/gauge-axe.mjs)
 //
 // Steps:
 //   1. drift      vendored kit files match GAUGE_COMMIT; generated files match a fresh generation
 //   2. contrast   the kit's check-contrast.py against the vendored tokens.json
 //   3. colours    no literal colours in app styles, markup or native code
 //   4. tokens     every var(--gauge-…) exists in theme.css; no other custom properties are read
+//   5. axe        (with --axe) every view, the palette and Help, both themes, forced colours, 1100px
 //   6. names      no pre-Sagaro product name ("Dump Debugger") where a user can see it
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
@@ -198,5 +200,17 @@ for (const [name, run] of Object.entries(steps)) {
 if (failures.length) {
   console.error(`\n${failures.length} problem(s):\n${failures.map((f) => `  ${f}`).join('\n')}`);
   process.exit(1);
+}
+
+const axeAt = process.argv.indexOf('--axe');
+if (axeAt > 0) {
+  console.log('\naxe (step 5):');
+  try {
+    execFileSync(process.execPath, [join(webRoot, 'scripts', 'gauge-axe.mjs'), process.argv[axeAt + 1] ?? ''], {
+      stdio: 'inherit',
+    });
+  } catch {
+    process.exit(1);
+  }
 }
 console.log('\nGauge check passed.');

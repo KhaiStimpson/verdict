@@ -59,7 +59,10 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
     open(e, entity) {
       e.preventDefault();
       e.stopPropagation();
-      setMenu({ x: e.clientX, y: e.clientY, entity, invoker: e.currentTarget as HTMLElement });
+      const invoker = e.currentTarget as HTMLElement;
+      // A contextmenu event from the keyboard has no pointer position: anchor to the element.
+      if (e.clientX === 0 && e.clientY === 0) api.openFrom(invoker, entity);
+      else setMenu({ x: e.clientX, y: e.clientY, entity, invoker });
     },
     openFrom(el, entity) {
       const r = el.getBoundingClientRect();

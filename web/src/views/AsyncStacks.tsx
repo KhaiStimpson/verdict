@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { AsyncStackGroup } from '../contracts.gen';
 import { Chip } from '../components/Chip';
+import { Loading } from '../components/Loading';
 import { count } from '../format';
 import { uri } from '../entities';
 import { SidePanel } from '../shell/InspectorColumn';
@@ -28,7 +29,7 @@ export function AsyncStacks({ header }: { header: React.ReactNode }) {
           <span>State</span>
         </div>
         <div className="scroll" role="listbox" aria-label="Async stack groups">
-          {isLoading && <div className="empty-row">Walking async state machines…</div>}
+          <Loading loading={isLoading} className="empty-row" label="Walking async state machines…" />
           {data && groups.length === 0 && <div className="empty-row">No pending async operations.</div>}
           {groups.map((g, i) => (
             <div
