@@ -104,7 +104,7 @@ function ObjectPane({ address }: { address: number }) {
       )}
       {o.elements && o.elements.length > 0 && <Elements address={address} length={o.length ?? 0} first={o.elements} />}
       <div className="g-pane-h ruled spaced">
-        <h2 style={{ fontSize: 13 }}>Referenced by ({referrers.data?.total ?? '…'})</h2>
+        <h2>Referenced by ({referrers.data?.total ?? '…'})</h2>
       </div>
       <div className="fields">
         {referrers.data?.items.map((r) => (
@@ -262,8 +262,8 @@ function RootPane({ address }: { address: number }) {
         </div>
       </div>
       <div className="root-path">
-        {isLoading && <p className="conf">Searching back from the object to the GC roots…</p>}
-        {error && <p className="conf">{String((error as Error).message ?? error)}</p>}
+        {isLoading && <p className="hint">Searching back from the object to the GC roots…</p>}
+        {error && <p className="hint">{String((error as Error).message ?? error)}</p>}
         {data?.unrooted && (
           <div className="rp-node">
             <Sev severity="ok" label="Unrooted" />
@@ -276,7 +276,7 @@ function RootPane({ address }: { address: number }) {
         {data && (
           <div className="g-callout" style={{ marginTop: 22 }}>
             <Rich text={data.explanation} />
-            <div className="conf" style={{ marginTop: 6 }}>
+            <div className="hint" style={{ marginTop: 6 }}>
               Found in {seconds(data.seconds)}
               {data.truncated ? ' · search limit reached' : ''}
             </div>
@@ -327,7 +327,7 @@ function PickObject() {
   return (
     <div className="view on" style={{ placeItems: 'center' }}>
       <div style={{ width: 640 }}>
-        <h2 style={{ fontSize: 22 }}>Pick an object</h2>
+        <h2 className="view-title">Pick an object</h2>
         <p style={{ color: 'var(--gauge-fg-2)' }}>
           Open any object chip, an instance from Memory, or one of the largest objects below. Search by address with{' '}
           <span className="g-kbd">Ctrl</span> <span className="g-kbd">K</span>.

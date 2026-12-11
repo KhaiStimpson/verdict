@@ -123,7 +123,7 @@ export function Report() {
           <div className="blk">
             <div className="lbl">Pins &amp; notes</div>
             {pins.pins.length === 0 && (
-              <p className="conf" style={{ margin: '6px 0 0' }}>
+              <p className="hint" style={{ margin: '6px 0 0' }}>
                 Nothing pinned yet. Pin threads, locks, objects or findings (right-click a chip, or press{' '}
                 <span className="g-kbd">P</span> in the inspector) and add a note: they show up here and in the report.
               </p>
@@ -177,7 +177,7 @@ export function Report() {
               Copy Markdown
             </button>
             {status && (
-              <p className="conf" style={{ margin: '4px 0 0', wordBreak: 'break-all' }} role="status">
+              <p className="hint" style={{ margin: '4px 0 0', wordBreak: 'break-all' }} role="status">
                 {status}
               </p>
             )}

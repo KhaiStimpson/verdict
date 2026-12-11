@@ -138,7 +138,7 @@ function ThreadBody({ id }: { id: number }) {
     <>
       <div className="ih">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <h3 style={{ fontSize: 16 }}>Thread #{id}</h3>
+          <h3 className="insp-title">Thread #{id}</h3>
           <StatePill state={s.state} label={s.stateLabel} />
           <PinButtons entity={entity} />
         </div>
@@ -223,7 +223,7 @@ function LockBody({ entityUri }: { entityUri: string }) {
     <>
       <div className="ih">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <h3 style={{ fontSize: 16 }}>▲ {lock.name}</h3>
+          <h3 className="insp-title">▲ {lock.name}</h3>
           {lock.inCycle && <Sev severity="critical" label="In cycle" />}
           <PinButtons entity={entity} />
         </div>
@@ -254,14 +254,14 @@ function LockBody({ entityUri }: { entityUri: string }) {
           {lock.waiters.length ? (
             lock.waiters.map((w) => <Chip key={w} entity={refThread(w, data)} />)
           ) : (
-            <span className="conf">Nobody is waiting.</span>
+            <span className="hint">Nobody is waiting.</span>
           )}
         </div>
       </div>
       {cycle && (
         <div className="ib">
           <span className="lbl">Cycle</span>
-          <p style={{ margin: '6px 0 0', fontSize: 13 }}>
+          <p className="tight">
             <Rich text={cycle.explanation} entities={lockRefs(data)} />
           </p>
         </div>
@@ -297,12 +297,10 @@ function RequestBody({ route }: { route: string }) {
     <>
       <div className="ih">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <h3 style={{ fontSize: 15 }} className="mono">
-            {route}
-          </h3>
+          <h3 className="insp-title mono">{route}</h3>
           <PinButtons entity={entity} />
         </div>
-        <p className="conf" style={{ margin: '6px 0 0' }}>
+        <p className="hint" style={{ margin: '6px 0 0' }}>
           {threads.length} thread{threads.length === 1 ? '' : 's'} serving this request when the dump was taken.
         </p>
       </div>
@@ -318,7 +316,6 @@ function RequestBody({ route }: { route: string }) {
               className="mono"
               style={{
                 color: 'var(--gauge-fg-2)',
-                fontSize: 12,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
@@ -349,22 +346,22 @@ export function FindingDetail({ f }: { f: Finding }) {
           <Conf confidence={f.confidence} />
           <PinButtons entity={entity} />
         </div>
-        <h3 style={{ fontSize: 15, marginTop: 10 }}>
+        <h3 className="insp-title spaced">
           <Rich text={f.title} entities={f.evidence} />
         </h3>
-        <p className="conf" style={{ margin: '4px 0 0' }}>
+        <p className="hint" style={{ margin: '4px 0 0' }}>
           <Rich text={f.why} entities={f.evidence} />
         </p>
       </div>
       <div className="ib">
         <span className="lbl">What this means</span>
-        <p style={{ margin: '6px 0 0', fontSize: 13 }}>
+        <p className="tight">
           <Rich text={f.whatItMeans} entities={f.evidence} />
         </p>
       </div>
       <div className="ib">
         <span className="lbl">What to do next</span>
-        <ol style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 13 }}>
+        <ol className="tight steps-list">
           {f.nextSteps.map((s, i) => (
             <li key={i}>
               <Rich text={s} entities={f.evidence} />
@@ -390,17 +387,10 @@ function TypeBody({ name }: { name: string }) {
     <>
       <div className="ih">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <h3 style={{ fontSize: 15 }} className="mono">
-            ◆ {shortType(name)}
-          </h3>
+          <h3 className="insp-title mono">◆ {shortType(name)}</h3>
           <PinButtons entity={entity} />
         </div>
-        <p
-          className="mono"
-          style={{ color: 'var(--gauge-fg-3)', fontSize: 12, margin: '6px 0 0', wordBreak: 'break-all' }}
-        >
-          {name}
-        </p>
+        <p className="mono tight break quiet">{name}</p>
       </div>
       <div className="ib">
         <button className="g-btn" onClick={() => navigate('memory', name)}>
@@ -421,14 +411,14 @@ function ObjectBody({ entityUri }: { entityUri: string }) {
     <>
       <div className="ih">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <h3 style={{ fontSize: 15 }}>● {o?.identity ?? 'Object'}</h3>
+          <h3 className="insp-title">● {o?.identity ?? 'Object'}</h3>
           <PinButtons entity={entity} />
         </div>
         <p className="mono" style={{ color: 'var(--gauge-fg-2)', margin: '6px 0 0', wordBreak: 'break-all' }}>
           0x{address.toString(16)}
           {o ? ` · ${shortType(o.typeName)} · ${o.generation} · ${o.size.toLocaleString('en-US')} B` : ''}
         </p>
-        {error && <p className="conf">{String((error as Error).message ?? error)}</p>}
+        {error && <p className="hint">{String((error as Error).message ?? error)}</p>}
       </div>
       <NoteEditor entity={entity} />
       {o && (o.fields.length > 0 || o.elements) && (
@@ -437,13 +427,10 @@ function ObjectBody({ entityUri }: { entityUri: string }) {
           <dl className="kv" style={{ gridTemplateColumns: '120px 1fr' }}>
             {(o.fields.length ? o.fields : (o.elements ?? [])).slice(0, 10).map((f) => (
               <div key={f.name} style={{ display: 'contents' }}>
-                <dt className="mono" style={{ fontSize: 12 }}>
-                  {f.name}
-                </dt>
+                <dt className="mono">{f.name}</dt>
                 <dd
                   className="mono"
                   style={{
-                    fontSize: 12,
                     color:
                       f.kind === 'string'
                         ? 'var(--gauge-val-str)'
@@ -463,9 +450,7 @@ function ObjectBody({ entityUri }: { entityUri: string }) {
       {root && (
         <div className="ib">
           <span className="lbl">Kept alive by</span>
-          <p style={{ margin: '6px 0 0', fontSize: 13 }} className="mono">
-            {root.label}
-          </p>
+          <p className="tight mono">{root.label}</p>
         </div>
       )}
       <div className="ib">

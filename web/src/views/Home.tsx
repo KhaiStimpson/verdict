@@ -47,7 +47,7 @@ export function Home() {
   return (
     <div className="view on home">
       <div className="home-in">
-        <h2 style={{ fontSize: 26 }}>Open a dump</h2>
+        <h2 className="view-title">Open a dump</h2>
         <p style={{ color: 'var(--gauge-fg-2)', margin: '6px 0 20px' }}>
           Hang, crash or memory dump from .NET Framework 4.8, .NET 6 or .NET 8+ (x86 or x64).
         </p>
@@ -74,7 +74,7 @@ export function Home() {
           }}
         >
           {icons.drop}
-          <div style={{ color: 'var(--gauge-fg-0)', fontSize: 15, marginTop: 10 }}>
+          <div className="drop-title">
             Drop a <code>.dmp</code> here
           </div>
           <div style={{ marginTop: 14, display: 'flex', gap: 8, justifyContent: 'center', position: 'relative' }}>

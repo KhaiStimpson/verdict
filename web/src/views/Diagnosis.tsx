@@ -86,7 +86,7 @@ export function Diagnosis() {
             <Rich text={v.body} entities={v.entities} />
           </p>
           {!diagnosis.complete && (
-            <p className="conf" style={{ marginTop: 8 }}>
+            <p className="hint" style={{ marginTop: 8 }}>
               Deeper analyzers are still running; findings may be added.
             </p>
           )}
@@ -289,7 +289,7 @@ function Side() {
         <div className="blk">
           <div className="lbl">The deadlock at a glance</div>
           <MiniWaitGraph graph={graph.data} cycle={cycle} />
-          <div style={{ fontSize: 12, color: 'var(--gauge-fg-3)', marginTop: 6 }}>
+          <div className="hint legend-line">
             — owns · <span style={{ color: 'var(--gauge-crit)' }}>- - waits for</span>
           </div>
         </div>
@@ -303,7 +303,7 @@ function Side() {
             ))}
           </div>
         ) : (
-          <p className="conf" style={{ margin: '6px 0 0' }}>
+          <p className="hint" style={{ margin: '6px 0 0' }}>
             No HTTP requests found on thread stacks.
           </p>
         )}
@@ -311,7 +311,7 @@ function Side() {
       <div className="blk">
         <div className="lbl">Pinned ({pins.pins.length})</div>
         {pins.pins.length === 0 && (
-          <p className="conf" style={{ margin: '6px 0 0' }}>
+          <p className="hint" style={{ margin: '6px 0 0' }}>
             Pin threads, locks, objects or findings to collect them for the report. Right-click any chip, or press{' '}
             <span className="g-kbd">P</span>.
           </p>

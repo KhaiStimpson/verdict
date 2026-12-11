@@ -68,7 +68,7 @@ function AsyncChain({ group, pending }: { group: AsyncStackGroup; pending: numbe
     <div className="side">
       <div className="ih">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <h3 style={{ fontSize: 16 }}>{count(group.count)} async operations</h3>
+          <h3 className="insp-title">{count(group.count)} async operations</h3>
           <span className="state st-wait">Suspended</span>
         </div>
         <dl className="kv">
@@ -89,7 +89,7 @@ function AsyncChain({ group, pending }: { group: AsyncStackGroup; pending: numbe
             </div>
           ))}
         </div>
-        <p className="conf" style={{ marginTop: 10 }}>
+        <p className="hint" style={{ marginTop: 10 }}>
           These operations aren't on any thread: each is a state machine on the heap, resumed when what it awaits
           completes.
         </p>

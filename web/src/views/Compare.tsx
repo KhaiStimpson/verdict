@@ -48,7 +48,7 @@ function Picker() {
   return (
     <div className="view on" style={{ overflow: 'auto' }}>
       <div className="cmp-pick">
-        <h2 style={{ fontSize: 22 }}>Compare two dumps</h2>
+        <h2 className="view-title">Compare two dumps</h2>
         <p style={{ color: 'var(--gauge-fg-2)', margin: '6px 0 18px' }}>
           Pick a baseline (A) taken when things were fine, and the current dump (B). Dumps you've opened before compare
           instantly from their cached snapshots; others are analyzed once.
@@ -71,7 +71,7 @@ function Picker() {
           />
         </div>
         {list.length < 2 && (
-          <p className="conf">
+          <p className="hint">
             Open at least two dumps (or generate the "Memory: cached reports" sample twice, a while apart) to compare
             them.
           </p>
@@ -85,7 +85,7 @@ function Picker() {
           <button className="g-btn g-btn--primary" disabled={!baseline || !b || running} onClick={run}>
             {running ? 'Comparing…' : 'Compare'}
           </button>
-          {running && progress && <span className="conf">{progress.stage}</span>}
+          {running && progress && <span className="hint">{progress.stage}</span>}
         </div>
       </div>
     </div>
@@ -175,7 +175,9 @@ function CompareResultView({ result }: { result: CompareResult }) {
     <div className="view on compare">
       <div className="cmp-h">
         <Card side={result.a} label="Baseline · A" />
-        <div style={{ textAlign: 'center', color: 'var(--gauge-fg-3)', fontSize: 20 }}>→</div>
+        <div className="cmp-arrow" aria-hidden="true">
+          →
+        </div>
         <Card side={result.b} label="Current · B" accent />
       </div>
       <div className="cmp-sum">
@@ -253,7 +255,7 @@ function CompareResultView({ result }: { result: CompareResult }) {
         {result.threadGroups.length > 0 && (
           <>
             <div className="g-pane-h ruled">
-              <h2 style={{ fontSize: 13 }}>Thread groups that changed</h2>
+              <h2>Thread groups that changed</h2>
             </div>
             {result.threadGroups.map((g, i) => (
               <div className="delta-row" key={i}>
@@ -273,7 +275,7 @@ function CompareResultView({ result }: { result: CompareResult }) {
                 <span className={`r ${g.countB > g.countA ? 'up' : 'dn'}`}>
                   {g.countB > g.countA ? `+${g.countB - g.countA}` : g.countB - g.countA}
                 </span>
-                <span className="conf" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span className="hint" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {g.stateLabel}
                   {g.request ? ` · ${g.request}` : ''}
                 </span>
@@ -282,7 +284,7 @@ function CompareResultView({ result }: { result: CompareResult }) {
           </>
         )}
         <div className="g-pane-h ruled">
-          <h2 style={{ fontSize: 13 }}>Findings</h2>
+          <h2>Findings</h2>
           <div className="g-actions">
             <button className="g-btn g-btn--ghost" onClick={() => useCompare.setState({ result: undefined })}>
               Change dumps
@@ -290,7 +292,7 @@ function CompareResultView({ result }: { result: CompareResult }) {
           </div>
         </div>
         <div style={{ padding: '6px 20px 30px' }}>
-          {result.findings.length === 0 && <p className="conf">Neither dump has findings.</p>}
+          {result.findings.length === 0 && <p className="hint">Neither dump has findings.</p>}
           {result.findings.map((f, i) => (
             <div key={i} className="fdiff">
               <span className={`g-facts chg-${f.change}`}>{changeLabel[f.change]}</span>

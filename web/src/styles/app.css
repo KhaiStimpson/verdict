@@ -47,7 +47,7 @@ button {
 }
 .sw-v {
   font-family: var(--gauge-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--gauge-fg-3);
 }
 
@@ -296,7 +296,7 @@ button {
   font-size: 13px;
 }
 .vitals .vital .d {
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .vital {
   padding: 12px 20px;
@@ -310,7 +310,6 @@ button {
   color: var(--gauge-fg-2);
 }
 .vital .v {
-  font-size: 20px;
   color: var(--gauge-fg-0);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -347,7 +346,7 @@ button {
   font-weight: 600;
 }
 .find .fh .why {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--gauge-fg-2);
 }
 .find .fb {
@@ -380,9 +379,37 @@ button {
   flex-direction: column;
   align-items: flex-start;
 }
+/* The confidence beside a severity word: a fact, sized like .g-facts. */
 .conf {
   font-size: 12.5px;
   color: var(--gauge-fg-2);
+}
+/* Secondary text: hints, empty states, progress notes. */
+.hint {
+  color: var(--gauge-fg-2);
+  font-size: 12px;
+}
+.tight {
+  margin: 6px 0 0;
+}
+.break {
+  word-break: break-all;
+}
+.quiet {
+  color: var(--gauge-fg-3);
+}
+/* A heading inside a pane or the inspector (Std §8: 14px/600). */
+.insp-title {
+  font-size: 14px;
+}
+.insp-title.spaced {
+  margin-top: 10px;
+}
+.steps-list {
+  padding-left: 18px;
+}
+.legend-line {
+  margin-top: 6px;
 }
 .side {
   min-height: 0;
@@ -406,7 +433,7 @@ button {
 }
 .pin .note {
   color: var(--gauge-fg-2);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 /* threads */
@@ -614,7 +641,7 @@ button {
 }
 .tm b {
   font-family: var(--gauge-mono);
-  font-weight: 500;
+  font-weight: 600;
 }
 .tm:hover {
   outline: 2px solid var(--gauge-fg-0);
@@ -658,11 +685,11 @@ button {
 }
 .lobj .id {
   color: var(--gauge-fg-0);
-  font-size: 13.5px;
+  font-size: 13px;
 }
 .lobj .sub {
   font-family: var(--gauge-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--gauge-fg-3);
   margin-top: 2px;
 }
@@ -689,7 +716,7 @@ button {
 }
 .fields {
   font-family: var(--gauge-mono);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .fields .fr {
   display: grid;
@@ -753,7 +780,7 @@ button {
   height: 22px;
   border-left: 1.5px dashed var(--gauge-line-2);
   font-family: var(--gauge-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--gauge-fg-3);
   padding-left: 12px;
   display: flex;
@@ -784,7 +811,7 @@ button {
 }
 .dumpcard .s {
   font-family: var(--gauge-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--gauge-fg-3);
 }
 .delta-row {
@@ -1135,7 +1162,8 @@ button {
   box-sizing: border-box;
 }
 .gnode .t1 {
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--gauge-fg-0);
   white-space: nowrap;
   overflow: hidden;
@@ -1152,7 +1180,7 @@ button {
 }
 .gnode .t3 {
   color: var(--gauge-fg-2);
-  font-size: 11px;
+  font-size: 12px;
 }
 .gnode.thread {
   background: var(--gauge-bg-2);
@@ -1170,7 +1198,7 @@ button {
 }
 .gnode.cluster .t1 {
   color: var(--gauge-fg-1);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .gnode.hl {
   box-shadow: 0 0 0 2px var(--gauge-accent);
@@ -1292,7 +1320,7 @@ button {
   border-right: 1px solid var(--gauge-line);
 }
 .obj-title {
-  font-size: 15px;
+  font-size: 14px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1311,7 +1339,7 @@ button {
 .addr {
   padding: 8px 20px;
   color: var(--gauge-fg-3);
-  font-size: 11.5px;
+  font-size: 12px;
   border-bottom: 1px solid var(--gauge-line);
   word-break: break-all;
 }
@@ -1324,7 +1352,7 @@ button {
   white-space: pre-wrap;
   word-break: break-all;
   font-family: var(--gauge-mono);
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--gauge-val-str);
   max-height: 260px;
   overflow: auto;
@@ -1659,7 +1687,7 @@ button {
 .stack .snippet-h {
   padding: 0 0 4px;
   color: var(--gauge-fg-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 .stack .snippet-warn {
   color: var(--gauge-warn);
@@ -1893,4 +1921,27 @@ button {
 }
 .g-pane-h.spaced {
   margin-top: 10px;
+}
+/* ---------- typography helpers (Std §8) ---------- */
+.drop-title {
+  margin-top: 10px;
+  color: var(--gauge-fg-0);
+  font-size: 14px;
+  font-weight: 600;
+}
+.cmp-arrow {
+  color: var(--gauge-fg-3);
+  font-size: 14px;
+  text-align: center;
+}
+.card-title {
+  margin: 10px 0 6px;
+}
+.card-text {
+  margin: 0;
+  color: var(--gauge-fg-2);
+}
+.mini-graph-text {
+  font-family: var(--gauge-mono);
+  font-size: 12px;
 }

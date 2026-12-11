@@ -162,10 +162,10 @@ function ExplainCard({ graph, cycleIndex }: { graph: WaitGraph; cycleIndex: numb
   return (
     <div className="explain">
       <Sev severity="critical" label="Cycle" />
-      <h3 style={{ margin: '10px 0 6px', fontSize: 15 }}>
+      <h3 className="insp-title card-title">
         {cycle.threads.length === 2 ? 'Lock-order inversion' : `${cycle.threads.length}-thread lock cycle`}
       </h3>
-      <p style={{ margin: 0, color: 'var(--gauge-fg-2)', fontSize: 13 }}>
+      <p className="card-text">
         {cycle.threads.map((t) => {
           const held = graph.edges.find(
             (e) => e.from === uri.thread(t) && e.kind === 'owns' && cycle.locks.includes(e.to),

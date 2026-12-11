@@ -191,12 +191,10 @@ function LargestObjects() {
     <div className="side">
       <div className="ih">
         <div className="lbl">Largest objects, identified</div>
-        <p style={{ margin: '6px 0 0', color: 'var(--gauge-fg-2)', fontSize: 12.5 }}>
-          Named by reading their own fields and their owner.
-        </p>
+        <p className="hint tight">Named by reading their own fields and their owner.</p>
       </div>
-      {isLoading && <div className="ib conf">Indexing references…</div>}
-      {data?.length === 0 && <div className="ib conf">No objects over 85 KB (nothing on the Large Object Heap).</div>}
+      {isLoading && <div className="ib hint">Indexing references…</div>}
+      {data?.length === 0 && <div className="ib hint">No objects over 85 KB (nothing on the Large Object Heap).</div>}
       {data?.map((o) => (
         <div
           key={o.uri}
@@ -233,13 +231,13 @@ function Instances({ typeName }: { typeName: string }) {
           {typeName}
         </div>
         {data && (
-          <p className="conf" style={{ margin: '4px 0 0' }}>
+          <p className="hint" style={{ margin: '4px 0 0' }}>
             {count(data.total)} instance{data.total === 1 ? '' : 's'}
             {data.total > data.items.length ? ` · showing ${data.items.length}` : ''}
           </p>
         )}
       </div>
-      {isLoading && <div className="ib conf">Indexing references…</div>}
+      {isLoading && <div className="ib hint">Indexing references…</div>}
       {data?.items.map((o) => (
         <div
           key={o.uri}
