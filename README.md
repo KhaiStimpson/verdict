@@ -2,13 +2,30 @@
 
 [![Proudly Vibe Coded - Molten Ember](https://vibecoded.fyi/badges/flat/main/proudly-vibe-coded-molten-ember.svg)](https://vibecoded.fyi/)
 
-Sagaro Verdict (formerly Dump Debugger) is a Windows app for investigating .NET memory dumps, built for the on-call developer with a hang dump at 2 a.m. and no WinDbg muscle memory. It opens with a **verdict in plain English**, says **what it means and what to do next**, and backs every claim with evidence you can click through: thread, lock, object, and the path that keeps it alive.
+**Why did the app hang?** Open a .NET memory dump in Verdict and follow the diagnosis to the threads, locks and requests involved. For a memory leak, pick an object and trace the references that keep it alive.
+
+[Verdict on Sagaro](https://sagaro.stimpson.dev/verdict/) · [Findings](#what-it-finds) · [Symbols and source](#symbols-and-source) · [Build options](#run-locally)
 
 ![Diagnosis: a plain-English verdict, vitals, and ranked findings for a deadlocked ASP.NET Core app](docs/screenshots/diagnosis-dark.png)
 
-## Plain answers first, every byte one click away
+## Try a deadlock
 
-- **A verdict, not a wall of hex.** "The app is hung: 2 requests are deadlocked, and 10 more threads are queued behind them." Each finding carries *what this means*, *what to do next* (templated from the evidence, never free-form), a confidence level, and the threads, locks, objects and requests it's about.
+On Windows, install the .NET 10 SDK, Node.js 20 or later and the WebView2 Runtime. From the repository root, run this in PowerShell.
+
+```powershell
+./run.ps1
+```
+
+1. On **Home**, choose **Generate a sample** and select the deadlock scenario. Verdict generates a real dump locally.
+2. In **Diagnosis**, open the deadlock finding. Follow the two requests around the cycle and check which lock each thread owns and which one it needs.
+3. Pick a queued thread. Its stack shows where it stopped, while the lock owner tells you where to look for the cause.
+
+To inspect your own dump, pass its path to the same script, for example `./run.ps1 "C:\Dumps\hang.dmp"`.
+
+## Reading a diagnosis
+
+Each finding includes a confidence level, an explanation and a suggested next step based on the evidence in the dump.
+
 - **"What were you seeing?"** Hang, high memory, crash or slow: the symptom chips re-rank findings toward what you noticed.
 - **Everything is a link.** Threads ◆, locks ▲, objects ●, types and requests are one chip style. Click any of them and it opens in the inspector (with back/forward), or jump anywhere with <kbd>Ctrl</kbd>+<kbd>K</kbd>.
 - **Names from your code.** Threads are grouped by their first *application* frame (`InventoryCache.TryReserve(Sku, int)`, not `.InlinedCallFrame`), locks by the field that holds them (`OrderLedger._gate`), requests by route (`POST /api/orders/{id}/notes`), with file, line and the source around it when the PDBs can be found (see [Symbols and source](#symbols-and-source)).
@@ -172,11 +189,16 @@ All but `leak-baseline`, `bigheap` and `simple` are also behind **Generate a sam
 
 ## Tests
 
+On a fresh checkout, build the sample generator and both workers before running the .NET tests. You can skip these builds if you already built them with [run.ps1](run.ps1).
+
 ```bash
+dotnet build src/DumpDebugger.DumpGen
+dotnet build src/DumpDebugger.Worker -r win-x64
+dotnet build src/DumpDebugger.Worker -r win-x86
 dotnet test src/DumpDebugger.Tests          # missing fixtures are generated with DumpGen on first run
 DUMPDEBUGGER_PERF=1 dotnet test src/DumpDebugger.Tests -c Release   # + the 2 GB root-path timing
 DUMPDEBUGGER_X86_DUMP=path/to/x86.dmp dotnet test src/DumpDebugger.Tests  # + an x86 dump end to end (DumpGen -r win-x86 makes one)
-cd web && npm test && npm run lint && npm run typecheck
+cd web && npm ci && npm test && npm run lint && npm run typecheck
 ```
 
 Every analyzer has a golden snapshot of what it says about its scenario (`src/DumpDebugger.Tests/Golden/`; `UPDATE_GOLDEN=1` to accept a deliberate change). After changing a contract in `DumpDebugger.Core`, run `npm run gen:types` in `web/`; a test fails if the generated TypeScript is stale.
