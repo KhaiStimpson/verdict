@@ -4,23 +4,31 @@
 
 **Why did the app hang?** Open a .NET memory dump in Verdict and follow the diagnosis to the threads, locks and requests involved. For a memory leak, pick an object and trace the references that keep it alive.
 
-[Verdict on Sagaro](https://sagaro.stimpson.dev/verdict/) · [Findings](#what-it-finds) · [Symbols and source](#symbols-and-source) · [Build options](#run-locally)
+[Verdict on Sagaro](https://sagaro.stimpson.dev/verdict/) · [Install](#install) · [Findings](#what-it-finds) · [Symbols and source](#symbols-and-source) · [Build options](#run-locally)
 
 ![Diagnosis: a plain-English verdict, vitals, and ranked findings for a deadlocked ASP.NET Core app](docs/screenshots/diagnosis-dark.png)
 
+## Install
+
+Verdict runs on Windows 10 or 11 (x64).
+
+1. Download `SagaroVerdict-<version>-win-x64-portable.zip` from the [latest release](https://github.com/KhaiStimpson/verdict/releases/latest).
+2. Extract the whole ZIP to a folder of your choice, for example `C:\Tools\SagaroVerdict`. Keep the files together: the app runs its workers and the sample generator from the folders next to it.
+3. Run `DumpDebugger.Host.exe` in that folder. To open a dump straight away, pass its path: `DumpDebugger.Host.exe "C:\Dumps\hang.dmp"`.
+
+The download is self-contained, so you don't need .NET installed. It needs the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which Windows 11 includes; on Windows 10, install it if it's missing. Nothing is installed or registered: to remove Verdict, delete the folder, and `%LOCALAPPDATA%\Sagaro\Verdict` if you don't want to keep your settings.
+
+To build from source instead, see [Run locally](#run-locally). Changes in each version are listed in the [changelog](CHANGELOG.md).
+
 ## Try a deadlock
 
-On Windows, install the .NET 10 SDK, Node.js 20 or later and the WebView2 Runtime. From the repository root, run this in PowerShell.
-
-```powershell
-./run.ps1
-```
+Start Verdict, or build and start it from source by running `./run.ps1` in PowerShell from the repository root (see [Run locally](#run-locally) for what it needs).
 
 1. On **Home**, choose **Generate a sample** and select the deadlock scenario. Verdict generates a real dump locally.
 2. In **Diagnosis**, open the deadlock finding. Follow the two requests around the cycle and check which lock each thread owns and which one it needs.
 3. Pick a queued thread. Its stack shows where it stopped, while the lock owner tells you where to look for the cause.
 
-To inspect your own dump, pass its path to the same script, for example `./run.ps1 "C:\Dumps\hang.dmp"`.
+To inspect your own dump, open it from **Home**, drop it on the window, or pass its path to the exe or to `./run.ps1`, for example `./run.ps1 "C:\Dumps\hang.dmp"`.
 
 ## Reading a diagnosis
 
@@ -209,11 +217,21 @@ Every analyzer has a golden snapshot of what it says about its scenario (`src/Du
 
 The UI uses Gauge `6189364` (`KhaiStimpson/gauge-design-kit`), vendored unmodified in `web/src/styles/gauge/` and pinned in `GAUGE_COMMIT`. Never edit those files; app styles use `var(--gauge-*)` only. To update, run `npm run update-gauge -- <path-to-gauge-design-kit> <commit>`, which re-vendors the files and regenerates `gauge-palettes.gen.ts` and `GaugeColors.g.cs` (`npm run gen:gauge` does only the generation).
 
-`npm run gauge-check` (in `web/`, or `./run.ps1 -Check`) checks that the vendored files and generated output match the pinned commit, runs the kit's contrast check, and fails on literal colours, unknown tokens or the old product name in user-visible strings. `npm run gauge-check -- --axe <dump.dmp>` (or `./run.ps1 -Check <dump.dmp>`) also runs axe over every view, the palette and Help in both themes, with forced colours, and at 1100px with the inspector sheet open, against the built app. There is no CI, so run it before you push.
+`npm run gauge-check` (in `web/`, or `./run.ps1 -Check`) checks that the vendored files and generated output match the pinned commit, runs the kit's contrast check, and fails on literal colours, unknown tokens or the old product name in user-visible strings. `npm run gauge-check -- --axe <dump.dmp>` (or `./run.ps1 -Check <dump.dmp>`) also runs axe over every view, the palette and Help in both themes, with forced colours, and at 1100px with the inspector sheet open, against the built app. CI (`.github/workflows/ci.yml`) runs the Gauge check, typecheck, lint and tests on every pull request, but not the axe pass, so run that yourself before you push UI changes.
 
 For live troubleshooting, press **Ctrl+Shift+D** or run **Toggle live diagnostics** from the palette. The panel shows pending RPC calls with elapsed time, worker identity/build information, runtime/DAC lookup and consent events, analysis stages, and errors. It keeps the most recent 300 events in memory, including activity before the panel was opened. **Save log** downloads a local JSON report; it can contain file paths and error messages, but does not retain RPC arguments, heap pages, or dump contents. Close the panel with the same shortcut or Escape.
 
 ## Package
+
+```powershell
+./build/portable.ps1           # the portable ZIP in artifacts/portable (self-contained win-x64, as released)
+```
+
+### Release
+
+Releases are built by `.github/workflows/release.yml`. Set `<Version>` in `Directory.Build.props` (and the matching versions in `Package.appxmanifest`, `app.manifest` and `web/package.json`), add the version to [CHANGELOG.md](CHANGELOG.md), merge to `main`, then push a tag on that commit: `git tag v0.1.0 && git push origin v0.1.0`. The workflow runs `build/portable.ps1` and attaches `SagaroVerdict-<version>-win-x64-portable.zip` to a GitHub release named after the tag. A tag with a suffix (`v0.2.0-beta.1`) makes a prerelease. To check the ZIP without releasing, run the workflow by hand (`gh workflow run release.yml --ref <branch>`); it uploads the ZIP as a workflow artifact instead.
+
+### MSIX
 
 ```powershell
 ./build/package.ps1            # signed MSIX in artifacts/msix (self-contained: no .NET install needed)

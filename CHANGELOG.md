@@ -1,0 +1,33 @@
+# Changelog
+
+All notable changes to Sagaro Verdict are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - Unreleased
+
+The first public release of Sagaro Verdict (formerly Dump Debugger), a Windows app that opens a .NET memory dump and explains why the app hung, crashed or used too much memory.
+
+### Added
+
+- **Download.** A portable ZIP for Windows x64 on GitHub Releases. It is self-contained, so no .NET install is needed; it needs the WebView2 Runtime, which Windows 11 includes.
+- **Diagnosis.** A plain-English verdict, vitals and ranked findings, each with a confidence level, an explanation and a suggested next step. Symptom chips (hang, high memory, crash, slow) re-rank the findings toward what you noticed.
+- **Analyzers.** Deterministic analyzers, each with authored explanations and a golden test fixture, for:
+  - deadlocks, lock convoys, thread-pool starvation, sync-over-async and async locks;
+  - async logical stacks, exceptions, crash cause (stack overflow, `Environment.FailFast`, native exceptions) and runaway CPU;
+  - finalizer backlog, heap dominance, LOH fragmentation, `HttpClient` per call, timer leaks, duplicate strings, event-handler leaks, pinned objects and GC handles, thread per job, connection-pool exhaustion and assembly leaks.
+- **Views.** Threads and locks; a memory and object explorer with GC-root paths; Compare, which diffs two dumps' heaps and findings and lists leak suspects; pins, notes and an incident report export.
+- **Navigation.** Threads, locks, objects, types and requests open in an inspector with back and forward, and the command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>) jumps anywhere. A glossary explains terms in place (<kbd>?</kbd>).
+- **Symbols and source.** Symbol folders and source lines: findings show file, line and the surrounding source when the PDBs can be found.
+- **Generate a sample.** Home generates a real dump of a chosen problem (deadlock, thread-pool starvation, leaks, crashes and more) with the bundled sample generator.
+- **MCP server.** An optional, read-only MCP server the app hosts for AI agents. It is off by default, binds to `127.0.0.1` and requires a bearer token.
+- **Runtimes.** .NET Framework 4.8, .NET 6 and .NET 8 or later, in x86 and x64 dumps. DACs are found from the dump, the machine, an app cache or, if you allow it, the Microsoft symbol server.
+- **Workspaces.** Opening a dump creates `<dump>.verdict/` next to it with the cached diagnosis, the compare snapshot, pins and notes, so reopening is instant.
+- **Settings and themes.** Settings (Ctrl+,) and About; dark and light themes; reduced motion; live diagnostics (Ctrl+Shift+D). The UI uses the Gauge design system.
+
+### Changed
+
+- Renamed from Dump Debugger to Sagaro Verdict. Settings and data moved to `%LOCALAPPDATA%\Sagaro\Verdict\`, and on first run the app copies over the MCP and symbol settings from Dump Debugger. Existing `<dump>.dumpdebugger/` workspaces keep working.
+
+[Unreleased]: https://github.com/KhaiStimpson/verdict/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/KhaiStimpson/verdict/releases/tag/v0.1.0
