@@ -93,6 +93,7 @@ internal static partial class Golden
         s = ThreadNumber().Replace(s, "#N");
         s = WorkItems().Replace(s, "N work items");
         s = CpuTime().Replace(s, "N of CPU used$1");
+        s = RepeatedValues().Replace(s, "N distinct values repeated");
         return s;
     }
 
@@ -105,6 +106,10 @@ internal static partial class Golden
     // CPU time depends on how long the capture took: "6.1 s of CPU used (98% of its lifetime)".
     [GeneratedRegex(@"[\d.,]+ (?:s|min|h) of CPU used( between them)?(?: \(\d+% of (?:its lifetime|their lifetimes)\))?")]
     private static partial Regex CpuTime();
+
+    // Counts every duplicated string on the heap, including the runtime's own, which vary by machine (125 here, 128 on CI).
+    [GeneratedRegex(@"\d[\d,]* distinct values repeated")]
+    private static partial Regex RepeatedValues();
 
     [GeneratedRegex("0x[0-9a-f]{6,}")]
     private static partial Regex Address();

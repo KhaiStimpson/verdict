@@ -140,6 +140,21 @@
     <Message Importance="high" Text="Bundled workers in $(BundleRoot)Workers match their sources; x86 worker is large-address-aware." />
   </Target>
 
+  <!--
+    An unpackaged publish (EnableMsixTooling=false) doesn't copy the app's own PRI, which holds the compiled XAML, so
+    the published exe crashed on start in Microsoft.UI.Xaml (0xc000027b). Publish the PRI the build made.
+  -->
+  <Target Name="PublishAppPri" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(Packaged)' != 'true'">
+    <PropertyGroup>
+      <_AppPri>$(OutDir)$(TargetName).pri</_AppPri>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(_AppPri)')" Text="$(_AppPri) wasn't built, so the published app would crash on start." />
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.RelativePath)' == '$(TargetName).pri'" />
+      <ResolvedFileToPublish Include="$(_AppPri)" RelativePath="$(TargetName).pri" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
   <Target Name="WarnMissingBundles" BeforeTargets="Build">
     <Warning Condition="!Exists('$(WebDist)\index.html')" Text="web/dist is missing; run 'npm run build' in web/ before building the host." />
   </Target>

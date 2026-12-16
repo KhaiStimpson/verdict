@@ -1,0 +1,112 @@
+# Release: push a version tag on a commit that is on main, e.g.
+#
+#   git tag v0.1.0 && git push origin v0.1.0
+#
+# build/portable.ps1 publishes the app self-contained for Windows x64 (no .NET install needed; the WebView2 Runtime,
+# part of Windows 11, is) and zips it as SagaroVerdict-<version>-win-x64-portable.zip, which is attached to a GitHub
+# release named after the tag. A tag with a suffix (v0.2.0-beta.1) makes a prerelease. A tag on a commit that is not on
+# main, or whose MAJOR.MINOR.PATCH differs from <Version> in Directory.Build.props, fails before anything is built.
+#
+# Dry run: start this workflow by hand (Actions > Release > Run workflow, or gh workflow run release.yml --ref <branch>),
+# or open a pull request that changes the packaging. It builds the same ZIP from Directory.Build.props's version and
+# uploads it as a workflow artifact. It creates no tag and no release.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - build/**
+      - Directory.Build.props
+      - src/DumpDebugger.Host/*.csproj
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      IS_TAG: ${{ github.ref_type == 'tag' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the tag is on main
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $GITHUB_REF_NAME points at $GITHUB_SHA, which is not on main. Tag a commit on main."
+            exit 1
+          fi
+
+      - name: Read the version
+        id: version
+        shell: bash
+        run: |
+          props=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props | head -n1)
+          if [[ "$IS_TAG" != "true" ]]; then
+            echo "Dry run on $GITHUB_REF_NAME: version $props from Directory.Build.props; no release will be created."
+            echo "version=$props" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          version="${GITHUB_REF_NAME#v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME is not vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-suffix."
+            exit 1
+          fi
+          if [[ "${version%%-*}" != "$props" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match <Version>$props</Version> in Directory.Build.props. Bump the version on main first."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$version" == *-* ]]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; else echo "prerelease=false" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build the portable ZIP
+        id: zip
+        shell: pwsh
+        run: ./build/portable.ps1 -Version '${{ steps.version.outputs.version }}' -OutputDir (Join-Path $env:RUNNER_TEMP 'portable')
+
+      - name: Upload the ZIP (dry run)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.zip.outputs.name }}
+          path: ${{ steps.zip.outputs.zip }}
+          # The file is already a ZIP; don't compress it again.
+          compression-level: 0
+          retention-days: 14
+
+      - name: Create the release
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZIP: ${{ steps.zip.outputs.zip }}
+        run: |
+          flags=(--title "Sagaro Verdict $GITHUB_REF_NAME" --generate-notes --verify-tag)
+          if [[ "${{ steps.version.outputs.prerelease }}" == "true" ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" "$ZIP" "${flags[@]}"
