@@ -23,6 +23,7 @@ The first public release of Sagaro Verdict (formerly Dump Debugger), a Windows a
 - **MCP server.** An optional, read-only MCP server the app hosts for AI agents. It is off by default, binds to `127.0.0.1` and requires a bearer token.
 - **Runtimes.** .NET Framework 4.8, .NET 6 and .NET 8 or later, in x86 and x64 dumps. DACs are found from the dump, the machine, an app cache or, if you allow it, the Microsoft symbol server.
 - **Workspaces.** Opening a dump creates `<dump>.verdict/` next to it with the cached diagnosis, the compare snapshot, pins and notes, so reopening is instant.
+- **Licence.** Released under the MIT License. `LICENSE` and `THIRD-PARTY-NOTICES.md` ship in the ZIP.
 - **Settings and themes.** Settings (Ctrl+,) and About; dark and light themes; reduced motion; live diagnostics (Ctrl+Shift+D). The UI uses the Gauge design system.
 
 ### Changed

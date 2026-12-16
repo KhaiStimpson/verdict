@@ -256,3 +256,7 @@ The script creates a self-signed development certificate (`CN=Sagaro Dev`) on fi
 | `src/DumpDebugger.Tests` | Golden analyzer snapshots, bridge, compare, pins/report, MCP tools and endpoint, perf |
 
 See [docs/redesign/](docs/redesign/) for the design (`design.html`) and the roadmap with implementation notes, and [docs/PLAN.md](docs/PLAN.md) for the original architecture rationale.
+
+## Licence
+
+Sagaro Verdict is released under the [MIT License](LICENSE). The download bundles third-party components under their own licences, including the .NET runtime, ClrMD and React (MIT), the Model Context Protocol SDK (Apache-2.0), elkjs (EPL-2.0) and the Windows App SDK (Microsoft Software License Terms). [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists them with their notices, and both files ship in the ZIP.

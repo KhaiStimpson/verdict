@@ -73,10 +73,13 @@ dotnet publish (Join-Path $root 'src/DumpDebugger.Host') -c $Configuration -r wi
     -o $app -nologo -v q
 if ($LASTEXITCODE) { throw 'Host publish failed' }
 
+# The licence and the third-party notices go next to the exe.
+Copy-Item (Join-Path $root 'LICENSE'), (Join-Path $root 'THIRD-PARTY-NOTICES.md') $app
+
 # Symbols are a large share of the size and users don't need them; leave them out of the download.
 Get-ChildItem $app -Recurse -Filter *.pdb | Remove-Item -Force
 
-foreach ($required in 'DumpDebugger.Host.exe', 'DumpDebugger.Host.pri', 'web/index.html', 'Workers/win-x64/DumpDebugger.Worker.exe',
+foreach ($required in 'DumpDebugger.Host.exe', 'DumpDebugger.Host.pri', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'web/index.html', 'Workers/win-x64/DumpDebugger.Worker.exe',
     'Workers/win-x86/DumpDebugger.Worker.exe', 'Tools/DumpGen/DumpDebugger.DumpGen.exe') {
     if (-not (Test-Path (Join-Path $app $required))) { throw "$required is missing from the publish output" }
 }
