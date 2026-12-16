@@ -4,7 +4,7 @@ All notable changes to Sagaro Verdict are recorded here. The format follows [Kee
 
 ## [Unreleased]
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-16
 
 The first public release of Sagaro Verdict (formerly Dump Debugger), a Windows app that opens a .NET memory dump and explains why the app hung, crashed or used too much memory.
 
