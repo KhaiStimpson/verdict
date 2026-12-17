@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using DumpDebugger.Analysis;
+using DumpDebugger.Analysis.Findings;
 using DumpDebugger.Analysis.Threads;
 using DumpDebugger.Core.Contracts;
 
@@ -33,7 +34,13 @@ internal static partial class Golden
     {
         var dump = await FixtureDumps.GetAsync(scenario);
         using var index = DumpIndex.Open(dump);
-        var diagnosis = await new AnalysisPipeline(index, _ => Task.CompletedTask).RunAsync(includeHeap: true, CancellationToken.None);
+        var pipeline = new AnalysisPipeline(index, _ => Task.CompletedTask);
+        var diagnosis = await pipeline.RunAsync(includeHeap: true, CancellationToken.None);
+        if (pipeline.Capture is { } capture)
+        {
+            Captures.AddOrUpdate(diagnosis, capture);
+        }
+
         var (threads, _) = await index.EnsureThreadsAsync(CancellationToken.None);
         var groups = ThreadQueries.Groups(threads, new ThreadGroupsQuery(ThreadGrouping.Stack, ThreadStateFilter.All, null));
         return (diagnosis, groups);
@@ -49,12 +56,20 @@ internal static partial class Golden
         return Normalize(text);
     }
 
+    /// <summary>The capture state each analyzed diagnosis was judged with (it isn't part of the contract yet).</summary>
+    public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Diagnosis, CaptureState> Captures = new();
+
     private static string RenderCore(Diagnosis d, ThreadGroupsResult? groups, Func<Finding, bool>? include)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"verdict: {d.Verdict.Severity}/{d.Verdict.Confidence}");
         sb.AppendLine($"  {d.Verdict.Headline}");
         sb.AppendLine($"  {d.Verdict.Body}");
+        if (Captures.TryGetValue(d, out var c))
+        {
+            sb.AppendLine($"capture: {c.Activity}/{c.Confidence} server={c.IsServer} requests={c.RequestsOnThreads}+{c.RequestsInFlight?.ToString() ?? "?"} outbound={c.OutboundHttp?.ToString() ?? "?"} pool={c.PoolBusy}/{c.PoolTotal} queued={c.Queued?.ToString() ?? "?"}");
+        }
+
         foreach (var f in d.Findings.Where(include ?? (_ => true)))
         {
             sb.AppendLine($"finding {f.Id} {f.Severity}/{f.Confidence} [{string.Join(",", f.Symptoms)}]");

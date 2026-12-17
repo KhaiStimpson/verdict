@@ -1,13 +1,14 @@
-verdict: Warning/Medium
-  201 HttpClient instances and 802 sockets: a new client per call in RatesClient.GetRateAsync.
-  Each HttpClient gets its own handler and connection pool, so connections aren't shared or reused. Every call pays for a new TCP (and TLS) handshake, and under load the machine runs out of outbound ports ("Only one usage of each socket address is normally permitted").
-finding http.client-per-call Warning/Medium [SlowCpu,Hang]
-  title: 201 `HttpClient` instances and 802 sockets: a new client per call in `RatesClient.GetRateAsync`
-  why: 402 handlers, each with its own connection pool
-  means: Each HttpClient gets its own handler and connection pool, so connections aren't shared or reused. Every call pays for a new TCP (and TLS) handshake, and under load the machine runs out of outbound ports ("Only one usage of each socket address is normally permitted").
-  next: Create one `HttpClient` and reuse it for the life of the app, or use `IHttpClientFactory`.
-  next: If you need DNS changes to be picked up, set `SocketsHttpHandler.PooledConnectionLifetime` on the shared handler instead of recreating clients.
-  next: Start in `RatesClient.GetRateAsync`, which creates them.
+verdict: Warning/High
+  A new HttpClient per call: 201 clients, each with its own handler and connection pool, created in RatesClient.GetRateAsync.
+  A client with its own handler has its own connection pool, so nothing is reused: every call opens a new TCP (and TLS) connection, and under load the machine runs out of outbound ports ("Only one usage of each socket address is normally permitted") and calls start failing or timing out.
+capture: Busy/High server=True requests=0+400 outbound=400 pool=0/65 queued=0
+finding http.client-per-call Warning/High [SlowCpu,Hang]
+  title: A new `HttpClient` per call: 201 clients, each with its own handler and connection pool, created in `RatesClient.GetRateAsync`
+  why: 201 clients each have a handler of their own, so none of them share connections · all 201 still in use · 802 live sockets
+  means: A client with its own handler has its own connection pool, so nothing is reused: every call opens a new TCP (and TLS) connection, and under load the machine runs out of outbound ports ("Only one usage of each socket address is normally permitted") and calls start failing or timing out.
+  next: In `RatesClient.GetRateAsync`, stop creating the client per call: inject it from `IHttpClientFactory` (a typed client), or share one `HttpClient` for the life of the app.
+  next: If you share one client, set `SocketsHttpHandler.PooledConnectionLifetime` (for example 2 minutes) so DNS changes are still picked up.
+  next: To confirm it, count connections in TIME_WAIT on the machine while it runs (`netstat -ano | find /c "TIME_WAIT"`): thousands confirm port exhaustion.
+  evidence: Object HttpClient
   evidence: Type HttpClient
-  evidence: Type Socket
 group: 1 × Program.Main(string[]) |  | GetAwaiter().GetResult()

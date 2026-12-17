@@ -96,6 +96,54 @@ public class AnalyzerPackTests
             or "async-locks" or "hot-threads" or "crash" or "assemblies");
     }
 
+    /// <summary>
+    /// The false-positive corpus: healthy processes that look suspicious to a naive count. Nothing
+    /// may rise to a warning, and each matches its golden so wording changes show up in review.
+    /// </summary>
+    [Theory]
+    [InlineData("idle-factory")]
+    [InlineData("after-burst")]
+    public async Task Healthy_scenarios_raise_nothing_above_info(string scenario)
+    {
+        var (d, groups) = await Golden.AnalyzeAsync(scenario);
+        Assert.DoesNotContain(d.Findings, f => f.Severity >= Severity.Warning);
+        Assert.True(d.Verdict.Severity <= Severity.Info, $"Verdict was {d.Verdict.Severity}: {d.Verdict.Headline}");
+        Golden.Assert(scenario, Golden.Render(d, groups));
+    }
+
+    [Fact]
+    public async Task Idle_server_leads_with_the_capture_state_not_a_heap_count()
+    {
+        var (d, _) = await Golden.AnalyzeAsync("idle-factory");
+        Assert.Equal("The process was idle when this dump was taken.", d.Verdict.Headline);
+        Assert.True(Golden.Captures.TryGetValue(d, out var capture));
+        Assert.Equal(DumpDebugger.Analysis.Findings.CaptureActivity.Idle, capture.Activity);
+
+        // Hundreds of factory clients and rotated handlers are healthy; four kept by a singleton are a smell.
+        Assert.DoesNotContain(d.Findings, f => f.Id == "http.client-per-call");
+        var captured = Assert.Single(d.Findings, f => f.Id == "http.factory-client-captured");
+        Assert.Equal(Severity.Info, captured.Severity);
+        Assert.Contains("QuoteDirectory", captured.Title);
+    }
+
+    [Fact]
+    public async Task Garbage_is_not_counted_as_live()
+    {
+        var (d, _) = await Golden.AnalyzeAsync("after-burst");
+        Assert.DoesNotContain(d.Findings, f => f.Analyzer is "exceptions" or "duplicate-strings" or "event-handlers");
+    }
+
+    [Fact]
+    public async Task Busy_async_server_is_not_reported_idle()
+    {
+        // 200 requests await a downstream call that never answers: no thread shows them, the heap does.
+        var (d, _) = await Golden.AnalyzeAsync("httpclient");
+        Assert.True(Golden.Captures.TryGetValue(d, out var capture));
+        Assert.Equal(DumpDebugger.Analysis.Findings.CaptureActivity.Busy, capture.Activity);
+        Assert.True(capture.RequestsInFlight >= 200, $"Expected the 200 suspended requests, read {capture.RequestsInFlight}.");
+        Assert.True(capture.OutboundHttp >= 200, $"Expected the 200 outbound calls, read {capture.OutboundHttp}.");
+    }
+
     [Fact]
     public async Task Async_lock_scenario_also_reports_the_task_nothing_can_complete()
     {

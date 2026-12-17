@@ -1,6 +1,7 @@
 verdict: Critical/Medium
   The process was crashing with an unhandled InvalidOperationException thrown in InvoiceExporter.Render.
   "No invoice template is configured (customer C-1001)." on [#N].
+capture: Crashing/High server=False requests=0+? outbound=? pool=0/0 queued=?
 finding exceptions.crash Critical/Medium [Crash]
   title: The process was crashing: unhandled `InvalidOperationException` in `InvoiceExporter.Render`
   why: "No invoice template is configured (customer C-1001)." · thread #N

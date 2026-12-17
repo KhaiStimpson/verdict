@@ -1,6 +1,7 @@
 verdict: Warning/High
   4 threads are stuck at full CPU in a regular expression called from SkuValidator.IsValid.
   The pattern `^([A-Z0-9]+-?)+$` is backtracking catastrophically on its input. Until the match gives up, each thread keeps a core busy and whatever it was serving never finishes.
+capture: CpuBound/Medium server=False requests=0+? outbound=? pool=0/0 queued=0
 finding cpu.regex.SkuValidator.IsValid Warning/High [SlowCpu,Hang]
   title: 4 threads are burning CPU in a regular expression called from `SkuValidator.IsValid`
   why: Pattern `^([A-Z0-9]+-?)+$` · matching "WAREHOUSE7AISLE14SHELF3BIN22LOT2026X!" · N of CPU used between them

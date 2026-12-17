@@ -25,6 +25,9 @@ public sealed class AnalysisContext
 
     public AsyncStacksResult? AsyncStacks { get; init; }
 
+    /// <summary>Requests and outbound calls in flight, read from live heap objects; null until the large-object stage has run.</summary>
+    public InFlightCensus? InFlight { get; init; }
+
     /// <summary>CPU time per OS thread id, as the operating system recorded it in the dump; empty when the dump has none.</summary>
     public IReadOnlyDictionary<int, MinidumpHeader.ThreadTime> ThreadTimes { get; init; } = new Dictionary<int, MinidumpHeader.ThreadTime>();
 

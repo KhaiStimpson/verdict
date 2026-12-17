@@ -54,8 +54,48 @@ public sealed class ObjectTable(int estimate)
     }
 }
 
+/// <summary>GC roots for the reachability mark: root object addresses, and dependent-handle pairs.</summary>
+public sealed record LivenessRoots(IEnumerable<ulong> Roots, IEnumerable<(ulong Primary, ulong Secondary)> Dependents)
+{
+    /// <summary>
+    /// Every root that keeps an object alive: stack locals, strong, pinned and ref-counted handles,
+    /// and static fields. The finalizer queue is left out: an object only it holds is already dead.
+    /// </summary>
+    public static LivenessRoots From(ClrRuntime runtime, IEnumerable<ulong> statics)
+    {
+        IEnumerable<ulong> Roots()
+        {
+            foreach (var root in runtime.Heap.EnumerateRoots())
+            {
+                if (root.RootKind != ClrRootKind.FinalizerQueue && root.Object.Address != 0)
+                {
+                    yield return root.Object.Address;
+                }
+            }
+
+            foreach (var s in statics)
+            {
+                yield return s;
+            }
+        }
+
+        IEnumerable<(ulong, ulong)> Dependents()
+        {
+            foreach (var handle in runtime.EnumerateHandles())
+            {
+                if (handle.HandleKind == ClrHandleKind.Dependent && handle.Object.Address != 0 && handle.Dependent.Address != 0)
+                {
+                    yield return (handle.Object.Address, handle.Dependent.Address);
+                }
+            }
+        }
+
+        return new LivenessRoots(Roots(), Dependents());
+    }
+}
+
 /// <summary>
-/// Compact, read-only index of every live object plus the reverse-reference graph, built the
+/// Compact, read-only index of every object (live, and garbage not yet collected) plus the reverse-reference graph, built the
 /// first time something needs "who references this?" (referrers, GC-root paths, owner-aware
 /// naming, instances of a type). Objects are numbered by address; reverse references are stored
 /// CSR-style as int arrays (<see cref="RefStart"/>/<see cref="RefSources"/>), so N objects with
@@ -63,8 +103,9 @@ public sealed class ObjectTable(int estimate)
 /// </summary>
 public sealed class HeapIndex
 {
-    private HeapIndex(ulong[] addresses, int[] typeIds, long[] sizes, byte[] generations, List<ClrType> types, int[] refStart, int[] refSources)
+    private HeapIndex(ulong[] addresses, int[] typeIds, long[] sizes, byte[] generations, List<ClrType> types, int[] refStart, int[] refSources, bool[]? live)
     {
+        _live = live;
         Addresses = addresses;
         TypeIds = typeIds;
         Sizes = sizes;
@@ -90,6 +131,51 @@ public sealed class HeapIndex
     public int[] RefSources { get; }
 
     public int Count => Addresses.Length;
+
+    private readonly bool[]? _live;
+
+    /// <summary>
+    /// True when the reachability mark ran and looks sound, so <see cref="IsLive"/> separates
+    /// live objects from garbage the GC hadn't collected yet. When false every object counts as live.
+    /// </summary>
+    public bool LivenessKnown => _live is not null;
+
+    /// <summary>
+    /// Whether object <paramref name="index"/> is reachable from a GC root (a stack local, a static,
+    /// a strong or pinned handle, or a dependent handle whose owner is reachable). Objects only kept
+    /// by the finalizer queue count as garbage. Always true when <see cref="LivenessKnown"/> is false.
+    /// </summary>
+    public bool IsLive(int index) => _live is null || _live[index];
+
+    /// <summary>Live objects and their bytes per type id (all objects when liveness is unknown).</summary>
+    public (long Count, long Size)[] LiveByType()
+    {
+        var stats = new (long Count, long Size)[Types.Count];
+        for (var i = 0; i < Count; i++)
+        {
+            if (IsLive(i))
+            {
+                ref var s = ref stats[TypeIds[i]];
+                s.Count++;
+                s.Size += Sizes[i];
+            }
+        }
+
+        return stats;
+    }
+
+    /// <summary>The object containing <paramref name="address"/>: an exact match, or the object whose range holds an interior pointer.</summary>
+    public int IndexContaining(ulong address)
+    {
+        var i = Array.BinarySearch(Addresses, address);
+        if (i >= 0)
+        {
+            return i;
+        }
+
+        var before = ~i - 1;
+        return before >= 0 && address < Addresses[before] + (ulong)Math.Max(1, Sizes[before]) ? before : -1;
+    }
 
     public long EdgeCount => RefSources.LongLength;
 
@@ -131,7 +217,7 @@ public sealed class HeapIndex
     /// split across cores when ClrMD reports the runtime as thread-safe; each chunk collects its
     /// own edges, then one counting sort produces the CSR arrays.
     /// </summary>
-    public static HeapIndex Build(ClrHeap heap, ObjectTable table, Action<string, double> progress, CancellationToken ct)
+    public static HeapIndex Build(ClrHeap heap, ObjectTable table, Action<string, double> progress, CancellationToken ct, LivenessRoots? roots = null)
     {
         var types = table.Types;
         var (addr, tids, sizes, gens) = table.Seal();
@@ -198,6 +284,13 @@ public sealed class HeapIndex
             Parallel.For(0, workers, new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = workers }, Run);
         }
 
+        bool[]? live = null;
+        if (roots is not null)
+        {
+            progress("Marking reachable objects", 0);
+            live = MarkLive(addr, sizes, gens, edges, chunk, roots, ct);
+        }
+
         var start = new int[n + 1];
         foreach (var (_, dst, count) in edges)
         {
@@ -223,6 +316,147 @@ public sealed class HeapIndex
         }
 
         progress("Indexed", 1);
-        return new HeapIndex(addr, tids, sizes, gens, types, start, sources);
+        return new HeapIndex(addr, tids, sizes, gens, types, start, sources, live);
+    }
+
+    /// <summary>
+    /// A forward mark from the GC roots over the edges the reference pass collected. Each worker's
+    /// edges are already grouped by source in ascending order (it walked its range of objects in
+    /// order), so the forward adjacency needs only a start offset per object, not a copy of the edges.
+    /// Returns null when the mark can't be trusted (no roots, or almost nothing reached on a big
+    /// heap), so callers fall back to counting every object.
+    /// </summary>
+    private static bool[]? MarkLive(ulong[] addr, long[] sizes, byte[] gens, (int[] Src, int[] Dst, int Count)[] edges, int chunk, LivenessRoots roots, CancellationToken ct)
+    {
+        var n = addr.Length;
+        if (n == 0)
+        {
+            return null;
+        }
+
+        // first[i]: where object i's outgoing edges start in its worker's arrays.
+        var first = new int[n];
+        for (var w = 0; w < edges.Length; w++)
+        {
+            var from = w * chunk;
+            var to = Math.Min(n, from + chunk);
+            var (src, _, count) = edges[w];
+            var p = 0;
+            for (var i = from; i < to; i++)
+            {
+                first[i] = p;
+                while (p < count && src[p] == i)
+                {
+                    p++;
+                }
+            }
+        }
+
+        var live = new bool[n];
+        var stack = new Stack<int>();
+        var seeded = 0;
+
+        int Find(ulong address)
+        {
+            var i = Array.BinarySearch(addr, address);
+            if (i >= 0)
+            {
+                return i;
+            }
+
+            var before = ~i - 1;
+            return before >= 0 && address < addr[before] + (ulong)Math.Max(1, sizes[before]) ? before : -1;
+        }
+
+        void Seed(int i)
+        {
+            if (i >= 0 && !live[i])
+            {
+                live[i] = true;
+                stack.Push(i);
+                seeded++;
+            }
+        }
+
+        void Drain()
+        {
+            var steps = 0;
+            while (stack.Count > 0)
+            {
+                if ((++steps & 0xffff) == 0)
+                {
+                    ct.ThrowIfCancellationRequested();
+                }
+
+                var i = stack.Pop();
+                var w = Math.Min(edges.Length - 1, i / Math.Max(1, chunk));
+                var (src, dst, count) = edges[w];
+                for (var e = first[i]; e < count && src[e] == i; e++)
+                {
+                    var j = dst[e];
+                    if (!live[j])
+                    {
+                        live[j] = true;
+                        stack.Push(j);
+                    }
+                }
+            }
+        }
+
+        foreach (var address in roots.Roots)
+        {
+            Seed(Find(address));
+        }
+
+        if (seeded == 0)
+        {
+            return null;
+        }
+
+        // The runtime keeps its own tables (the handles behind RuntimeType objects, static storage)
+        // on the pinned and frozen heaps without a root ClrMD reports. Frozen objects are immortal,
+        // and pinned-heap objects are almost always long-lived, so treat both as roots: this errs
+        // toward calling an object live, never toward hiding a real one.
+        for (var i = 0; i < n; i++)
+        {
+            if (gens[i] is 4 or 5)
+            {
+                Seed(i);
+            }
+        }
+
+        Drain();
+
+        // Dependent handles (ConditionalWeakTable): the secondary lives while the primary does.
+        // Repeat until nothing changes, since one dependent can make another's primary live.
+        var dependents = roots.Dependents.Select(d => (Primary: Find(d.Primary), Secondary: Find(d.Secondary)))
+            .Where(d => d.Primary >= 0 && d.Secondary >= 0).ToList();
+        for (var changed = true; changed;)
+        {
+            changed = false;
+            foreach (var (primary, secondary) in dependents)
+            {
+                if (live[primary] && !live[secondary])
+                {
+                    Seed(secondary);
+                    Drain();
+                    changed = true;
+                }
+            }
+        }
+
+        // A mark that reaches almost nothing means roots went missing (an odd runtime or a damaged
+        // dump): even an idle console app keeps a few thousand objects alive, so don't trust it.
+        // A heap that is mostly garbage is normal (a burst between gen 2 collections) and is kept.
+        var reached = 0;
+        foreach (var l in live)
+        {
+            if (l)
+            {
+                reached++;
+            }
+        }
+
+        return n > 20_000 && reached < 500 ? null : live;
     }
 }

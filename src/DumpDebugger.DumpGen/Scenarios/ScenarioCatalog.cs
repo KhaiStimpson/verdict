@@ -30,6 +30,8 @@ public static class ScenarioCatalog
         new("stackoverflow", "Console app: unbounded recursion over cyclic data overflows the stack; the runtime writes the dump.", StackOverflowScenario.RunAsync, Crashes: true),
         new("failfast", "Console app: an invariant check calls Environment.FailFast; the runtime writes the dump.", FailFastScenario.RunAsync, Crashes: true),
         new("connpool", "ASP.NET Core app: all 20 SQL connections are taken (14 held by exports awaiting a stuck PDF renderer, 6 leaked on an early return), and 30 customer requests block in SqlConnection.Open.", ConnectionPoolScenario.RunAsync, NeedsSqlServer: true),
+        new("idle-factory", "Healthy ASP.NET Core app, idle at capture: 40 IHttpClientFactory clients whose handlers rotated every second (hundreds of discarded clients and handlers not yet collected), a singleton that keeps a few clients, and telemetry-style background threads parked by design.", HealthyScenarios.IdleFactoryAsync),
+        new("after-burst", "Healthy console app after a burst: 40,000 caught exceptions, 300,000 repeated strings and an event with 5,000 subscribers, all already unreachable but not yet collected.", HealthyScenarios.AfterBurstAsync),
         new("assemblies", "Console app: 300 XmlSerializer assemblies generated one per call, and a plugin loaded into 60 load contexts that never unload.", AssembliesScenario.RunAsync),
     ];
 

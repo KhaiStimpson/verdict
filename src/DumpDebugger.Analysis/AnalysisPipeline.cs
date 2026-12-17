@@ -88,6 +88,7 @@ public sealed class AnalysisPipeline
                 Metadata = _index.Loaded.Metadata,
                 Pool = _pool,
                 AsyncStacks = _index.AsyncStacks,
+                InFlight = _index.InFlight,
                 ThreadTimes = threadTimes,
             };
 
@@ -161,6 +162,7 @@ public sealed class AnalysisPipeline
             // Locks held through a static field (common for app-wide gates) get named here.
             LockModelBuilder.ApplyHeapNames(_index.Locks!, _index.Locks!.Locks.Keys.Where(statics.ContainsKey).ToDictionary(a => a, a => statics[a]));
             _index.AsyncStacks = AsyncStackWalker.Walk(_index.Runtime, explorer.Index, ct);
+            _index.InFlight = InFlightCensusReader.Read(_index.Runtime, explorer.Index, ct);
             return explorer.LargeObjects();
         }, ct).ConfigureAwait(false);
         SetStage("objects", "Large-object identification", StageStatus.Done, _clock.Elapsed.TotalSeconds - t0,
@@ -211,7 +213,9 @@ public sealed class AnalysisPipeline
         IReadOnlyList<RequestCount> busiest;
         if (_context is not null && _overview is not null)
         {
-            verdict = VerdictSynthesizer.Synthesize(ranked, _context, complete);
+            var capture = CaptureState.Build(_context, ranked);
+            Capture = capture;
+            verdict = VerdictSynthesizer.Synthesize(ranked, _context, complete, capture);
             vitals = VitalsBuilder.Build(_context, _overview, _pool);
             busiest = _context.Threads.Where(t => t.Request is not null)
                 .GroupBy(t => t.Request!).Select(g => new RequestCount(g.Key, g.Count()))
@@ -242,6 +246,9 @@ public sealed class AnalysisPipeline
     }
 
     public void SetThreadPoolStats(ThreadPoolStats stats) => _pool = stats;
+
+    /// <summary>What the process was doing at capture, as of the last snapshot published.</summary>
+    public CaptureState? Capture { get; private set; }
 
     private List<AnalysisStage> StageSnapshot()
     {
