@@ -1,7 +1,7 @@
 verdict: Warning/High
   4,001 objects are pinned, mostly byte[] held by FrameBufferPool.s_buffers.
   A pinned object can't be moved by the garbage collector. Thousands of them scattered through the ordinary heap stop the GC compacting around them, so free space is stranded between them and the process grows even though little is live. A pinning handle that is never freed also keeps its object alive forever.
-capture: Idle/Medium server=False requests=0+? outbound=? pool=0/0 queued=0
+capture: Idle/Medium server=False requests=unknown pool-busy=0
 finding gc.pinned Warning/High [HighMemory]
   title: 4,001 objects are pinned, mostly `byte[]` held by `FrameBufferPool.s_buffers`
   why: 31.3 MB pinned in total · 4,001 of them in the compacting generations (0-2)

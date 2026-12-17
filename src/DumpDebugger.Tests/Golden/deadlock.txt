@@ -1,7 +1,7 @@
 verdict: Critical/High
   The app is hung: 2 requests are deadlocked, and 10 more threads are queued behind them.
   [#N] holds [OrderLedger._gate] and wants [InventoryCache._sync]. [#N] holds [InventoryCache._sync] and wants [OrderLedger._gate]. Neither can proceed, so everything that needs either lock is stuck.
-capture: Stalled/High server=True requests=12+12 outbound=12 pool=12/15 queued=0
+capture: Stalled/High server=True requests=some pool-busy=12
 finding deadlock.cycle.1 Critical/High [Hang,SlowCpu]
   title: Deadlock between `CheckoutService.Commit` and `InventoryService.Reserve`
   why: Lock-order inversion on 2 locks · 2 threads in cycle · 10 threads waiting behind

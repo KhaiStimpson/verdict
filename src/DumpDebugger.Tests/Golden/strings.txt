@@ -1,7 +1,7 @@
 verdict: Warning/High
   83.3 MB of duplicate strings (84% of the heap), mostly in ProductRow.Description.
   The same text is stored over and over as separate string objects. Readers and deserializers create a new string for every value they read, so a column or property with few distinct values (a status, a category, a description) costs memory per row instead of once.
-capture: Idle/Medium server=False requests=0+? outbound=? pool=0/0 queued=0
+capture: Idle/Medium server=False requests=unknown pool-busy=0
 finding strings.duplicates Warning/High [HighMemory]
   title: 83.3 MB of duplicate strings (84% of the heap), mostly in `ProductRow.Description`
   why: 37,501 copies of "Waterproof full-grain leather boot with a cushioned midsole…" · N distinct values repeated

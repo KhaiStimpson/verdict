@@ -1,7 +1,7 @@
 verdict: Warning/High
   Large Object Heap is 49% free space (fragmented).
   Objects of 85 KB or more go on the Large Object Heap, which the GC doesn't compact by default. When large buffers are allocated and dropped in mixed order, the gaps they leave are often too small or badly placed for the next allocation, so the process holds memory it isn't using.
-capture: Idle/Medium server=False requests=0+? outbound=? pool=0/0 queued=0
+capture: Idle/Medium server=False requests=unknown pool-busy=0
 finding loh.fragmentation Warning/High [HighMemory]
   title: Large Object Heap is 49% free space (fragmented)
   why: 193 MB free between 201 MB of live large objects

@@ -67,7 +67,9 @@ internal static partial class Golden
         sb.AppendLine($"  {d.Verdict.Body}");
         if (Captures.TryGetValue(d, out var c))
         {
-            sb.AppendLine($"capture: {c.Activity}/{c.Confidence} server={c.IsServer} requests={c.RequestsOnThreads}+{c.RequestsInFlight?.ToString() ?? "?"} outbound={c.OutboundHttp?.ToString() ?? "?"} pool={c.PoolBusy}/{c.PoolTotal} queued={c.Queued?.ToString() ?? "?"}");
+            // Only what a capture decides: exact counts depend on timing and the pool's size on the core count.
+            var inFlight = c.RequestsInFlight is null ? "unknown" : Math.Max(c.RequestsOnThreads, c.RequestsInFlight.Value) > 0 ? "some" : "none";
+            sb.AppendLine($"capture: {c.Activity}/{c.Confidence} server={c.IsServer} requests={inFlight} pool-busy={c.PoolBusy}");
         }
 
         foreach (var f in d.Findings.Where(include ?? (_ => true)))
@@ -109,6 +111,8 @@ internal static partial class Golden
         s = WorkItems().Replace(s, "N work items");
         s = CpuTime().Replace(s, "N of CPU used$1");
         s = RepeatedValues().Replace(s, "N distinct values repeated");
+        s = PoolWorkers().Replace(s, "of N pool workers");
+        s = ThreadTotal().Replace(s, "N threads (");
         return s;
     }
 
@@ -125,6 +129,14 @@ internal static partial class Golden
     // Counts every duplicated string on the heap, including the runtime's own, which vary by machine (125 here, 128 on CI).
     [GeneratedRegex(@"\d[\d,]* distinct values repeated")]
     private static partial Regex RepeatedValues();
+
+    /// <summary>The pool's size follows the machine's core count.</summary>
+    [GeneratedRegex(@"of \d+ pool workers")]
+    private static partial Regex PoolWorkers();
+
+    /// <summary>The runtime starts a background thread or two depending on the machine.</summary>
+    [GeneratedRegex(@"\b\d+ threads? \(")]
+    private static partial Regex ThreadTotal();
 
     [GeneratedRegex("0x[0-9a-f]{6,}")]
     private static partial Regex Address();

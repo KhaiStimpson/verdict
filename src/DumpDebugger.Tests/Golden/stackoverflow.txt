@@ -1,7 +1,7 @@
 verdict: Critical/High
   The process crashed with a stack overflow: OrgChart.PathOf called itself until the thread ran out of stack.
   It happened on [#N], which had 1.50 MB of stack used up. A stack overflow can't be caught, so the process ended immediately.
-capture: Crashing/High server=False requests=0+? outbound=? pool=0/0 queued=?
+capture: Crashing/High server=False requests=unknown pool-busy=0
 finding crash.stack-overflow Critical/High [Crash]
   title: Stack overflow: `OrgChart.PathOf` calls itself without end
   why: Thread #N · 1.50 MB of stack used up · the same frame repeats all the way down

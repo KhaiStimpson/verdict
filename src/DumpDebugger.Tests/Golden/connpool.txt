@@ -1,7 +1,7 @@
 verdict: Critical/High
   The app is waiting for database connections: all 20 pooled connections to Orders on 127.0.0.1 are taken, and 30 callers are queued for one.
   The connection pool is at `Max Pool Size` (20), so `Open()` waits until a connection is closed. 14 are held by `InvoiceExporter.ExportAsync` and 6 were leaked (never closed).
-capture: Stalled/High server=True requests=30+44 outbound=44 pool=30/50 queued=0
+capture: Stalled/High server=True requests=some pool-busy=30
 finding connection-pool.orders-on-127.0.0.1 Critical/High [Hang,SlowCpu]
   title: Connection pool exhausted: all 20 connections to Orders on 127.0.0.1 are in use and 30 callers are waiting for one
   why: `Max Pool Size` 20 · 20 open, 0 idle · 30 threads blocked in `Open()`, mostly `CustomerDirectory.CountOrders` · 14 held by `InvoiceExporter.ExportAsync` · 6 leaked

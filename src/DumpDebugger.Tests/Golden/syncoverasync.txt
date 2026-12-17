@@ -1,7 +1,7 @@
 verdict: Warning/High
   Sync-over-async: 200 threads block on Task.Result in PricingClient.GetQuote.
   Each thread is parked waiting for an async operation to finish. That operation's continuation usually needs a pool thread too, so under load the waiting threads starve the pool, and with a synchronization context it can deadlock outright.
-capture: Busy/High server=True requests=200+400 outbound=400 pool=200/214 queued=0
+capture: Busy/High server=True requests=some pool-busy=200
 finding sync-over-async.PricingClient.GetQuote Warning/High [Hang,SlowCpu]
   title: Sync-over-async: 200 threads block on `Task.Result` in `PricingClient.GetQuote`
   why: Serving `GET /api/pricing/quote` · each holds a thread-pool thread while it waits

@@ -1,7 +1,7 @@
 verdict: Warning/High
   TimeoutException in flight on 5 threads, in RetryPolicy.Backoff.
   Each of these threads caught an exception and is now waiting inside the handling code. Whatever it's waiting for keeps the request open; retry or back-off logic that never gives up looks exactly like this.
-capture: Busy/High server=True requests=5+5 outbound=5 pool=5/12 queued=0
+capture: Busy/High server=True requests=some pool-busy=5
 finding exceptions.inflight.System.TimeoutException.RetryPolicy.Backoff Warning/High [Crash,Hang]
   title: `TimeoutException` in flight on 5 threads, in `RetryPolicy.Backoff`
   why: "Payment gateway did not answer within 30 s for cart C-1." · sleeping

@@ -1,6 +1,6 @@
 verdict: Ok/Medium
   No hang or deadlock found. Worth a look: System.Byte[] is 89% of the heap, mostly 3 PDF documents in ReportCache.
-  4 threads (0 blocked) and a 304 MB managed heap. Nothing crossed a warning threshold. The views on the left have the detail if you're chasing something specific.
+  N threads (0 blocked) and a 304 MB managed heap. Nothing crossed a warning threshold. The views on the left have the detail if you're chasing something specific.
 finding heap.dominance.System.Byte[] Info/High [HighMemory]
   title: `System.Byte[]` is 89% of the heap, mostly 3 PDF documents in `ReportCache`
   why: 270 MB across 4 instances · top 3 270 MB

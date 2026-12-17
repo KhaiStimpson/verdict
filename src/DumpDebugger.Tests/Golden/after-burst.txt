@@ -1,5 +1,5 @@
 verdict: Ok/Medium
   No hang, deadlock or memory problem stood out.
-  3 threads (0 blocked) and a 48.1 MB managed heap (4.33 MB of it still referenced; the rest is garbage the GC hadn't collected yet). Nothing crossed a warning threshold. The views on the left have the detail if you're chasing something specific.
-capture: Idle/Medium server=False requests=0+? outbound=? pool=0/0 queued=0
+  N threads (0 blocked) and a 48.1 MB managed heap (4.33 MB of it still referenced; the rest is garbage the GC hadn't collected yet). Nothing crossed a warning threshold. The views on the left have the detail if you're chasing something specific.
+capture: Idle/Medium server=False requests=unknown pool-busy=0
 group: 1 × Program.Main(string[]) |  | GetAwaiter().GetResult()

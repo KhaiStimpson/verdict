@@ -1,7 +1,7 @@
 verdict: Critical/High
   The app is unresponsive: all 24 thread-pool workers are blocked and N work items are waiting for a thread.
   24 of them are waiting in `CatalogService.Search` (SemaphoreSlim.Wait). Until they're released, nothing else that needs a pool thread can run.
-capture: Stalled/High server=True requests=24+120 outbound=120 pool=24/24 queued=200
+capture: Stalled/High server=True requests=some pool-busy=24
 finding threadpool.starved Critical/High [Hang,SlowCpu]
   title: Thread pool starved: all 24 workers busy, N work items queued
   why: 24 blocked in `CatalogService.Search` (SemaphoreSlim.Wait) · pool at its maximum of 24

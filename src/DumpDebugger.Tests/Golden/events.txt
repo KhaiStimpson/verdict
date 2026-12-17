@@ -1,7 +1,7 @@
 verdict: Warning/High
   5,000 handlers are subscribed to PriceFeed.PriceChanged, mostly PriceTicker.OnPriceChanged.
   An event holds a reference to every subscriber, so a subscriber can't be collected until it unsubscribes or the publisher goes away. Objects that subscribe in their constructor and never unsubscribe pile up, and every time the event is raised all of them run, one after another.
-capture: Idle/Medium server=False requests=0+? outbound=? pool=0/0 queued=0
+capture: Idle/Medium server=False requests=unknown pool-busy=0
 finding events.subscribers.PriceFeed.PriceChanged Warning/High [HighMemory,SlowCpu]
   title: 5,000 handlers are subscribed to `PriceFeed.PriceChanged`, mostly `PriceTicker.OnPriceChanged`
   why: Subscribers are `PriceTicker` objects · each one is kept alive by the event

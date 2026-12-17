@@ -1,7 +1,7 @@
 verdict: Critical/High
   The app is hung on an async lock: InventoryService.ReserveAsync holds it and is waiting for it again, with 40 more operations queued behind.
   `InventoryService._gate` has no free slot. `InventoryService.ReserveAsync` took it and then called `InventoryService.RestockAsync`, which awaits the same semaphore, so it waits for itself. No thread is blocked: the waiters are suspended async operations, which is why the process looks idle.
-capture: Stalled/High server=False requests=0+? outbound=? pool=0/2 queued=0
+capture: Stalled/High server=False requests=unknown pool-busy=0
 finding async-lock.reentrant.InventoryService._gate Critical/High [Hang]
   title: Async deadlock on `InventoryService._gate`: `InventoryService.ReserveAsync` holds it and waits for it again in `InventoryService.RestockAsync`
   why: `SemaphoreSlim` with 0 of 1 slot free · 41 async waiters · no thread is blocked on it
