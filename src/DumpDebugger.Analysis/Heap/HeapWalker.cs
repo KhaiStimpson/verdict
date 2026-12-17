@@ -13,6 +13,14 @@ public sealed class TypeAggregate
     public long Size { get; set; }
     public long LohSize { get; set; }
 
+    /// <summary>Instances reachable from a GC root; null until the reachability mark has run (then <see cref="Count"/> includes garbage).</summary>
+    public long? LiveCount { get; set; }
+
+    public long? LiveSize { get; set; }
+
+    /// <summary>Live instances when known, otherwise every instance on the heap.</summary>
+    public long Live => LiveCount ?? Count;
+
     public bool IsApp { get; init; }
 }
 
@@ -31,6 +39,40 @@ public sealed class HeapModel
     public required ObjectTable Table { get; init; }
 
     public IEnumerable<TypeStat> TypeStats => Types.Select(t => new TypeStat(t.Name, t.Count, t.Size));
+
+    /// <summary>Bytes reachable from a GC root; null until the reachability mark has run.</summary>
+    public long? LiveBytes { get; private set; }
+
+    /// <summary>Fills the live counts per type from the reference index's reachability mark.</summary>
+    public void ApplyLiveness(HeapIndex index)
+    {
+        if (!index.LivenessKnown)
+        {
+            return;
+        }
+
+        var byMt = Types.ToDictionary(t => t.MethodTable);
+        foreach (var t in Types)
+        {
+            t.LiveCount = 0;
+            t.LiveSize = 0;
+        }
+
+        var stats = index.LiveByType();
+        long bytes = 0;
+        for (var tid = 0; tid < stats.Length; tid++)
+        {
+            if (byMt.TryGetValue(index.Types[tid].MethodTable, out var agg))
+            {
+                agg.LiveCount += stats[tid].Count;
+                agg.LiveSize += stats[tid].Size;
+            }
+
+            bytes += stats[tid].Size;
+        }
+
+        LiveBytes = bytes;
+    }
 }
 
 /// <summary>

@@ -1,0 +1,13 @@
+verdict: Ok/High
+  The process was idle when this dump was taken.
+  0 requests in flight, 0 of N pool workers busy, nothing queued. A dump shows a single moment, so this one can't show what makes requests slow or fail at other times. Capture one while the problem is happening (for example `dotnet-dump collect -p <pid>`, or procdump with a CPU or performance-counter trigger), ideally two a few seconds apart. Still worth a look, whatever the load: 4 IHttpClientFactory clients outlived their handler, held by QuoteDirectory._clients.
+capture: Idle/High server=True requests=none pool-busy=0
+finding http.factory-client-captured Info/Medium [Hang]
+  title: 4 `IHttpClientFactory` clients outlived their handler, held by `QuoteDirectory._clients`
+  why: 4 live factory clients · 4 still use a handler the factory has already rotated out
+  means: The factory replaces each named or typed client's handler every `HandlerLifetime` (two minutes by default), so connections are recycled and DNS changes are picked up. A client created once and kept by something long-lived (a singleton service, a static, a cached object) keeps its old handler and its connections for good. This is a design smell, not usually the cause of a hang or a timeout on its own.
+  next: Don't keep the client in `QuoteDirectory._clients`: inject `IHttpClientFactory` and call `CreateClient` per operation, or register the service that holds it as transient or scoped.
+  next: If the client must live for the whole process, use one with `SocketsHttpHandler.PooledConnectionLifetime` set instead of a factory client.
+  evidence: Object HttpClient
+group: 1 × HealthyScenarios.Telemetry.Start lambda() |  | SemaphoreSlim.Wait
+group: 1 × Program.Main(string[]) |  | GetAwaiter().GetResult()

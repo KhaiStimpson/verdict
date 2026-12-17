@@ -1,10 +1,11 @@
 verdict: Warning/High
   5,000 timers waiting to call SessionCache.Touch lambda, kept by SessionCache.
-  Each `System.Threading.Timer` stays registered, and keeps its callback, its state and everything they reference alive, until it's disposed. A timer created per session or per request and stored somewhere piles up, and so does everything it captures.
+  Each `System.Threading.Timer` stays registered, and keeps its callback, its state and everything they reference alive, until it's disposed. A timer created per session or per request and stored somewhere piles up, and so does everything it captures. One dump shows how many there are now; a second one later shows whether the number keeps growing.
+capture: Idle/Medium server=False requests=unknown pool-busy=0
 finding timers.leak Warning/High [HighMemory,SlowCpu]
   title: 5,000 timers waiting to call `SessionCache.Touch lambda`, kept by `SessionCache`
-  why: 5,000 timers registered in total · next due in 0:20:00
-  means: Each `System.Threading.Timer` stays registered, and keeps its callback, its state and everything they reference alive, until it's disposed. A timer created per session or per request and stored somewhere piles up, and so does everything it captures.
+  why: 5,000 timers registered in total · each due 0:20:00 after it was set
+  means: Each `System.Threading.Timer` stays registered, and keeps its callback, its state and everything they reference alive, until it's disposed. A timer created per session or per request and stored somewhere piles up, and so does everything it captures. One dump shows how many there are now; a second one later shows whether the number keeps growing.
   next: Dispose (and remove) the timer when its entry goes away in `SessionCache`.
   next: Use one timer that sweeps all entries instead of one timer per entry.
   next: For cache expiry, `MemoryCache` with an expiration does this without a timer per item.

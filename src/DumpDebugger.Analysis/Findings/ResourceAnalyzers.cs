@@ -32,7 +32,7 @@ public sealed class DuplicateStringsAnalyzer : IFindingAnalyzer
 
         // Cheap exit: strings can't waste more than they occupy.
         var strings = heap.Types.FirstOrDefault(t => t.Name == "System.String");
-        if (strings is null || strings.Size < MinWastedBytes)
+        if (strings is null || (strings.LiveSize ?? strings.Size) < MinWastedBytes)
         {
             yield break;
         }
@@ -45,12 +45,13 @@ public sealed class DuplicateStringsAnalyzer : IFindingAnalyzer
         }
 
         var clr = context.Runtime.Heap;
-        var stride = (int)Math.Max(1, strings.Count / MaxSampled);
+        var stride = (int)Math.Max(1, strings.Live / MaxSampled);
         var groups = new Dictionary<(long Size, ulong Hash), (int Count, ulong Sample)>();
         var seen = 0L;
         for (var i = 0; i < index.Count; i++)
         {
-            if (index.TypeIds[i] != stringType || seen++ % stride != 0)
+            // Garbage strings (formatted log lines, request headers) cost nothing once collected.
+            if (index.TypeIds[i] != stringType || !index.IsLive(i) || seen++ % stride != 0)
             {
                 continue;
             }
@@ -91,7 +92,8 @@ public sealed class DuplicateStringsAnalyzer : IFindingAnalyzer
             }
         }
 
-        var share = heap.Overview.TotalBytes == 0 ? 0 : (double)wasted / heap.Overview.TotalBytes;
+        var heapBytes = heap.LiveBytes ?? heap.Overview.TotalBytes;
+        var share = heapBytes == 0 ? 0 : (double)wasted / heapBytes;
         if (top is not { } worst || wasted < MinWastedBytes || share < MinShare)
         {
             yield break;
@@ -119,7 +121,7 @@ public sealed class DuplicateStringsAnalyzer : IFindingAnalyzer
             [Symptom.HighMemory],
             [
                 EntityUri.ObjectRef(worst.Value.Sample, $"\"{Clip(sample, 40)}\"", $"one of {Count(copies)} copies · {Bytes(worst.Key.Size)} each"),
-                EntityUri.TypeRef("System.String", "String", $"{Bytes(strings.Size)} · {Count(strings.Count)} instances"),
+                EntityUri.TypeRef("System.String", "String", $"{Bytes(strings.LiveSize ?? strings.Size)} · {Count(strings.Live)} instances"),
             ],
             Scores.For(severity, confidence, share),
             FindingVisual.Heap));
@@ -194,7 +196,8 @@ public sealed class EventHandlerLeakAnalyzer : IFindingAnalyzer
         var events = new List<(ulong Address, int Handlers, ClrObject List)>();
         for (var i = 0; i < index.Count; i++)
         {
-            if (!isDelegate[index.TypeIds[i]])
+            // Every += builds a new delegate; the ones it replaced are garbage sharing the same subscribers.
+            if (!isDelegate[index.TypeIds[i]] || !index.IsLive(i))
             {
                 continue;
             }
@@ -211,7 +214,7 @@ public sealed class EventHandlerLeakAnalyzer : IFindingAnalyzer
             events.Add((obj.Address, (int)count, list));
         }
 
-        foreach (var (address, handlers, list) in events.OrderByDescending(e => e.Handlers).Take(3))
+        foreach (var (address, handlers, list) in events.GroupBy(e => e.List.Address).Select(g => g.First()).OrderByDescending(e => e.Handlers).Take(3))
         {
             var methods = new Dictionary<string, int>();
             var targetTypes = new Dictionary<string, int>();
@@ -317,7 +320,9 @@ public sealed class GcHandleAnalyzer : IFindingAnalyzer
                 continue;
             }
 
-            if (handle.HandleKind is ClrHandleKind.Pinned or ClrHandleKind.AsyncPinned)
+            // Async-pinned handles are overlapped I/O in flight (one per pending socket or file
+            // read): they scale with open connections and are released when the I/O completes.
+            if (handle.HandleKind is ClrHandleKind.Pinned)
             {
                 // The runtime pins a few object[] of its own (statics, the handle table): not the app's.
                 if (typeName == "System.Object[]")
@@ -349,7 +354,9 @@ public sealed class GcHandleAnalyzer : IFindingAnalyzer
         {
             var top = pinned.OrderByDescending(kv => kv.Value.Count).First();
             var holder = context.Explorer is { } explorer ? StaticHolder(explorer, top.Value.Sample) : null;
-            var severity = pinnedTotal >= WarnPinned ? Severity.Warning : Severity.Info;
+            // Pinning only fragments the generations the GC compacts; on the large and pinned
+            // object heaps it costs nothing, so only those pins can make this a warning.
+            var severity = (index is null ? pinnedTotal : pinnedMovable) >= WarnPinned ? Severity.Warning : Severity.Info;
             var shortName = FrameClassifier.ShortTypeName(top.Key);
             yield return new AnalyzerResult(new Finding(
                 "gc.pinned", Name, severity, Confidence.High,

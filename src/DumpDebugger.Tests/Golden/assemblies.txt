@@ -1,6 +1,7 @@
 verdict: Warning/High
   300 assemblies were generated at run time, mostly by XmlSerializer for OrderFeed.
   An `XmlSerializer` for `OrderFeed` is being created per call through a constructor that doesn't cache, and each one generates an assembly that is never unloaded. That memory is outside the managed heap, so the heap looks healthy while the process keeps growing.
+capture: Idle/Medium server=False requests=unknown pool-busy=0
 finding assemblies.dynamic Warning/High [HighMemory,SlowCpu]
   title: 300 assemblies were generated at run time, mostly by `XmlSerializer` for `OrderFeed`
   why: 300 of the 384 loaded modules were generated at run time · each one a serializer for `OrderFeed`

@@ -140,6 +140,8 @@ public sealed class DumpIndex : IDisposable
 
     public Core.Contracts.AsyncStacksResult? AsyncStacks { get; set; }
 
+    public Threads.InFlightCensus? InFlight { get; set; }
+
     /// <summary>The heap walk's aggregates, walking now if analysis hasn't yet (e.g. the diagnosis came from the workspace cache).</summary>
     public async Task<HeapModel> EnsureHeapAsync(CancellationToken ct)
     {
@@ -174,8 +176,14 @@ public sealed class DumpIndex : IDisposable
             if (Explorer is null)
             {
                 var heap = await EnsureHeapAsync(ct).ConfigureAwait(false);
-                var index = await WithClrAsync(() => HeapIndex.Build(Runtime.Heap, heap.Table, progress ?? ((_, _) => { }), ct), ct).ConfigureAwait(false);
-                Explorer = new ObjectExplorer(Runtime, index);
+                var (index, statics) = await WithClrAsync(() =>
+                {
+                    var statics = ObjectExplorer.ReadStatics(Runtime);
+                    var built = HeapIndex.Build(Runtime.Heap, heap.Table, progress ?? ((_, _) => { }), ct, LivenessRoots.From(Runtime, statics.Keys));
+                    return (built, statics);
+                }, ct).ConfigureAwait(false);
+                heap.ApplyLiveness(index);
+                Explorer = new ObjectExplorer(Runtime, index, statics);
             }
 
             return Explorer;

@@ -23,6 +23,9 @@ public sealed class DumpTools(DumpRegistry registry)
     public const string Instructions =
         "Sagaro Verdict analyzes .NET memory dumps (hangs, deadlocks, high memory, crashes). " +
         "Start with get_diagnosis: it gives a plain-English verdict and ranked findings with evidence. " +
+        "Findings are heuristics read from a single snapshot: before repeating one as the cause, check it against the vitals " +
+        "(was anything in flight or busy when the dump was taken?) and its evidence, confirm it with the drill-in tools, " +
+        "and say what one dump can't show (growth over time, which call timed out, OS socket states). " +
         "Then drill in with the ids it mentions: get_thread for thread ids, get_wait_graph for locks, " +
         "inspect_object / why_alive for object addresses, list_instances for type names. " +
         "Tools use the dump open in the Sagaro Verdict app unless `dump` names another one; open_dump opens a .dmp file by path. " +
@@ -85,7 +88,7 @@ public sealed class DumpTools(DumpRegistry registry)
     });
 
     [McpServerTool(Name = "get_diagnosis", Title = "Get the diagnosis", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("The starting point. Returns the plain-English verdict, vitals, and ranked findings for a dump; each finding says why it was raised, what it means, what to do next, and lists its evidence (threads, locks, objects, types) by id. If analysis is still running it waits, then returns what is ready so far along with the stage in progress.")]
+    [Description("The starting point. Returns the verdict, vitals, and ranked findings for a dump (suspicions with evidence, to be confirmed with the other tools); each finding says why it was raised, what it means, what to do next, and lists its evidence (threads, locks, objects, types) by id. If analysis is still running it waits, then returns what is ready so far along with the stage in progress.")]
     public Task<string> GetDiagnosis(
         [Description(DumpParam)] string? dump = null,
         [Description("What was observed, to rank matching findings first: hang, highMemory, crash or slowCpu.")] string? symptom = null,

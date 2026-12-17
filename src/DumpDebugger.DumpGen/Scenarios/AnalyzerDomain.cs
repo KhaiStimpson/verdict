@@ -265,3 +265,40 @@ namespace Contoso.Devices
         }
     }
 }
+
+namespace Contoso.Pricing
+{
+    /// <summary>A typed client from IHttpClientFactory.</summary>
+    public sealed class QuoteApi(HttpClient http)
+    {
+        public Task<string> GetAsync(string ccy) => http.GetStringAsync($"/rates/{ccy}");
+    }
+
+    /// <summary>A singleton that keeps factory clients for good: they never see the factory's handler rotation.</summary>
+    public sealed class QuoteDirectory
+    {
+        private readonly List<HttpClient> _clients = [];
+
+        public void Warm(IHttpClientFactory factory)
+        {
+            for (var i = 0; i < 4; i++)
+            {
+                _clients.Add(factory.CreateClient($"partner-{i}"));
+            }
+        }
+    }
+
+    public sealed class PriceFeed
+    {
+        public event EventHandler? Changed;
+
+        public void Raise() => Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public sealed class PriceListener
+    {
+        public int Seen { get; private set; }
+
+        public void OnChanged(object? sender, EventArgs e) => Seen++;
+    }
+}

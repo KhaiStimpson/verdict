@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using DumpDebugger.Analysis;
+using DumpDebugger.Analysis.Findings;
 using DumpDebugger.Analysis.Threads;
 using DumpDebugger.Core.Contracts;
 
@@ -33,7 +34,13 @@ internal static partial class Golden
     {
         var dump = await FixtureDumps.GetAsync(scenario);
         using var index = DumpIndex.Open(dump);
-        var diagnosis = await new AnalysisPipeline(index, _ => Task.CompletedTask).RunAsync(includeHeap: true, CancellationToken.None);
+        var pipeline = new AnalysisPipeline(index, _ => Task.CompletedTask);
+        var diagnosis = await pipeline.RunAsync(includeHeap: true, CancellationToken.None);
+        if (pipeline.Capture is { } capture)
+        {
+            Captures.AddOrUpdate(diagnosis, capture);
+        }
+
         var (threads, _) = await index.EnsureThreadsAsync(CancellationToken.None);
         var groups = ThreadQueries.Groups(threads, new ThreadGroupsQuery(ThreadGrouping.Stack, ThreadStateFilter.All, null));
         return (diagnosis, groups);
@@ -49,12 +56,22 @@ internal static partial class Golden
         return Normalize(text);
     }
 
+    /// <summary>The capture state each analyzed diagnosis was judged with (it isn't part of the contract yet).</summary>
+    public static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Diagnosis, CaptureState> Captures = new();
+
     private static string RenderCore(Diagnosis d, ThreadGroupsResult? groups, Func<Finding, bool>? include)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"verdict: {d.Verdict.Severity}/{d.Verdict.Confidence}");
         sb.AppendLine($"  {d.Verdict.Headline}");
         sb.AppendLine($"  {d.Verdict.Body}");
+        if (Captures.TryGetValue(d, out var c))
+        {
+            // Only what a capture decides: exact counts depend on timing and the pool's size on the core count.
+            var inFlight = c.RequestsInFlight is null ? "unknown" : Math.Max(c.RequestsOnThreads, c.RequestsInFlight.Value) > 0 ? "some" : "none";
+            sb.AppendLine($"capture: {c.Activity}/{c.Confidence} server={c.IsServer} requests={inFlight} pool-busy={c.PoolBusy}");
+        }
+
         foreach (var f in d.Findings.Where(include ?? (_ => true)))
         {
             sb.AppendLine($"finding {f.Id} {f.Severity}/{f.Confidence} [{string.Join(",", f.Symptoms)}]");
@@ -94,6 +111,9 @@ internal static partial class Golden
         s = WorkItems().Replace(s, "N work items");
         s = CpuTime().Replace(s, "N of CPU used$1");
         s = RepeatedValues().Replace(s, "N distinct values repeated");
+        s = PoolWorkers().Replace(s, "of N pool workers");
+        s = LiveSockets().Replace(s, "N live sockets");
+        s = ThreadTotal().Replace(s, "N threads (");
         return s;
     }
 
@@ -110,6 +130,18 @@ internal static partial class Golden
     // Counts every duplicated string on the heap, including the runtime's own, which vary by machine (125 here, 128 on CI).
     [GeneratedRegex(@"\d[\d,]* distinct values repeated")]
     private static partial Regex RepeatedValues();
+
+    /// <summary>The pool's size follows the machine's core count.</summary>
+    [GeneratedRegex(@"of \d+ pool workers")]
+    private static partial Regex PoolWorkers();
+
+    /// <summary>How many sockets are open at capture depends on how far the scenario's connections got.</summary>
+    [GeneratedRegex(@"\d[\d,]* live sockets")]
+    private static partial Regex LiveSockets();
+
+    /// <summary>The runtime starts a background thread or two depending on the machine.</summary>
+    [GeneratedRegex(@"\b\d+ threads? \(")]
+    private static partial Regex ThreadTotal();
 
     [GeneratedRegex("0x[0-9a-f]{6,}")]
     private static partial Regex Address();

@@ -1,6 +1,7 @@
 verdict: Critical/High
   The process ended itself with Environment.FailFast, called from LedgerGuard.EnsureBalanced.
   "Ledger out of balance: debits 1200.00, credits 1150.00. Refusing to post." It was called on [#N]; nothing after that point ran.
+capture: Crashing/High server=False requests=unknown pool-busy=0
 finding crash.fail-fast Critical/High [Crash]
   title: The process ended itself: `Environment.FailFast` called from `LedgerGuard.EnsureBalanced`
   why: "Ledger out of balance: debits 1200.00, credits 1150.00. Refusing to post." · thread #N

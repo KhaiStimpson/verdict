@@ -34,8 +34,14 @@ public static class VitalsBuilder
 
         var requests = threads.Where(t => t.Request is not null).ToList();
         var stuck = requests.Count(t => t.State is ThreadState.Blocked or ThreadState.Waiting);
-        vitals.Add(new Vital("requests", "Requests in flight", Count(requests.Count),
-            requests.Count == 0 ? "none found on threads" : $"{stuck} stuck waiting",
+
+        // Async requests awaiting I/O hold no thread; the heap census still sees them.
+        var awaiting = Math.Max(0, (context.InFlight?.Requests ?? 0) - requests.Count);
+        var inFlight = requests.Count + awaiting;
+        var detail = inFlight == 0
+            ? context.InFlight?.Requests is null ? "none found on threads" : "none on threads or awaiting I/O"
+            : awaiting > 0 ? $"{Count(awaiting)} awaiting I/O · {stuck} stuck on threads" : $"{stuck} stuck waiting";
+        vitals.Add(new Vital("requests", "Requests in flight", Count(inFlight), detail,
             requests.Count == 0 ? 0 : (double)stuck / requests.Count, stuck > 0 ? Tone.Warning : Tone.Neutral));
 
         var exceptions = threads.Count(t => t.Exception is not null);

@@ -103,7 +103,11 @@ if (-not $SkipStartCheck) {
         Start-Sleep -Milliseconds 500
     }
     if ($proc.HasExited) { $exit = $proc.ExitCode } else { Stop-Process -Id $proc.Id -Force; $proc.WaitForExit(10000) | Out-Null }
-    Remove-Item -Recurse -Force $data -ErrorAction SilentlyContinue
+    # Best effort: WebView2's child processes can still be deleting files in the scratch folder as we walk it,
+    # and a vanished file is a terminating error in Remove-Item even with SilentlyContinue.
+    for ($attempt = 0; $attempt -lt 5 -and (Test-Path $data); $attempt++) {
+        try { Remove-Item -Recurse -Force $data -ErrorAction Stop } catch { Start-Sleep -Milliseconds 500 }
+    }
     if (-not $ok) {
         if ($null -ne $exit) { throw ('The published app exited on start (exit code 0x{0:x8}).' -f $exit) }
         throw "The published app didn't open its WebView within 90 seconds."

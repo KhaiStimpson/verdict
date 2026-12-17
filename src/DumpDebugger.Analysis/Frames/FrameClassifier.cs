@@ -17,6 +17,23 @@ public static partial class FrameClassifier
     private static readonly string[] FrameworkPrefixes =
         ["System.", "Microsoft.", "Internal.", "Windows.", "MS.", "Interop", "netstandard", "mscorlib", "WindowsBase", "Presentation", "DynamicClass", "<CrtImplementationDetails>"];
 
+    /// <summary>
+    /// Widely used third-party libraries. They aren't the user's code, so their threads and frames
+    /// must not read as "the app is stuck here": a Serilog sink pump, a Hangfire worker or the Redis
+    /// multiplexer's reader parks by design, and a finding that points at them is a false lead.
+    /// Matched against the module name and the type name, with a trailing dot (or an exact match).
+    /// </summary>
+    private static readonly string[] LibraryPrefixes =
+    [
+        "Serilog", "NLog", "log4net", "Polly", "StackExchange.Redis", "Npgsql", "Dapper", "MySqlConnector", "MySql.Data", "Oracle.", "MongoDB.",
+        "Pomelo.", "Azure.", "Amazon.", "AWSSDK", "Google.", "Grpc.", "OpenTelemetry", "Datadog.", "NewRelic.", "Elastic.", "Sentry", "App.Metrics",
+        "Hangfire", "Quartz", "MassTransit", "RabbitMQ.", "Confluent.", "NServiceBus", "Rebus", "Orleans", "Akka", "Newtonsoft.", "MessagePack",
+        "protobuf-net", "ProtoBuf", "Autofac", "Castle.", "Ninject", "SimpleInjector", "Lamar", "MediatR", "AutoMapper", "FluentValidation", "Refit",
+        "RestSharp", "Flurl", "Swashbuckle", "NSwag", "HotChocolate", "GraphQL", "Ocelot", "Yarp", "Duende.", "IdentityServer4", "IdentityModel",
+        "Steeltoe", "Nito.", "Humanizer", "CsvHelper", "ClosedXML", "DocumentFormat.OpenXml", "EPPlus", "OfficeOpenXml", "SixLabors.", "SkiaSharp",
+        "Lucene.", "Bogus", "Mono.", "Topshelf", "ServiceStack", "Marten", "Wolverine", "JasperFx", "Lucene", "EasyNetQ", "Consul", "Winton.",
+    ];
+
     public static StackFrame Classify(ClrStackFrame frame, bool isTop, SourceLocator? sources)
     {
         if (frame.Kind != ClrStackFrameKind.ManagedMethod || frame.Method is null)
@@ -67,7 +84,27 @@ public static partial class FrameClassifier
             return FrameKind.Framework;
         }
 
+        if ((module is not null && IsLibrary(module)) || IsLibrary(typeName))
+        {
+            return FrameKind.Framework;
+        }
+
         return FrameworkPrefixes.Any(p => typeName.StartsWith(p, StringComparison.Ordinal)) ? FrameKind.Framework : FrameKind.App;
+    }
+
+    /// <summary>Whether <paramref name="name"/> (a module or a full type name) belongs to a well-known third-party library.</summary>
+    public static bool IsLibrary(string name)
+    {
+        foreach (var p in LibraryPrefixes)
+        {
+            if (name.StartsWith(p, StringComparison.OrdinalIgnoreCase)
+                && (name.Length == p.Length || p.EndsWith('.') || p.EndsWith('-') || name[p.Length] is '.' or '`' or '+'))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static bool IsAppType(string? typeName, ClrModule? module) =>

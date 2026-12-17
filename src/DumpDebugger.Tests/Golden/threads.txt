@@ -1,6 +1,7 @@
 verdict: Warning/High
   300 dedicated threads are in DeviceListener.Listen, almost all waiting (SemaphoreSlim.Wait).
   Every thread reserves its own stack (1 MB by default) and has to be scheduled by the operating system, whether it's working or waiting. Hundreds of threads parked at the same line usually mean a thread per connection, device or job: it works at small scale, then memory and context switching climb with every one added.
+capture: Idle/Medium server=False requests=unknown pool-busy=0
 finding threads.dedicated.DeviceListener.Listen Warning/High [SlowCpu,HighMemory]
   title: 300 dedicated threads are in `DeviceListener.Listen`, almost all waiting (SemaphoreSlim.Wait)
   why: 303 threads in the process · 300 started by the app for the same job

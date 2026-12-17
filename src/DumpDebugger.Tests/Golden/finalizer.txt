@@ -1,6 +1,7 @@
 verdict: Critical/High
   Finalizer thread is blocked; 50,010 objects are waiting to be finalized.
   One thread runs every finalizer, one at a time. While it's stuck, nothing that needs finalizing is released, so memory and any native handles those objects own keep growing until the process runs out.
+capture: Stalled/High server=False requests=unknown pool-busy=0
 finding finalizer.backlog Critical/High [HighMemory,Hang]
   title: Finalizer thread is blocked; 50,010 objects are waiting to be finalized
   why: Finalizer thread stuck in `LegacyConnection.Finalize` waiting for [LegacyConnectionPool.Gate] held by [#N] · mostly `LegacyConnection` (49,998)

@@ -4,6 +4,16 @@ All notable changes to Sagaro Verdict are recorded here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
+### Changed
+
+- **Fewer false alarms.** Heap findings count only objects that are still referenced. Garbage the GC hasn't collected yet (disposed clients, caught exceptions, formatted strings) no longer raises a finding.
+- **The verdict says what the process was doing.** When a server was idle at capture, the verdict says so first, and explains that one dump can't show what causes slowdowns or timeouts at other times. Requests in flight now include async requests awaiting I/O, which hold no thread.
+- **`HttpClient` per call** is now judged from each client's handler. Clients from `IHttpClientFactory`, and clients that share a handler, no longer count. A new note reports factory clients kept past their handler's rotation, for example by a singleton.
+- **Timers, pinned objects and event handlers.** Timeouts the framework arms for work in flight (`CancelAfter`, `Task.Delay`, HttpClient's timeout) no longer raise the timer finding. Pins on the large and pinned object heaps no longer raise the pinned-object warning. Each event is reported once.
+- **Third-party libraries** (Serilog, Polly, StackExchange.Redis, Npgsql, Hangfire and about 75 more) are no longer treated as your code, so their threads don't look stuck.
+
 ## [0.1.0] - 2026-12-16
 
 The first public release of Sagaro Verdict (formerly Dump Debugger), a Windows app that opens a .NET memory dump and explains why the app hung, crashed or used too much memory.
@@ -30,5 +40,6 @@ The first public release of Sagaro Verdict (formerly Dump Debugger), a Windows a
 
 - Renamed from Dump Debugger to Sagaro Verdict. Settings and data moved to `%LOCALAPPDATA%\Sagaro\Verdict\`, and on first run the app copies over the MCP and symbol settings from Dump Debugger. Existing `<dump>.dumpdebugger/` workspaces keep working.
 
-[Unreleased]: https://github.com/KhaiStimpson/verdict/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/KhaiStimpson/verdict/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/KhaiStimpson/verdict/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/KhaiStimpson/verdict/releases/tag/v0.1.0

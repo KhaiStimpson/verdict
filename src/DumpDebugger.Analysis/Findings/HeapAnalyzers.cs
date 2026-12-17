@@ -99,14 +99,16 @@ public sealed class ExceptionsAnalyzer : IFindingAnalyzer
         }
 
         var exceptionTypes = heap.Types.Where(t => !Preallocated.Contains(t.Name) && IsExceptionType(context.Runtime, t)).ToList();
-        var total = exceptionTypes.Sum(t => t.Count);
+        // Exceptions that were thrown, caught and dropped are garbage until the next gen 2 GC:
+        // only the ones something still references are a storm worth reporting.
+        var total = exceptionTypes.Sum(t => t.Live);
         if (total < 500)
         {
             yield break;
         }
 
-        var top = exceptionTypes.OrderByDescending(t => t.Count).First();
-        var sample = SampleOf(context.Explorer.Index, top.Name);
+        var top = exceptionTypes.OrderByDescending(t => t.Live).First();
+        var sample = SampleOf(context.Explorer.Index, top.Name, liveOnly: true);
         string? message = null;
         string? holder = null;
         if (sample >= 0)
@@ -119,25 +121,25 @@ public sealed class ExceptionsAnalyzer : IFindingAnalyzer
         yield return new AnalyzerResult(new Finding(
             "exceptions.storm", Name, Severity.Info, Confidence.High,
             $"{Count(total)} exception objects are alive, mostly {Code(FrameClassifier.ShortTypeName(top.Name))}" + (holder is null ? "" : $" kept by {Code(holder.Replace("static ", ""))}"),
-            (message is null ? "" : $"e.g. \"{Clip(message, 100)}\" · ") + $"{Count(top.Count)} × {FrameClassifier.ShortTypeName(top.Name)}",
+            (message is null ? "" : $"e.g. \"{Clip(message, 100)}\" · ") + $"{Count(top.Live)} × {FrameClassifier.ShortTypeName(top.Name)}",
             "Exceptions are expensive to throw (stack capture) and, kept in a list or log, they keep their stack traces and everything they reference alive. Thousands of them usually mean an exception used for control flow, or an error log with no cap.",
             [
                 holder is null ? "Find what keeps them alive: open one and check its path to a GC root." : $"Cap or flush {Code(holder.Replace("static ", ""))}: keep the last N, or log and drop the object.",
                 "If the same exception is thrown on a hot path, check the condition up front instead of throwing.",
             ],
             [Symptom.HighMemory, Symptom.SlowCpu],
-            [EntityUri.TypeRef(top.Name, FrameClassifier.ShortTypeName(top.Name), $"{Count(top.Count)} instances")],
+            [EntityUri.TypeRef(top.Name, FrameClassifier.ShortTypeName(top.Name), $"{Count(top.Live)} instances")],
             Scores.For(Severity.Info, Confidence.High, Math.Min(1, total / 10_000.0))));
     }
 
     private static bool IsExceptionType(ClrRuntime runtime, TypeAggregate t) =>
         runtime.Heap.GetTypeByMethodTable(t.MethodTable)?.IsException == true;
 
-    internal static int SampleOf(HeapIndex index, string typeName)
+    internal static int SampleOf(HeapIndex index, string typeName, bool liveOnly = false)
     {
         for (var i = 0; i < index.Count; i++)
         {
-            if (index.TypeOf(i).Name == typeName)
+            if (index.TypeOf(i).Name == typeName && (!liveOnly || index.IsLive(i)))
             {
                 return i;
             }
@@ -261,95 +263,6 @@ public sealed class LohFragmentationAnalyzer : IFindingAnalyzer
     }
 }
 
-/// <summary>HttpClient/socket exhaustion: a new HttpClient (handler, connection pool, sockets) per call instead of a shared one.</summary>
-public sealed class HttpClientAnalyzer : IFindingAnalyzer
-{
-    public string Name => "http-sockets";
-
-    public AnalyzerStage Stage => AnalyzerStage.Heap;
-
-    public IEnumerable<AnalyzerResult> Analyze(AnalysisContext context)
-    {
-        if (context.Heap is not { } heap)
-        {
-            yield break;
-        }
-
-        long CountOf(params string[] names) => heap.Types.Where(t => names.Contains(t.Name)).Sum(t => t.Count);
-        var clients = CountOf("System.Net.Http.HttpClient");
-        var handlers = CountOf("System.Net.Http.HttpClientHandler", "System.Net.Http.SocketsHttpHandler");
-        var sockets = CountOf("System.Net.Sockets.Socket");
-        // Sockets alone aren't a finding: a busy server has plenty. Many clients is the bug.
-        if (clients < 50)
-        {
-            yield break;
-        }
-
-        var creator = context.Explorer is { } ex ? Creator(context.Runtime, ex, "System.Net.Http.HttpClient") : null;
-        var severity = clients >= 50 ? Severity.Warning : Severity.Info;
-        yield return new AnalyzerResult(new Finding(
-            "http.client-per-call", Name, severity, Confidence.Medium,
-            clients >= 50
-                ? $"{Count(clients)} {Code("HttpClient")} instances and {Count(sockets)} sockets: a new client per call" + (creator is null ? "" : $" in {Code(creator)}")
-                : $"{Count(sockets)} sockets are open",
-            $"{Count(handlers)} handlers, each with its own connection pool",
-            "Each HttpClient gets its own handler and connection pool, so connections aren't shared or reused. Every call pays for a new TCP (and TLS) handshake, and under load the machine runs out of outbound ports (\"Only one usage of each socket address is normally permitted\").",
-            [
-                "Create one `HttpClient` and reuse it for the life of the app, or use `IHttpClientFactory`.",
-                "If you need DNS changes to be picked up, set `SocketsHttpHandler.PooledConnectionLifetime` on the shared handler instead of recreating clients.",
-                creator is null ? "Find where clients are created: open an HttpClient instance and check what references it." : $"Start in {Code(creator)}, which creates them.",
-            ],
-            [Symptom.SlowCpu, Symptom.Hang],
-            [EntityUri.TypeRef("System.Net.Http.HttpClient", "HttpClient", $"{Count(clients)} instances"), EntityUri.TypeRef("System.Net.Sockets.Socket", "Socket", $"{Count(sockets)} instances")],
-            Scores.For(severity, Confidence.Medium, Math.Min(1, clients / 300.0))));
-    }
-
-    /// <summary>The app method most instances are held by: an async method's state machine or an app object's field.</summary>
-    internal static string? Creator(ClrRuntime runtime, ObjectExplorer explorer, string typeName)
-    {
-        var index = explorer.Index;
-        var votes = new Dictionary<string, int>();
-        var seen = 0;
-        for (var i = 0; i < index.Count && seen < 40; i++)
-        {
-            if (index.TypeOf(i).Name != typeName)
-            {
-                continue;
-            }
-
-            seen++;
-            foreach (var s in index.ReferrersOf(i))
-            {
-                var t = index.TypeOf(s);
-                string? name = null;
-                if (t.Name?.Contains("StateMachineBox<", StringComparison.Ordinal) == true)
-                {
-                    var box = runtime.Heap.GetObject(index.Addresses[s]);
-                    var sm = AsyncStackWalker.StateMachineType(box);
-                    if (sm is not null && FrameClassifier.IsAppType(sm.Name, sm.Module))
-                    {
-                        name = AsyncStackWalker.MethodOf(box);
-                    }
-                }
-                else if (FrameClassifier.IsAppType(t.Name, t.Module))
-                {
-                    // A Debug-build async state machine is a class nested in its method's type.
-                    name = System.Text.RegularExpressions.Regex.IsMatch(t.Name ?? "", @"\+<.+>d(__\d+)?$")
-                        ? FrameClassifier.AsyncMethodName(t.Name!)
-                        : FrameClassifier.ShortTypeName(t.Name);
-                }
-
-                if (name is not null)
-                {
-                    votes[name] = votes.GetValueOrDefault(name) + 1;
-                }
-            }
-        }
-
-        return votes.OrderByDescending(kv => kv.Value).Select(kv => kv.Key).FirstOrDefault();
-    }
-}
-
 /// <summary>Timer leaks: thousands of System.Threading timers registered, grouped by the method they'll call.</summary>
 public sealed class TimerLeakAnalyzer : IFindingAnalyzer
 {
@@ -374,6 +287,7 @@ public sealed class TimerLeakAnalyzer : IFindingAnalyzer
         }
 
         var byCallback = new Dictionary<string, (int Count, ulong Sample, long DueMs)>();
+        var appCallbacks = new HashSet<string>();
         var total = 0;
         for (var i = 0; i < index.Count; i++)
         {
@@ -383,7 +297,7 @@ public sealed class TimerLeakAnalyzer : IFindingAnalyzer
             }
 
             var timer = context.Runtime.Heap.GetObject(index.Addresses[i]);
-            if (timer.TryReadField<bool>("_canceled", out var canceled) && canceled)
+            if (!index.IsLive(i) || (timer.TryReadField<bool>("_canceled", out var canceled) && canceled))
             {
                 continue;
             }
@@ -396,6 +310,10 @@ public sealed class TimerLeakAnalyzer : IFindingAnalyzer
                 if (method is not null)
                 {
                     callback = FrameClassifier.DisplayName(method);
+                    if (FrameClassifier.IsAppType(method.Type?.Name, method.Type?.Module))
+                    {
+                        appCallbacks.Add(callback);
+                    }
                 }
             }
 
@@ -410,13 +328,28 @@ public sealed class TimerLeakAnalyzer : IFindingAnalyzer
         }
 
         var top = byCallback.OrderByDescending(kv => kv.Value.Count).First();
+
+        // Framework callbacks are timeouts and delays the runtime arms for work in flight
+        // (CancelAfter, Task.Delay, WaitAsync, HttpClient's timeout): they scale with load and go
+        // away when the work does. Only the app's own timers can pile up.
+        var appOwned = appCallbacks.Contains(top.Key);
+        if (!appOwned && byCallback.Where(kv => appCallbacks.Contains(kv.Key)).Sum(kv => kv.Value.Count) < MinTimers)
+        {
+            yield break;
+        }
+
+        if (!appOwned)
+        {
+            top = byCallback.Where(kv => appCallbacks.Contains(kv.Key)).OrderByDescending(kv => kv.Value.Count).First();
+        }
+
         var holder = explorer.FindRoots(new RootsQuery(top.Value.Sample, RootPathMode.Shortest), CancellationToken.None).Paths.FirstOrDefault();
         var owner = holder?.Steps.Select(s => s.TypeName).FirstOrDefault(n => FrameClassifier.IsAppType(n, null) && !n.Contains("<>c", StringComparison.Ordinal));
         yield return new AnalyzerResult(new Finding(
             "timers.leak", Name, Severity.Warning, Confidence.High,
             $"{Count(top.Value.Count)} timers waiting to call {Code(top.Key)}" + (owner is null ? "" : $", kept by {Code(FrameClassifier.ShortTypeName(owner))}"),
-            $"{Count(total)} timers registered in total" + (top.Value.DueMs > 0 && top.Value.DueMs != uint.MaxValue ? $" · next due in {TimeSpan.FromMilliseconds(top.Value.DueMs):g}" : ""),
-            "Each `System.Threading.Timer` stays registered, and keeps its callback, its state and everything they reference alive, until it's disposed. A timer created per session or per request and stored somewhere piles up, and so does everything it captures.",
+            $"{Count(total)} timers registered in total" + (top.Value.DueMs > 0 && top.Value.DueMs != uint.MaxValue ? $" · each due {TimeSpan.FromMilliseconds(top.Value.DueMs):g} after it was set" : ""),
+            "Each `System.Threading.Timer` stays registered, and keeps its callback, its state and everything they reference alive, until it's disposed. A timer created per session or per request and stored somewhere piles up, and so does everything it captures. One dump shows how many there are now; a second one later shows whether the number keeps growing.",
             [
                 owner is null ? "Dispose timers you no longer need." : $"Dispose (and remove) the timer when its entry goes away in {Code(FrameClassifier.ShortTypeName(owner))}.",
                 "Use one timer that sweeps all entries instead of one timer per entry.",

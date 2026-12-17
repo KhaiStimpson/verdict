@@ -26,10 +26,11 @@ public sealed class ObjectExplorer
     private int[]? _stamp;
     private int _generation;
 
-    public ObjectExplorer(ClrRuntime runtime, HeapIndex index)
+    public ObjectExplorer(ClrRuntime runtime, HeapIndex index, Dictionary<ulong, string>? statics = null)
     {
         _runtime = runtime;
         _index = index;
+        _statics = statics;
     }
 
     public HeapIndex Index => _index;
@@ -433,16 +434,14 @@ public sealed class ObjectExplorer
     }
 
     /// <summary>Static reference fields across loaded types: value address → "Type.field".</summary>
-    public Dictionary<ulong, string> Statics()
-    {
-        if (_statics is not null)
-        {
-            return _statics;
-        }
+    public Dictionary<ulong, string> Statics() => _statics ??= ReadStatics(_runtime);
 
+    /// <summary>Static reference fields across loaded types: value address → "Type.field". Needs no index, so the reachability mark can use it.</summary>
+    public static Dictionary<ulong, string> ReadStatics(ClrRuntime runtime)
+    {
         var map = new Dictionary<ulong, string>();
-        var domains = _runtime.AppDomains.ToList();
-        foreach (var module in _runtime.EnumerateModules())
+        var domains = runtime.AppDomains.ToList();
+        foreach (var module in runtime.EnumerateModules())
         {
             IEnumerable<(ulong MethodTable, int Token)> types;
             try
@@ -456,7 +455,7 @@ public sealed class ObjectExplorer
 
             foreach (var (mt, _) in types)
             {
-                var type = _runtime.GetTypeByMethodTable(mt);
+                var type = runtime.GetTypeByMethodTable(mt);
                 if (type is null)
                 {
                     continue;
@@ -487,7 +486,7 @@ public sealed class ObjectExplorer
             }
         }
 
-        return _statics = map;
+        return map;
     }
 
     /// <summary>The field (or array slot) of <paramref name="parent"/> that points at <paramref name="child"/>.</summary>
