@@ -304,6 +304,14 @@ public static class ThreadModelBuilder
 
             if (type == "System.Threading.Thread" && name is "Sleep" or "SleepInternal")
             {
+                // Task.Wait spins (SpinWait.SpinOnce → Thread.Sleep(0/1)) before it blocks: a thread
+                // caught spinning there is waiting for the task, not sleeping.
+                if (managed.Any(x => x.Type?.Name == "System.Threading.SpinWait")
+                    && managed.Any(x => x.Name is "SpinThenBlockingWait" or "InternalWaitCore"))
+                {
+                    continue;
+                }
+
                 return (WaitKind.Sleep, "Sleeping");
             }
 

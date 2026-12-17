@@ -4,7 +4,7 @@ verdict: Warning/High
 capture: Busy/High server=True requests=some pool-busy=0
 finding http.client-per-call Warning/High [SlowCpu,Hang]
   title: A new `HttpClient` per call: 201 clients, each with its own handler and connection pool, created in `RatesClient.GetRateAsync`
-  why: 201 clients each have a handler of their own, so none of them share connections · all 201 still in use · 802 live sockets
+  why: 201 clients each have a handler of their own, so none of them share connections · all 201 still in use · N live sockets
   means: A client with its own handler has its own connection pool, so nothing is reused: every call opens a new TCP (and TLS) connection, and under load the machine runs out of outbound ports ("Only one usage of each socket address is normally permitted") and calls start failing or timing out.
   next: In `RatesClient.GetRateAsync`, stop creating the client per call: inject it from `IHttpClientFactory` (a typed client), or share one `HttpClient` for the life of the app.
   next: If you share one client, set `SocketsHttpHandler.PooledConnectionLifetime` (for example 2 minutes) so DNS changes are still picked up.

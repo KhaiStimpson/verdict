@@ -112,6 +112,7 @@ internal static partial class Golden
         s = CpuTime().Replace(s, "N of CPU used$1");
         s = RepeatedValues().Replace(s, "N distinct values repeated");
         s = PoolWorkers().Replace(s, "of N pool workers");
+        s = LiveSockets().Replace(s, "N live sockets");
         s = ThreadTotal().Replace(s, "N threads (");
         return s;
     }
@@ -133,6 +134,10 @@ internal static partial class Golden
     /// <summary>The pool's size follows the machine's core count.</summary>
     [GeneratedRegex(@"of \d+ pool workers")]
     private static partial Regex PoolWorkers();
+
+    /// <summary>How many sockets are open at capture depends on how far the scenario's connections got.</summary>
+    [GeneratedRegex(@"\d[\d,]* live sockets")]
+    private static partial Regex LiveSockets();
 
     /// <summary>The runtime starts a background thread or two depending on the machine.</summary>
     [GeneratedRegex(@"\b\d+ threads? \(")]
