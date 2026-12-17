@@ -4,6 +4,8 @@ All notable changes to Sagaro Verdict are recorded here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
 ### Changed
 
 - **Fewer false alarms.** Heap findings count only objects that are still referenced. Garbage the GC hasn't collected yet (disposed clients, caught exceptions, formatted strings) no longer raises a finding.
@@ -38,5 +40,6 @@ The first public release of Sagaro Verdict (formerly Dump Debugger), a Windows a
 
 - Renamed from Dump Debugger to Sagaro Verdict. Settings and data moved to `%LOCALAPPDATA%\Sagaro\Verdict\`, and on first run the app copies over the MCP and symbol settings from Dump Debugger. Existing `<dump>.dumpdebugger/` workspaces keep working.
 
-[Unreleased]: https://github.com/KhaiStimpson/verdict/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/KhaiStimpson/verdict/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/KhaiStimpson/verdict/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/KhaiStimpson/verdict/releases/tag/v0.1.0
