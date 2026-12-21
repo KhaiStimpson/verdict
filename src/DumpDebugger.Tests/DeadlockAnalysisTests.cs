@@ -53,7 +53,7 @@ public class DeadlockAnalysisTests
             await bridge.Server.AnalysisTask!.WaitAsync(TimeSpan.FromSeconds(60));
 
             // R2 done-when: open → verdict in under 5 s on the fixture (worker start included).
-            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"Open to verdict took {clock.Elapsed.TotalSeconds:F1}s.");
+            Assert.True(clock.Elapsed < Repo.Within(seconds: 5), $"Open to verdict took {clock.Elapsed.TotalSeconds:F1}s.");
 
             var state = await bridge.CallAsync<AnalysisState>("analysis.get");
             Assert.NotNull(state.Diagnosis);

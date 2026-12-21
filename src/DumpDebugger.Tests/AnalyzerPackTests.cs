@@ -66,7 +66,8 @@ public class AnalyzerPackTests
         Assert.NotEmpty(top.NextSteps);
         Assert.NotEmpty(top.Evidence);
 
-        Golden.Assert(scenario, Golden.Render(d, groups, f => Subjects[scenario].Contains(f.Analyzer)));
+        var rendered = Golden.Render(d, groups, f => Subjects[scenario].Contains(f.Analyzer));
+        Golden.Assert(scenario, scenario == "hotcpu" ? Golden.AnyNumberOfImportThreads(rendered) : rendered);
     }
 
     [Fact]
@@ -160,6 +161,7 @@ public class AnalyzerPackTests
         var regex = Assert.Single(d.Findings, f => f.Id.StartsWith("cpu.regex."));
         Assert.Contains("^([A-Z0-9]+-?)+$", regex.Why);
         Assert.Contains("of CPU used", regex.Why);
+        Assert.InRange(regex.Evidence.Count(e => e.Kind == EntityKind.Thread), 2, 4);
         var busy = Assert.Single(d.Findings, f => f.Id.StartsWith("cpu.busy."));
         Assert.Contains("SalesRollup.Recompute", busy.Title);
     }

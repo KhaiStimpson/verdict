@@ -1,0 +1,15 @@
+[
+  {
+    "path": "C:\\dumps\\deadlock.dmp",
+    "fileName": "deadlock.dmp",
+    "folder": "C:\\dumps",
+    "openedAt": "2026-12-01T01:02:03+00:00",
+    "runtime": ".NET 10.0",
+    "architecture": "x64",
+    "sizeBytes": 152263664,
+    "verdictSeverity": "critical",
+    "verdictLabel": "Deadlock",
+    "exists": true,
+    "isSample": false
+  }
+]

@@ -1,0 +1,20 @@
+{
+  "Theme": "Dark",
+  "ReducedMotion": "On",
+  "InspectorWidth": 420,
+  "ThemeMigrated": true,
+  "Mcp": {
+    "Enabled": true,
+    "Port": 48123,
+    "AllowDacDownload": true,
+    "Token": "plain:dG9rX3NhdmVk"
+  },
+  "Symbols": {
+    "SymbolPaths": [
+      "C:\\pdbs"
+    ],
+    "SourcePaths": [
+      "C:\\src"
+    ]
+  }
+}

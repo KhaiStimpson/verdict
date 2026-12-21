@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "dump": {
+    "path": "C:\\dumps\\leak.dmp",
+    "fileName": "leak.dmp",
+    "fileSizeBytes": 436293861,
+    "runtime": ".NET 10.0.16",
+    "architecture": "x64",
+    "threadCount": 4,
+    "processName": "DumpDebugger.DumpGen.exe",
+    "dacSource": "local machine"
+  },
+  "capturedAt": "2026-12-17T05:27:29+00:00",
+  "totalBytes": 318329186,
+  "objectCount": 843619,
+  "threadCount": 4,
+  "blockedThreads": 0,
+  "types": [
+    {
+      "typeName": "System.Byte[]",
+      "count": 4,
+      "totalSize": 283115616
+    }
+  ],
+  "threadGroups": [
+    {
+      "where": "Program.Main(string[])",
+      "request": null,
+      "stateLabel": "GetAwaiter().GetResult()",
+      "count": 1
+    }
+  ],
+  "findings": [
+    {
+      "id": "heap.dominance.System.Byte[]",
+      "analyzer": "heap-dominance",
+      "severity": "info",
+      "title": "`System.Byte[]` is 89% of the heap, mostly 3 PDF documents in `ReportCache`"
+    }
+  ],
+  "rootSamples": [
+    {
+      "typeName": "Contoso.Orders.CartLine",
+      "sampled": 12,
+      "roots": [
+        {
+          "label": "static SessionStore.s_snapshots",
+          "kind": "static",
+          "count": 12
+        }
+      ],
+      "sampleAddresses": [
+        1382757171280
+      ],
+      "averageDepth": 6
+    }
+  ]
+}

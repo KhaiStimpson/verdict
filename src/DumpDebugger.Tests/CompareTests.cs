@@ -45,7 +45,7 @@ public class CompareTests
         {
             var clock = Stopwatch.StartNew();
             var cached = await bridge.CallAsync<CompareResult>("compare.run", new { baselinePath = baseline, currentPath = current });
-            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(2), $"Cached compare took {clock.Elapsed.TotalSeconds:F1}s.");
+            Assert.True(clock.Elapsed < Repo.Within(seconds: 2), $"Cached compare took {clock.Elapsed.TotalSeconds:F1}s.");
             Assert.Null(bridge.Server.Session);
             Assert.Equal("Contoso.Orders.CartSnapshot", cached.LeakSuspects.First().TypeName);
             Assert.False(cached.B.IsOpen);

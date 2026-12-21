@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 2,
+  "dump": {
+    "path": "C:\\dumps\\deadlock.dmp",
+    "fileName": "deadlock.dmp",
+    "fileSizeBytes": 152263664,
+    "runtime": ".NET 10.0.16",
+    "architecture": "x64",
+    "threadCount": 23,
+    "processName": "DumpDebugger.DumpGen.exe",
+    "dacSource": "local machine"
+  },
+  "verdict": {
+    "severity": "critical",
+    "confidence": "high",
+    "headline": "The app is hung: 2 requests are deadlocked, and 10 more threads are queued behind them.",
+    "body": "{{thread/8}} holds {{lock/0x1e61b0a79d0}} and wants {{lock/0x1e61b0a7a40}}. {{thread/14}} holds {{lock/0x1e61b0a7a40}} and wants {{lock/0x1e61b0a79d0}}. Neither can proceed, so everything that needs either lock is stuck.",
+    "entities": [
+      {
+        "uri": "thread/8",
+        "kind": "thread",
+        "label": "#8",
+        "detail": "POST /api/orders/checkout"
+      }
+    ],
+    "findingId": "deadlock.cycle.1"
+  },
+  "vitals": [
+    {
+      "key": "threads",
+      "label": "Threads",
+      "value": "23",
+      "detail": "12 blocked · 0 running",
+      "fraction": 0.5217391304347826,
+      "tone": "critical"
+    }
+  ],
+  "findings": [
+    {
+      "id": "deadlock.cycle.1",
+      "analyzer": "deadlock",
+      "severity": "critical",
+      "confidence": "high",
+      "title": "Deadlock between `CheckoutService.Commit` and `InventoryService.Reserve`",
+      "why": "Lock-order inversion on 2 locks · 2 threads in cycle · 10 threads waiting behind",
+      "whatItMeans": "Two pieces of code take the same two locks in opposite order. Under load they eventually interleave: each grabs its first lock, then waits forever for the other's. Anything else that needs either lock queues behind them. The process won't recover without a restart.",
+      "nextSteps": [
+        "Restart the process (or recycle the app pool) to recover now. A deadlocked process doesn't heal on its own."
+      ],
+      "symptoms": [
+        "hang"
+      ],
+      "evidence": [
+        {
+          "uri": "thread/8",
+          "kind": "thread",
+          "label": "#8",
+          "detail": "POST /api/orders/checkout"
+        }
+      ],
+      "score": 113,
+      "visual": "waitGraph"
+    }
+  ],
+  "busiestRequests": [
+    {
+      "route": "POST /api/orders/{id}/notes",
+      "threads": 6
+    }
+  ],
+  "stages": [
+    {
+      "id": "runtime",
+      "label": "Matched runtime & resolved DAC",
+      "status": "done",
+      "seconds": 0.1432903,
+      "detail": "local machine",
+      "fraction": null,
+      "tone": "neutral"
+    }
+  ],
+  "seconds": 0.8008111,
+  "complete": true,
+  "fromCache": false,
+  "analyzedAt": "2026-12-17T06:36:37.5398586+00:00"
+}
