@@ -22,6 +22,7 @@ public sealed class DumpRegistry : IAsyncDisposable
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly List<DumpHandle> _agent = [];
     private int _next;
+    private int _closings;
 
     public DumpRegistry(Func<DumpSession?> appDump, Func<bool>? allowDacDownload = null)
     {
@@ -114,9 +115,11 @@ public sealed class DumpRegistry : IAsyncDisposable
             }
 
             int count;
+            int closings;
             lock (_agent)
             {
                 count = _agent.Count;
+                closings = _closings;
             }
 
             if (count >= MaxAgentDumps)
@@ -138,10 +141,16 @@ public sealed class DumpRegistry : IAsyncDisposable
             var handle = new DumpHandle($"d{++_next}", session, false);
             lock (_agent)
             {
-                _agent.Add(handle);
+                if (closings == _closings)
+                {
+                    _agent.Add(handle);
+                    return handle;
+                }
             }
 
-            return handle;
+            // CloseAllAsync ran while this dump was opening, so nothing would ever close its worker.
+            await session.DisposeAsync().ConfigureAwait(false);
+            throw new McpException($"The MCP server was turned off while {path} was opening.");
         }
         finally
         {
@@ -170,6 +179,7 @@ public sealed class DumpRegistry : IAsyncDisposable
         DumpHandle[] all;
         lock (_agent)
         {
+            _closings++;
             all = [.. _agent];
             _agent.Clear();
         }

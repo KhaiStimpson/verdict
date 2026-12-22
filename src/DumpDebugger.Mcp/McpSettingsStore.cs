@@ -35,7 +35,7 @@ public sealed class McpSettingsStore(string? filePath = null)
                 var settings = new McpSettings(stored.Enabled, ValidPort(stored.Port) ? stored.Port : McpSettings.DefaultPort, stored.AllowDacDownload, token ?? NewToken());
                 if (token is null)
                 {
-                    Save(settings);
+                    TrySave(settings);
                 }
 
                 return settings;
@@ -47,8 +47,20 @@ public sealed class McpSettingsStore(string? filePath = null)
         }
 
         var fresh = new McpSettings(false, McpSettings.DefaultPort, false, NewToken());
-        Save(fresh);
+        TrySave(fresh);
         return fresh;
+    }
+
+    /// <summary>Loading happens as the app starts, so a file that can't be written costs only this session's token.</summary>
+    private void TrySave(McpSettings settings)
+    {
+        try
+        {
+            Save(settings);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 
     public void Save(McpSettings settings) =>

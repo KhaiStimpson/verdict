@@ -15,8 +15,8 @@ public static class CompareEngine
 
     public static CompareResult Compare(HeapSnapshot a, HeapSnapshot b, bool bIsOpen, bool aIsOpen = false)
     {
-        var typesA = a.Types.ToDictionary(t => t.TypeName);
-        var typesB = b.Types.ToDictionary(t => t.TypeName);
+        var typesA = ByName(a.Types);
+        var typesB = ByName(b.Types);
         var deltas = typesA.Keys.Union(typesB.Keys)
             .Select(name =>
             {
@@ -42,8 +42,8 @@ public static class CompareEngine
             .Take(40)
             .ToList();
 
-        var findingsA = a.Findings.ToDictionary(f => f.Id);
-        var findingsB = b.Findings.ToDictionary(f => f.Id);
+        var findingsA = a.Findings.DistinctBy(f => f.Id).ToDictionary(f => f.Id);
+        var findingsB = b.Findings.DistinctBy(f => f.Id).ToDictionary(f => f.Id);
         var findingDiffs = findingsB.Values.Where(f => !findingsA.ContainsKey(f.Id)).Select(f => new FindingDiff(FindingChange.New, f.Severity, f.Title, f.Analyzer))
             .Concat(findingsA.Values.Where(f => !findingsB.ContainsKey(f.Id)).Select(f => new FindingDiff(FindingChange.Resolved, f.Severity, f.Title, f.Analyzer)))
             .Concat(findingsB.Values.Where(f => findingsA.ContainsKey(f.Id)).Select(f => new FindingDiff(FindingChange.Persisting, f.Severity, f.Title, f.Analyzer)))
@@ -146,6 +146,10 @@ public static class CompareEngine
         var s = Math.Round(Math.Abs(v) * 100).ToString(CultureInfo.InvariantCulture) + "%";
         return signed ? (v >= 0 ? "+" : "−") + s : s;
     }
+
+    /// <summary>One row per type name: a type loaded into several load contexts is several types to the runtime, but one to the reader.</summary>
+    private static Dictionary<string, TypeStat> ByName(IReadOnlyList<TypeStat> types) =>
+        types.GroupBy(t => t.TypeName).ToDictionary(g => g.Key, g => new TypeStat(g.Key, g.Sum(t => t.Count), g.Sum(t => t.TotalSize)));
 
     private static string Count(long n) => n.ToString("N0", CultureInfo.InvariantCulture);
 

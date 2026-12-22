@@ -16,14 +16,15 @@ public static class DumpComparer
         string currentPath,
         IReadOnlyList<DumpSession> open,
         Func<string, Task>? onAnalyzing,
+        SymbolSettings? symbols,
         CancellationToken ct)
     {
-        var a = await LoadOrBuildSnapshotAsync(baselinePath, open, onAnalyzing, ct).ConfigureAwait(false);
-        var b = await LoadOrBuildSnapshotAsync(currentPath, open, onAnalyzing, ct).ConfigureAwait(false);
+        var a = await LoadOrBuildSnapshotAsync(baselinePath, open, onAnalyzing, symbols, ct).ConfigureAwait(false);
+        var b = await LoadOrBuildSnapshotAsync(currentPath, open, onAnalyzing, symbols, ct).ConfigureAwait(false);
         return CompareEngine.Compare(a, b, bIsOpen: open.Any(s => s.IsFor(currentPath)), aIsOpen: open.Any(s => s.IsFor(baselinePath)));
     }
 
-    private static async Task<HeapSnapshot> LoadOrBuildSnapshotAsync(string path, IReadOnlyList<DumpSession> open, Func<string, Task>? onAnalyzing, CancellationToken ct)
+    private static async Task<HeapSnapshot> LoadOrBuildSnapshotAsync(string path, IReadOnlyList<DumpSession> open, Func<string, Task>? onAnalyzing, SymbolSettings? symbols, CancellationToken ct)
     {
         if (!File.Exists(path))
         {
@@ -35,6 +36,7 @@ public static class DumpComparer
             return await session.GetSnapshotAsync(ct).ConfigureAwait(false);
         }
 
+        MinidumpArchitectureSniffer.Sniff(path); // throws for anything but a dump, before a sidecar folder appears beside it
         var workspace = Workspace.For(path);
         if (workspace.TryLoadSnapshot() is { } cached)
         {
@@ -48,14 +50,26 @@ public static class DumpComparer
         }
 
         await using var temp = await WorkerSession.StartAsync(path, (_, _) => { }, ct).ConfigureAwait(false);
-        var identity = (await temp.OpenDumpAsync(path, ct).ConfigureAwait(false)).RuntimeIdentity();
+        var identity = (await temp.OpenDumpAsync(path, ct, symbols: symbols).ConfigureAwait(false)).RuntimeIdentity();
         var diag = workspace.TryLoadDiagnosis(identity)
                    ?? await temp.Connection.CallAsync<Diagnosis>("analysis.run", new AnalysisRunParams(), ct).ConfigureAwait(false)
                    ?? throw new RpcException(new RpcError(RpcError.InternalError, "Analysis returned nothing."));
-        workspace.SaveDiagnosis(diag, identity);
+        TryCache(() => workspace.SaveDiagnosis(diag, identity));
         var snapshot = await temp.Connection.CallAsync<HeapSnapshot>("snapshot.build", new SnapshotParams(diag), ct).ConfigureAwait(false)
                        ?? throw new RpcException(new RpcError(RpcError.InternalError, "Snapshot returned nothing."));
-        workspace.SaveSnapshot(snapshot, identity);
+        TryCache(() => workspace.SaveSnapshot(snapshot, identity));
         return snapshot;
+    }
+
+    /// <summary>A full disk or a locked sidecar only costs the cache; the comparison itself is good.</summary>
+    private static void TryCache(Action save)
+    {
+        try
+        {
+            save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 }

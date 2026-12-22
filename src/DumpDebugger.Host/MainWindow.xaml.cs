@@ -104,6 +104,8 @@ public sealed partial class MainWindow : Window, IHostPlatform
         core.Settings.IsZoomControlEnabled = false;
         core.Settings.IsGeneralAutofillEnabled = false;
         core.WebMessageReceived += OnWebMessageReceived;
+        // A file dropped outside a drop zone would otherwise replace the app, with the bridge in its reach.
+        core.NavigationStarting += (_, args) => args.Cancel = !IsAppPage(args.Uri);
         await SetThemeScriptAsync(_appTheme);
         await ApplyReducedMotionAsync(_settings.ReducedMotion);
         // Emulated media is per page; re-apply it after every navigation (reloads included).
@@ -124,8 +126,19 @@ public sealed partial class MainWindow : Window, IHostPlatform
         }
     }
 
+    /// <summary>The bridge opens files and hands out the MCP token, so only the app's own page may use it.</summary>
+    private bool IsAppPage(string uri) =>
+        Uri.TryCreate(uri, UriKind.Absolute, out var page)
+        && Uri.TryCreate(_options.DevServerUrl ?? $"https://{VirtualHost}", UriKind.Absolute, out var app)
+        && Uri.Compare(page, app, UriComponents.SchemeAndServer, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0;
+
     private void OnWebMessageReceived(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args)
     {
+        if (!IsAppPage(args.Source))
+        {
+            return;
+        }
+
         string json;
         try
         {
