@@ -23,6 +23,7 @@ public static class SyncOverAsyncScenario
             app.MapGet("/api/pricing/quote", () => pricing!.GetQuote(new Cart("C-1", 3)));
             app.MapGet("/downstream/rates", async () =>
             {
+                Arrivals.Add();
                 await Task.Delay(Timeout.Infinite);
                 return "never";
             });
@@ -37,7 +38,7 @@ public static class SyncOverAsyncScenario
         }
 
         await client.GetStringAsync("/health");
-        await Task.Delay(4000);
+        await Arrivals.ReachAsync(Requests);
         await ScenarioCatalog.ReadyAndParkAsync();
     }
 }

@@ -45,7 +45,11 @@ namespace Contoso.Payments
     public static class RetryPolicy
     {
         /// <summary>The bug: an unbounded back-off that parks the request thread forever.</summary>
-        public static void Backoff(Exception cause) => Thread.Sleep(Timeout.Infinite);
+        public static void Backoff(Exception cause)
+        {
+            Contoso.Scenarios.Arrivals.Add();
+            Thread.Sleep(Timeout.Infinite);
+        }
     }
 
     public static class ErrorLog
