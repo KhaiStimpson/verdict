@@ -27,7 +27,9 @@ internal static partial class Fmt
         return sign + (unit == 0 ? $"{value:0} B" : string.Create(CultureInfo.InvariantCulture, $"{value:0.#} {units[unit]}"));
     }
 
-    public static string Signed(long value) => value > 0 ? $"+{value:N0}" : value.ToString("N0", CultureInfo.InvariantCulture);
+    public static string Count(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
+
+    public static string Signed(long value) => (value > 0 ? "+" : "") + Count(value);
 
     public static string SignedBytes(long bytes) => bytes > 0 ? "+" + Bytes(bytes) : Bytes(bytes);
 
@@ -44,7 +46,7 @@ internal static partial class Fmt
         }
 
         var flat = text.Replace("\r", "\\r").Replace("\n", "\\n");
-        return flat.Length <= max ? flat : $"{flat[..max]}… (+{flat.Length - max:N0} chars)";
+        return flat.Length <= max ? flat : $"{flat[..max]}… (+{Count(flat.Length - max)} chars)";
     }
 
     /// <summary>Finding text marks: <c>{{uri}}</c> becomes the entity's label followed by its URI; <c>`code`</c> stays.</summary>
@@ -106,15 +108,24 @@ internal static partial class Fmt
         {
             sb.AppendLine($"No {what}.");
         }
+        else if (shown == 0)
+        {
+            sb.AppendLine($"No more {what}: offset {offset} is past the last of {Count(total)}.");
+        }
         else if (offset + shown < total)
         {
-            sb.AppendLine($"Showing {offset + 1}-{offset + shown} of {total:N0} {what}. Pass offset={offset + shown} for the next page.");
+            sb.AppendLine($"Showing {offset + 1}-{offset + shown} of {Count(total)} {what}. Pass offset={offset + shown} for the next page.");
         }
         else
         {
-            sb.AppendLine($"Showing {offset + 1}-{offset + shown} of {total:N0} {what} (end of list).");
+            sb.AppendLine($"Showing {offset + 1}-{offset + shown} of {Count(total)} {what} (end of list).");
         }
     }
+
+    /// <summary>The heading over a page of array elements.</summary>
+    public static string Elements(int offset, int shown, int total) =>
+        shown == 0 ? "ELEMENTS none" + (offset > 0 ? $" at offset {offset} of {Count(total)}" : "")
+        : $"ELEMENTS {offset}-{offset + shown - 1} of {Count(total)}" + (offset + shown < total ? $" (pass elementOffset={offset + shown} for more)" : "");
 
     [GeneratedRegex(@"\{\{([^}]+)\}\}")]
     private static partial Regex MarkPattern();

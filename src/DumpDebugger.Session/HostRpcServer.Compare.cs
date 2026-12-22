@@ -23,6 +23,7 @@ public sealed partial class HostRpcServer
             currentPath,
             dump is null ? [] : [dump],
             path => NotifyWebAsync("dump.progress", new ProgressNotification($"Analyzing {Path.GetFileName(path)} for comparison (once)", 0.1, path)),
+            _symbols.Load(),
             ct);
     }
 }

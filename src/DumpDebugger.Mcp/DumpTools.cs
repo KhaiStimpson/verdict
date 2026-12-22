@@ -300,7 +300,7 @@ public sealed class DumpTools(DumpRegistry registry)
         var r = await Call<AsyncStacksResult>(h, "async.stacks", new NoParams(), cancellationToken).ConfigureAwait(false);
         var sb = new StringBuilder();
         const int Cap = 40;
-        sb.AppendLine($"{r.Pending:N0} pending async operation(s) in {r.Groups.Count} group(s){(r.Groups.Count > Cap ? $" (largest {Cap} shown)" : "")}.");
+        sb.AppendLine($"{Fmt.Count(r.Pending)} pending async operation(s) in {r.Groups.Count} group(s){(r.Groups.Count > Cap ? $" (largest {Cap} shown)" : "")}.");
         foreach (var g in r.Groups.Take(Cap))
         {
             sb.AppendLine();
@@ -371,7 +371,7 @@ public sealed class DumpTools(DumpRegistry registry)
         var h = registry.Resolve(dump);
         var s = await Call<HeapSummary>(h, "heap.summary", new NoParams(), cancellationToken).ConfigureAwait(false);
         var sb = new StringBuilder();
-        sb.AppendLine($"Managed heap: {Fmt.Bytes(s.Overview.TotalBytes)} in {s.Overview.ObjectCount:N0} objects of {s.Overview.TypeCount:N0} types.");
+        sb.AppendLine($"Managed heap: {Fmt.Bytes(s.Overview.TotalBytes)} in {Fmt.Count(s.Overview.ObjectCount)} objects of {Fmt.Count(s.Overview.TypeCount)} types.");
         sb.AppendLine($"Generations: {string.Join(", ", s.Overview.Generations.Select(g => $"{g.Name} {Fmt.Bytes(g.Bytes)}"))}");
         sb.AppendLine($"Free space: {Fmt.Bytes(s.FreeBytes)} total, {Fmt.Bytes(s.LohFreeBytes)} of it in the large object heap.");
         sb.AppendLine();
@@ -379,7 +379,7 @@ public sealed class DumpTools(DumpRegistry registry)
         foreach (var c in s.Treemap)
         {
             sb.AppendLine(c.IsOther
-                ? $"- (everything else: {c.OtherCount:N0} types) {Fmt.Bytes(c.Size)}, {Fmt.Percent(c.Share)}"
+                ? $"- (everything else: {Fmt.Count(c.OtherCount)} types) {Fmt.Bytes(c.Size)}, {Fmt.Percent(c.Share)}"
                 : $"- {c.Name}: {Fmt.Bytes(c.Size)}, {Fmt.Percent(c.Share)}");
         }
 
@@ -409,7 +409,7 @@ public sealed class DumpTools(DumpRegistry registry)
         var sb = new StringBuilder();
         foreach (var r in page.Items)
         {
-            sb.AppendLine($"- {r.Name}: {r.Count:N0} instances, {Fmt.Bytes(r.Size)} ({Fmt.Percent(r.Share)} of heap){(r.LohSize > 0 ? $", {Fmt.Bytes(r.LohSize)} in LOH" : "")}{(r.IsApp ? " [app type]" : "")}");
+            sb.AppendLine($"- {r.Name}: {Fmt.Count(r.Count)} instances, {Fmt.Bytes(r.Size)} ({Fmt.Percent(r.Share)} of heap){(r.LohSize > 0 ? $", {Fmt.Bytes(r.LohSize)} in LOH" : "")}{(r.IsApp ? " [app type]" : "")}");
         }
 
         Fmt.Paging(sb, page.Offset, page.Items.Count, page.Total, $"{Fmt.Lower(query.GroupBy)} rows");
@@ -477,7 +477,7 @@ public sealed class DumpTools(DumpRegistry registry)
 
         if (o.StringValue is not null)
         {
-            sb.AppendLine($"String value ({o.StringValue.Length:N0} chars, data from the dump): \"{Fmt.Value(o.StringValue)}\"");
+            sb.AppendLine($"String value ({Fmt.Count(o.StringValue.Length)} chars, data from the dump): \"{Fmt.Value(o.StringValue)}\"");
         }
         else if (o.Preview is { Length: > 0 })
         {
@@ -498,7 +498,7 @@ public sealed class DumpTools(DumpRegistry registry)
         if (o.Elements is { } elements)
         {
             sb.AppendLine();
-            sb.AppendLine($"ELEMENTS {o.ElementOffset}-{o.ElementOffset + elements.Count - 1} of {o.Length ?? elements.Count:N0}{(o.Length is { } len && o.ElementOffset + elements.Count < len ? $" (pass elementOffset={o.ElementOffset + elements.Count} for more)" : "")}");
+            sb.AppendLine(Fmt.Elements(o.ElementOffset, elements.Count, o.Length ?? elements.Count));
             foreach (var e in elements)
             {
                 Field(sb, e, 1);
@@ -593,7 +593,7 @@ public sealed class DumpTools(DumpRegistry registry)
             throw new McpException("Baseline and current are the same dump. Pass two different dumps of the same process.");
         }
 
-        var r = await DumpComparer.CompareAsync(a, b, registry.List().Select(h => h.Session).ToList(), null, cancellationToken).ConfigureAwait(false);
+        var r = await DumpComparer.CompareAsync(a, b, registry.List().Select(h => h.Session).ToList(), null, new SymbolSettingsStore().Load(), cancellationToken).ConfigureAwait(false);
         var sb = new StringBuilder();
         sb.AppendLine($"A (baseline): {Side(r.A)}");
         sb.AppendLine($"B (current):  {Side(r.B)}");
@@ -611,7 +611,7 @@ public sealed class DumpTools(DumpRegistry registry)
         sb.AppendLine(r.LeakSuspects.Count == 0 ? "LEAK SUSPECTS: none." : $"LEAK SUSPECTS ({r.LeakSuspects.Count})");
         foreach (var s in r.LeakSuspects.Take(15))
         {
-            sb.AppendLine($"- {s.TypeName}: {s.CountA:N0} -> {s.CountB:N0} instances, {Fmt.SignedBytes(s.SizeDelta)}{(s.DominantRoot is { Length: > 0 } ? $"; held by {s.DominantRoot}{(s.RootShare is { } share ? $" ({Fmt.Percent(share)} of sampled instances)" : "")}" : "")}");
+            sb.AppendLine($"- {s.TypeName}: {Fmt.Count(s.CountA)} -> {Fmt.Count(s.CountB)} instances, {Fmt.SignedBytes(s.SizeDelta)}{(s.DominantRoot is { Length: > 0 } ? $"; held by {s.DominantRoot}{(s.RootShare is { } share ? $" ({Fmt.Percent(share)} of sampled instances)" : "")}" : "")}");
             sb.AppendLine($"  {s.Explanation}");
             if (s.SampleAddressesInB.Count > 0)
             {
@@ -623,10 +623,10 @@ public sealed class DumpTools(DumpRegistry registry)
         if (grown.Count > 0)
         {
             sb.AppendLine();
-            sb.AppendLine($"TYPES THAT CHANGED MOST (top {grown.Count} of {r.Types.Count(t => t.SizeDelta != 0):N0})");
+            sb.AppendLine($"TYPES THAT CHANGED MOST (top {grown.Count} of {Fmt.Count(r.Types.Count(t => t.SizeDelta != 0))})");
             foreach (var t in grown)
             {
-                sb.AppendLine($"- {t.TypeName}: {Fmt.SignedBytes(t.SizeDelta)} ({Fmt.Bytes(t.SizeA)} -> {Fmt.Bytes(t.SizeB)}), {Fmt.Signed(t.CountDelta)} instances ({t.CountA:N0} -> {t.CountB:N0})");
+                sb.AppendLine($"- {t.TypeName}: {Fmt.SignedBytes(t.SizeDelta)} ({Fmt.Bytes(t.SizeA)} -> {Fmt.Bytes(t.SizeB)}), {Fmt.Signed(t.CountDelta)} instances ({Fmt.Count(t.CountA)} -> {Fmt.Count(t.CountB)})");
             }
         }
 
@@ -676,7 +676,7 @@ public sealed class DumpTools(DumpRegistry registry)
     }
 
     private static string Side(CompareSide s) =>
-        $"{s.Path} ({s.Runtime}{(s.CapturedAt is { } at ? $", captured {at:u}" : "")}): heap {Fmt.Bytes(s.HeapBytes)}, {s.Objects:N0} objects, {s.Threads} threads ({s.BlockedThreads} blocked), {s.Critical} critical finding(s)";
+        $"{s.Path} ({s.Runtime}{(s.CapturedAt is { } at ? $", captured {at:u}" : "")}): heap {Fmt.Bytes(s.HeapBytes)}, {Fmt.Count(s.Objects)} objects, {s.Threads} threads ({s.BlockedThreads} blocked), {s.Critical} critical finding(s)";
 
     private static void Field(StringBuilder sb, FieldValue f, int depth)
     {
