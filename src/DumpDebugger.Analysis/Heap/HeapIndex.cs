@@ -79,18 +79,19 @@ public sealed record LivenessRoots(IEnumerable<ulong> Roots, IEnumerable<(ulong 
             }
         }
 
-        IEnumerable<(ulong, ulong)> Dependents()
+        return new LivenessRoots(Roots(), DependentsOf(runtime));
+    }
+
+    /// <summary>Dependent handles: each secondary lives as long as its primary.</summary>
+    public static IEnumerable<(ulong Primary, ulong Secondary)> DependentsOf(ClrRuntime runtime)
+    {
+        foreach (var handle in runtime.EnumerateHandles())
         {
-            foreach (var handle in runtime.EnumerateHandles())
+            if (handle.HandleKind == ClrHandleKind.Dependent && handle.Object.Address != 0 && handle.Dependent.Address != 0)
             {
-                if (handle.HandleKind == ClrHandleKind.Dependent && handle.Object.Address != 0 && handle.Dependent.Address != 0)
-                {
-                    yield return (handle.Object.Address, handle.Dependent.Address);
-                }
+                yield return (handle.Object.Address, handle.Dependent.Address);
             }
         }
-
-        return new LivenessRoots(Roots(), Dependents());
     }
 }
 

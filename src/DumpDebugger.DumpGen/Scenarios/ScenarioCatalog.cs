@@ -33,6 +33,7 @@ public static class ScenarioCatalog
         new("idle-factory", "Healthy ASP.NET Core app, idle at capture: 40 IHttpClientFactory clients whose handlers rotated every second (hundreds of discarded clients and handlers not yet collected), a singleton that keeps a few clients, and telemetry-style background threads parked by design.", HealthyScenarios.IdleFactoryAsync),
         new("after-burst", "Healthy console app after a burst: 40,000 caught exceptions, 300,000 repeated strings and an event with 5,000 subscribers, all already unreachable but not yet collected.", HealthyScenarios.AfterBurstAsync),
         new("assemblies", "Console app: 300 XmlSerializer assemblies generated one per call, and a plugin loaded into 60 load contexts that never unload.", AssembliesScenario.RunAsync),
+        new("inspector", "Console app: awkward values for the object inspector (2-D arrays, local dates, a set with removals) and objects kept alive only by a weak table or an interior pointer.", InspectorScenario.RunAsync),
     ];
 
     public static Scenario Get(string name) =>
