@@ -4,6 +4,21 @@ All notable changes to Sagaro Verdict are recorded here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- Numbers in MCP answers read the same whatever the machine's language settings.
+- Cached analyses are redone once, because the engine changed.
+
+### Fixed
+
+- **Diagnosis.** Several threads and objects were read wrongly: waits recognised by part of a method name, garbage kept only by a weak table counted as live, timers' owners sometimes missing, and lock acquisitions placed in the wrong frame. Two findings can no longer share an ID.
+- **Object explorer.** Multi-dimensional arrays, local dates, and sets or dictionaries with removed items show their real contents.
+- **Compare.** Types with the same name in different assemblies are added up. A dump whose analysis didn't finish is refused instead of compared half-read, and comparing with a file that isn't a dump no longer leaves a folder beside it.
+- **Settings and recents.** Settings that can't be read are never overwritten with defaults, and a dump opens even when the recent list can't be saved.
+- **Pins and notes.** A note is saved when you leave it by keyboard, a dump never shows the previous dump's pins, and pins on names such as `/Orders(all)` show everywhere.
+- **Report.** Notes keep their line breaks and punctuation, and a failed copy or save says so.
+- **Threads, Locks and Memory.** Clicking a single waiting thread opens it, "Show in graph" finds the entity, the inspector stays closed when you close it, and errors and cut-off lists are shown.
+
 ## [0.2.0] - 2026-12-17
 
 ### Changed

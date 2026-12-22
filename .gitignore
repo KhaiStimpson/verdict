@@ -34,9 +34,9 @@ Generated Files/
 TestResults/
 *.trx
 
-# Dump Debugger fixtures — generated locally by DumpDebugger.DumpGen, not committed
+# Fixtures — generated locally by DumpDebugger.DumpGen, not committed
 fixtures/*.dmp
-fixtures/*.workspace/
+fixtures/*.verdict/
 
 # OS
 Thumbs.db

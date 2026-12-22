@@ -145,7 +145,7 @@ public class RecoveryTests
         Assert.Equal(1, builds);
         Assert.True(workspace.HasSnapshotFor(session.RuntimeIdentity));
 
-        // This fixture's sidecar is committed without a snapshot; leave it that way.
+        // The next run has to build it again.
         File.Delete(workspace.PathOf("snapshot.json"));
         File.Delete(workspace.PathOf("snapshot.manifest.json"));
     }

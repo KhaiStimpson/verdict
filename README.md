@@ -41,7 +41,7 @@ Each finding includes a confidence level, an explanation and a suggested next st
 
 ## What it finds
 
-Deterministic analyzers, each with authored explanations and a test fixture:
+Deterministic analyzers with authored explanations, tested against real dumps:
 
 | Analyzer | Finds |
 |---|---|
@@ -106,7 +106,7 @@ Frames in your own code show `File.cs:line` when the module's portable PDB can b
 
 ## Let an AI agent investigate (MCP)
 
-Dump Debugger can host an [MCP](https://modelcontextprotocol.io) server, so an agent such as Claude Code can analyze dumps through the app: the one you have open (same worker, nothing loaded twice), and others it opens by path.
+Sagaro Verdict can host an [MCP](https://modelcontextprotocol.io) server, so an agent such as Claude Code can analyze dumps through the app: the one you have open (same worker, nothing loaded twice), and others it opens by path.
 
 Click **MCP: off** in the status bar, tick **Run the MCP server**, and copy the configuration the panel shows. For Claude Code that is one command:
 
@@ -190,10 +190,11 @@ Scenarios:
 - **Hangs**: `deadlock`, `threadpool`, `syncoverasync`, `asynclock` (an async lock awaited by its own holder, plus tasks nothing can complete), `exceptions`
 - **CPU and threads**: `hotcpu` (a backtracking regex and a loop that never exits), `threads`
 - **Crashes**: `crash` (unhandled exception), `stackoverflow`, `failfast`. These end the process themselves, so the runtime writes the dump as it dies, the way a real crash dump is captured.
-- **Memory**: `leak` and `leak-baseline` (compare them), `finalizer`, `loh`, `httpclient`, `timers`, `strings`, `events`, `pinned`, `assemblies` (an `XmlSerializer` per call and a plugin reloaded into new load contexts)
-- **Other**: `bigheap` (2 GB performance fixture), `simple`
+- **Memory**: `leak` and `leak-baseline` (compare them), `finalizer`, `loh`, `httpclient`, `connpool`, `timers`, `strings`, `events`, `pinned`, `assemblies` (an `XmlSerializer` per call and a plugin reloaded into new load contexts)
+- **Healthy**, to check for false alarms: `idle-factory`, `after-burst`
+- **Other**: `bigheap` (2 GB performance fixture), `inspector` (awkward values for the object inspector), `simple`
 
-All but `leak-baseline`, `bigheap` and `simple` are also behind **Generate a sample** on Home.
+All but `leak-baseline` and the last two groups are also behind **Generate a sample** on Home.
 
 ## Tests
 
@@ -229,7 +230,7 @@ For live troubleshooting, press **Ctrl+Shift+D** or run **Toggle live diagnostic
 
 ### Release
 
-Releases are built by `.github/workflows/release.yml`. Set `<Version>` in `Directory.Build.props` (and the matching versions in `Package.appxmanifest`, `app.manifest` and `web/package.json`), add the version to [CHANGELOG.md](CHANGELOG.md), merge to `main`, then push a tag on that commit: `git tag v0.1.0 && git push origin v0.1.0`. The workflow runs `build/portable.ps1` and attaches `SagaroVerdict-<version>-win-x64-portable.zip` to a GitHub release named after the tag. A tag with a suffix (`v0.2.0-beta.1`) makes a prerelease. To check the ZIP without releasing, run the workflow by hand (`gh workflow run release.yml --ref <branch>`); it uploads the ZIP as a workflow artifact instead.
+Releases are built by `.github/workflows/release.yml`. Set `<Version>` in `Directory.Build.props` (and the matching versions in `Package.appxmanifest`, `app.manifest` and `web/package.json`; a test checks the two manifests), add the version to [CHANGELOG.md](CHANGELOG.md), merge to `main`, then push a tag on that commit: `git tag v0.1.0 && git push origin v0.1.0`. The workflow runs `build/portable.ps1` and attaches `SagaroVerdict-<version>-win-x64-portable.zip` to a GitHub release named after the tag. A tag with a suffix (`v0.2.0-beta.1`) makes a prerelease. To check the ZIP without releasing, run the workflow by hand (`gh workflow run release.yml --ref <branch>`); it uploads the ZIP as a workflow artifact instead.
 
 ### MSIX
 
