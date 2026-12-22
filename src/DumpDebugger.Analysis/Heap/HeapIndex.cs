@@ -67,9 +67,9 @@ public sealed record LivenessRoots(IEnumerable<ulong> Roots, IEnumerable<(ulong 
         {
             foreach (var root in runtime.Heap.EnumerateRoots())
             {
-                if (root.RootKind != ClrRootKind.FinalizerQueue && root.Object.Address != 0)
+                if (root.RootKind != ClrRootKind.FinalizerQueue && runtime.Heap.ObjectOf(root).Address is var address and not 0)
                 {
-                    yield return root.Object.Address;
+                    yield return address;
                 }
             }
 

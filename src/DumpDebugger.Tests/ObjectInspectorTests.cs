@@ -19,6 +19,26 @@ public class ObjectInspectorTests
     private static ObjectView Specimen(ObjectExplorer explorer) =>
         explorer.Inspect(new ObjectQuery(explorer.Index.Addresses[Only(explorer, "Contoso.Inspector.Specimen")]));
 
+    [Fact]
+    public async Task A_hole_in_the_heap_does_not_hide_the_objects_after_it()
+    {
+        using var index = DumpIndex.Open(await FixtureDumps.GetAsync("torn-heap"));
+        var explorer = await index.EnsureExplorerAsync(null, CancellationToken.None);
+        int Orders(string type) => Enumerable.Range(0, explorer.Index.Count).Count(i => explorer.Index.TypeOf(i).Name == type);
+
+        Assert.Equal(1000, Orders("Contoso.Torn.OrderBefore"));
+        Assert.Equal(1000, Orders("Contoso.Torn.OrderAfter"));
+    }
+
+    [Fact]
+    public async Task A_hole_in_the_heap_does_not_hide_what_a_thread_points_into()
+    {
+        // Threads are read before the heap walk, so nothing has found a way past the hole yet.
+        using var index = DumpIndex.Open(await FixtureDumps.GetAsync("torn-heap"));
+        var (threads, _) = await index.EnsureThreadsAsync(CancellationToken.None);
+        Assert.Contains(threads.SelectMany(t => t.Roots), r => r.TypeName == "Contoso.Torn.HeldFromInside");
+    }
+
     [Theory]
     [InlineData("Grid", "[0,0]=1 [0,1]=2 [0,2]=3 [1,0]=4 [1,1]=5 [1,2]=6")]
     [InlineData("Names", "[0,0]=\"a\" [0,1]=\"b\" [1,0]=\"c\" [1,1]=\"d\"")]

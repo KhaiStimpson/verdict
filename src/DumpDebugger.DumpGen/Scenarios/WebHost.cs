@@ -33,3 +33,30 @@ public static class WebHost
     public static void Fire(HttpClient client, HttpMethod method, string path) =>
         _ = client.SendAsync(new HttpRequestMessage(method, path)).ContinueWith(_ => { }, TaskScheduler.Default);
 }
+
+/// <summary>
+/// Counts calls that have reached the endpoint that never answers, so the capture waits for all of
+/// them. A fixed delay isn't enough on a busy machine.
+/// </summary>
+public static class Arrivals
+{
+    private static int s_count;
+
+    public static void Add() => Interlocked.Increment(ref s_count);
+
+    public static async Task ReachAsync(int count)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (Volatile.Read(ref s_count) < count)
+        {
+            if (clock.Elapsed > TimeSpan.FromSeconds(60))
+            {
+                throw new TimeoutException($"Only {s_count} of {count} calls arrived within a minute.");
+            }
+
+            await Task.Delay(50);
+        }
+
+        await Task.Delay(1500); // the last ones reach their await
+    }
+}

@@ -401,7 +401,7 @@ public sealed class ObjectExplorer
         var map = new Dictionary<int, RootInfo>();
         foreach (var root in _runtime.Heap.EnumerateRoots())
         {
-            var i = _index.IndexOf(root.Object.Address);
+            var i = _index.IndexOf(_runtime.Heap.ObjectOf(root).Address);
             if (i < 0 || map.ContainsKey(i) && root.RootKind != ClrRootKind.Stack)
             {
                 continue;

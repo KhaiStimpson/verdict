@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using DumpDebugger.Analysis.Frames;
+using DumpDebugger.Analysis.Heap;
 using DumpDebugger.Core.Contracts;
 using Microsoft.Diagnostics.Runtime;
 using StackFrame = DumpDebugger.Core.Contracts.StackFrame;
@@ -255,7 +256,7 @@ public static class ThreadModelBuilder
         {
             foreach (var root in thread.EnumerateStackRoots())
             {
-                var obj = root.Object;
+                var obj = thread.Runtime.Heap.ObjectOf(root);
                 if (!obj.IsValid || obj.Type is null || !seen.Add(obj.Address))
                 {
                     continue;
