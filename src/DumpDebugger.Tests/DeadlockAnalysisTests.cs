@@ -7,28 +7,6 @@ namespace DumpDebugger.Tests;
 public class DeadlockAnalysisTests
 {
     [Fact]
-    public async Task Deadlock_fixture_yields_an_english_verdict_naming_methods_and_locks()
-    {
-        var (d, _) = await Golden.AnalyzeAsync("deadlock");
-
-        Assert.Equal(Severity.Critical, d.Verdict.Severity);
-        Assert.Equal(Confidence.High, d.Verdict.Confidence);
-        Assert.StartsWith("The app is hung: 2 requests are deadlocked", d.Verdict.Headline);
-
-        var deadlock = d.Findings[0];
-        Assert.Equal("deadlock", deadlock.Analyzer);
-        Assert.Contains("CheckoutService.Commit", deadlock.Title);
-        Assert.Contains("InventoryService.Reserve", deadlock.Title);
-        Assert.Contains(deadlock.Evidence, e => e.Kind == EntityKind.Lock && e.Label == "OrderLedger._gate");
-        Assert.Contains(deadlock.Evidence, e => e.Kind == EntityKind.Lock && e.Label == "InventoryCache._sync");
-
-        // The v1 failure mode: runtime helper frames must never be where a thread "is".
-        var everything = string.Join("\n", d.Findings.Select(f => f.Title + f.Why + f.WhatItMeans + string.Join("", f.NextSteps)));
-        Assert.DoesNotContain("InlinedCallFrame", everything);
-        Assert.DoesNotContain("DebuggerU2MCatchHandlerFrame", everything);
-    }
-
-    [Fact]
     public async Task Deadlock_fixture_matches_golden_findings()
     {
         var (d, groups) = await Golden.AnalyzeAsync("deadlock");

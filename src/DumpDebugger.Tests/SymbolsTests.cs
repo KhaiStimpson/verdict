@@ -53,28 +53,13 @@ public sealed class PdbSearchTests : IDisposable
         Assert.Contains("Add the folder", result.Detail);
     }
 
-    [Fact]
-    public void A_pdb_directly_in_a_symbol_folder_is_used()
+    [Theory]
+    [InlineData("Contoso.Orders.pdb")]
+    [InlineData("src/Orders/bin/Release/net8.0/Contoso.Orders.pdb")] // a build output or checkout root, added as it is
+    [InlineData("Contoso.Orders.pdb/{store id}/Contoso.Orders.pdb")] // symbol-store layout
+    public void A_pdb_anywhere_in_a_symbol_folder_is_used(string layout)
     {
-        var pdb = Place("Contoso.Orders.pdb");
-        var result = Probe(_id, _root);
-        Assert.Equal(SymbolState.Loaded, result.State);
-        Assert.Equal(pdb, result.PdbPath);
-    }
-
-    [Fact]
-    public void A_pdb_in_a_subfolder_is_found_so_a_build_output_or_checkout_root_can_be_added_as_is()
-    {
-        var pdb = Place("src", "Orders", "bin", "Release", "net8.0", "Contoso.Orders.pdb");
-        var result = Probe(_id, _root);
-        Assert.Equal(SymbolState.Loaded, result.State);
-        Assert.Equal(pdb, result.PdbPath);
-    }
-
-    [Fact]
-    public void A_symbol_store_layout_is_understood()
-    {
-        var pdb = Place("Contoso.Orders.pdb", $"{_id:N}FFFFFFFF".ToUpperInvariant(), "Contoso.Orders.pdb");
+        var pdb = Place(layout.Replace("{store id}", $"{_id:N}FFFFFFFF".ToUpperInvariant()).Split('/'));
         var result = Probe(_id, _root);
         Assert.Equal(SymbolState.Loaded, result.State);
         Assert.Equal(pdb, result.PdbPath);
