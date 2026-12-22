@@ -1,0 +1,132 @@
+/* compare */
+.compare {
+  grid-template-rows: auto auto 1fr;
+}
+.cmp-h {
+  display: grid;
+  grid-template-columns: 1fr 40px 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--gauge-line);
+}
+.dumpcard {
+  background: var(--gauge-bg-1);
+  border: 1px solid var(--gauge-line);
+  border-radius: var(--gauge-r-2);
+  padding: 10px 14px;
+}
+.dumpcard .n {
+  color: var(--gauge-fg-0);
+  font-weight: 600;
+}
+.dumpcard .s {
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+  color: var(--gauge-fg-3);
+}
+.delta-row {
+  display: grid;
+  grid-template-columns: 1.5fr 110px 110px 110px 1.2fr;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--gauge-line);
+  font-size: 13px;
+}
+.delta-row .r {
+  text-align: right;
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.dbar {
+  position: relative;
+  height: 8px;
+}
+.dbar i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  border-radius: var(--gauge-r-2);
+}
+.up {
+  color: var(--gauge-crit);
+}
+.dn {
+  color: var(--gauge-fg-1);
+}
+.cmp-sum {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-bottom: 1px solid var(--gauge-line);
+}
+
+/* compare */
+.compare {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.cmp-pick {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 36px 28px;
+  width: 100%;
+}
+.cmp-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.cand {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--gauge-line);
+  cursor: pointer;
+}
+.cand:last-child {
+  border-bottom: 0;
+}
+.cand:hover {
+  background: var(--gauge-bg-2);
+}
+.cand.off {
+  opacity: 0.4;
+  cursor: default;
+}
+.cand .n {
+  color: var(--gauge-fg-0);
+}
+.cand .s {
+  font-size: 12px;
+  color: var(--gauge-fg-3);
+}
+.delta-row {
+  box-sizing: border-box;
+}
+.delta-row.clickable {
+  cursor: pointer;
+}
+.delta-row.clickable:hover {
+  background: var(--gauge-bg-1);
+}
+.fdiff {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--gauge-line);
+  font-size: 13px;
+}
+.chg-new {
+  color: var(--gauge-crit);
+}
+.chg-resolved {
+  color: var(--gauge-fg-1);
+}
+.chg-persisting {
+  color: var(--gauge-fg-2);
+}

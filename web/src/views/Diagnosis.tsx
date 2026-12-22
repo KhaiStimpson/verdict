@@ -4,7 +4,7 @@ import { Chip } from '../components/Chip';
 import { plain, Rich } from '../components/Rich';
 import { Conf, Sev, toneColor } from '../components/Sev';
 import { refFor, uri } from '../entities';
-import { useWaitGraph } from '../inspector/Inspector';
+import { useWaitGraph } from '../state/queries';
 import { SidePanel } from '../shell/InspectorColumn';
 import { navigate } from '../router';
 import { activatesOnEnter, isTyping } from '../shell/keys';

@@ -176,11 +176,6 @@ function saveFocusedField() {
 
 let inspectorOpener: HTMLElement | null = null;
 
-export function currentInspectorUri(): string | undefined {
-  const { history, index, open } = useApp.getState().inspector;
-  return open ? history[index] : undefined;
-}
-
 // Server-pushed state.
 rpc.on('analysis.updated', (d) => {
   // One last update from the dump that was just closed must not show up in the next one.

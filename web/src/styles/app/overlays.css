@@ -1,0 +1,53 @@
+/* palette & overlays */
+.help-dialog .keys {
+  grid-template-columns: max-content 1fr;
+  padding: 14px 18px 18px;
+  gap: 10px 14px;
+}
+/* A menu opened at a point (context menu) rather than below its button. */
+.menu-float {
+  position: fixed;
+  z-index: 50;
+}
+
+/* ---------- Help dialog ---------- */
+.help-dialog {
+  width: min(640px, calc(100vw - 24px));
+}
+.g-pane-h > h2.dialog-title {
+  font-size: 15px;
+}
+.help-dialog .key {
+  margin-right: 3px;
+}
+.help-dialog .key-sep {
+  margin: 0 3px;
+  color: var(--gauge-fg-3);
+}
+.contents {
+  display: contents;
+}
+
+/* ---------- command palette (g-palette) ---------- */
+.g-palette .pi-label {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  min-width: 0;
+}
+.g-palette .pi-icon {
+  flex: none;
+  width: 14px;
+  text-align: center;
+}
+.g-palette .pi-label > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.g-palette .pi-key + .pi-key {
+  margin-left: 3px;
+}
+.g-palette [aria-selected='true'] .g-kbd {
+  color: var(--gauge-fg-0);
+}

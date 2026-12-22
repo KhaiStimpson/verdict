@@ -1,0 +1,104 @@
+/* ---------- settings (Std §5) ---------- */
+.view.settings,
+.view.about {
+  display: block;
+  overflow: auto;
+}
+.settings-in {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 24px 20px 40px;
+}
+.view-title {
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+.settings-sec {
+  margin-bottom: 20px;
+  border: 1px solid var(--gauge-line);
+  border-radius: var(--gauge-r-3);
+  overflow: hidden;
+  scroll-margin-top: 16px;
+}
+/* Pane headers are chrome: bg-2 (Std §3). */
+.g-pane-h {
+  background: var(--gauge-bg-2);
+}
+.settings-body {
+  padding: 14px;
+}
+.settings-row {
+  display: grid;
+  grid-template-columns: 140px auto 1fr;
+  gap: 8px 14px;
+  align-items: center;
+  padding: 6px 0;
+}
+.settings-label {
+  color: var(--gauge-fg-1);
+}
+.settings-hint {
+  color: var(--gauge-fg-2);
+  font-size: 12px;
+}
+.mcp-body > p.settings-hint {
+  margin: 0;
+}
+.port-field {
+  width: 84px;
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+}
+.g-field[aria-invalid='true'] {
+  border-color: var(--gauge-crit);
+}
+.sym-input {
+  flex: 1;
+  min-width: 180px;
+}
+.mcp-state.flush {
+  margin-left: 0;
+}
+
+/* ---------- about (Std §5) ---------- */
+.about-in {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 48px 20px;
+  text-align: center;
+}
+.about-lockup {
+  height: auto;
+  margin-bottom: 24px;
+}
+/* The lockup on dark is the light-ink one, and the other way round. */
+:root[data-theme='light'] .lockup-on-dark,
+:root:not([data-theme='light']) .lockup-on-light {
+  display: none;
+}
+.about-title {
+  margin-top: 6px;
+  font-size: 20px;
+  font-weight: 600;
+}
+.about-version {
+  margin: 0;
+  color: var(--gauge-fg-2);
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+}
+.about-line {
+  margin: 8px 0;
+  color: var(--gauge-fg-1);
+}
+.about-links {
+  display: flex;
+  gap: 18px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}

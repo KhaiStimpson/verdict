@@ -1,0 +1,186 @@
+/* threads */
+.threads {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.trow {
+  display: grid;
+  grid-template-columns: 52px 1.4fr 1.4fr 150px;
+  gap: 14px;
+  align-items: center;
+  padding: 0 14px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.trow:hover {
+  background: var(--gauge-bg-2);
+}
+.trow .cnt {
+  color: var(--gauge-fg-1);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.trow .frame {
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+  color: var(--gauge-fg-0);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A group without an app frame (idle workers, timers) is quieter than app code. */
+.trow .frame.fw {
+  color: var(--gauge-fg-3);
+}
+.trow .op {
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+  color: var(--gauge-fg-1);
+}
+.trow .op b {
+  font-weight: 400;
+}
+.thead {
+  display: grid;
+  grid-template-columns: 52px 1.4fr 1.4fr 150px;
+  gap: 14px;
+  padding: 4px 14px;
+  background: var(--gauge-bg-2);
+  border-bottom: 1px solid var(--gauge-line);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--gauge-fg-2);
+}
+.thead > :first-child {
+  text-align: right;
+}
+/* Thread state is plain text; only blocked and waiting carry color. */
+.state {
+  font-size: 13px;
+  justify-self: start;
+  color: var(--gauge-fg-2);
+}
+.st-blk {
+  color: var(--gauge-crit);
+}
+.st-wait {
+  color: var(--gauge-warn);
+}
+.st-run {
+  color: var(--gauge-fg-0);
+}
+.insp {
+  min-height: 0;
+  overflow: auto;
+  background: var(--gauge-bg-1);
+}
+.ih {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--gauge-line);
+}
+.ib {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--gauge-line);
+}
+.stack {
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+  margin-top: 8px;
+}
+.stack div {
+  padding: 2px 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stack .app,
+.stack .hot {
+  color: var(--gauge-syn-text);
+}
+/* Stack frames in Gauge code colours (PLATFORMS.md "Stack frames"). */
+.stack .syn-namespace {
+  color: var(--gauge-syn-namespace);
+}
+.stack .syn-type {
+  color: var(--gauge-syn-type);
+}
+.stack .syn-method {
+  color: var(--gauge-syn-method);
+}
+.stack .syn-param {
+  color: var(--gauge-syn-param);
+}
+.stack .fw {
+  color: var(--gauge-fg-3);
+}
+.stack .wait {
+  color: var(--gauge-crit);
+  margin-left: 10px;
+}
+.stack .fold {
+  color: var(--gauge-fg-3);
+  cursor: pointer;
+}
+.kv {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 6px 10px;
+  font-size: 13px;
+  margin-top: 8px;
+}
+.kv dt {
+  color: var(--gauge-fg-3);
+}
+.kv dd {
+  margin: 0;
+  color: var(--gauge-fg-0);
+}
+
+/* threads view */
+.threads-main {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  min-height: 0;
+  min-width: 0;
+}
+.threads .g-pane-h {
+  flex-wrap: wrap;
+}
+.filter {
+  width: 220px;
+}
+/* A visible label before a field: secondary text. */
+.field-label {
+  color: var(--gauge-fg-2);
+  font-size: 12px;
+}
+.g-seg .n {
+  margin-left: 2px;
+}
+/* Tabs that switch panels keep tab semantics; the kit styles aria-pressed, so mirror it. */
+.g-seg [role='tab'][aria-selected='true'] {
+  background: var(--gauge-bg-4);
+  color: var(--gauge-fg-0);
+  font-weight: 600;
+}
+/* Table rows (Std §7): 1px line between rows, drawn inside the fixed 28px row height. */
+.trow,
+.bar-row:not(.head) {
+  box-sizing: border-box;
+  border-top: 1px solid var(--gauge-line);
+}
+.trow .state {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.trow .op {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.empty-row {
+  padding: 20px;
+  color: var(--gauge-fg-3);
+}

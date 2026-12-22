@@ -1,0 +1,101 @@
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: var(--gauge-bg-0);
+  color: var(--gauge-fg-1);
+  font: 13px/1.45 var(--gauge-sans);
+  overflow: hidden;
+}
+a {
+  color: var(--gauge-accent);
+}
+code,
+.mono {
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+}
+h1,
+h2,
+h3,
+h4 {
+  color: var(--gauge-fg-0);
+  margin: 0;
+  font-weight: 600;
+}
+button {
+  font: inherit;
+}
+
+/* ---------- shared components (design system) ---------- */
+
+.win {
+  height: 100vh;
+  overflow: hidden;
+  background: var(--gauge-bg-0);
+  display: grid;
+  grid-template-rows: 32px 1fr 24px;
+}
+
+/* Inline counts and metadata next to a heading. */
+.titlebar .search {
+  flex: none;
+  width: 300px;
+  color: var(--gauge-fg-2);
+}
+.titlebar .search svg {
+  flex: none;
+}
+.titlebar .search-keys {
+  margin-left: auto;
+}
+.titlebar .wc {
+  width: 138px;
+  flex: none;
+}
+.body {
+  display: grid;
+  grid-template-columns: 172px 1fr;
+  min-height: 0;
+}
+.rail .sp {
+  flex: 1;
+}
+.g-nav svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.view {
+  display: none;
+  min-height: 0;
+  overflow: hidden;
+}
+.view.on {
+  display: grid;
+}
+.scroll {
+  overflow: auto;
+  min-height: 0;
+}
+/* Section label. */
+.lbl {
+  font-size: 13px;
+  color: var(--gauge-fg-0);
+  font-weight: 600;
+}
+
+/* scrollbars */
+* {
+  scrollbar-color: var(--gauge-line-2) transparent;
+  scrollbar-width: thin;
+}

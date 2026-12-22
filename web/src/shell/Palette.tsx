@@ -199,7 +199,7 @@ function PaletteBody({ open, close }: { open: boolean; close(): void }) {
     const scored = items
       .map((it) => {
         const hay = `${it.label} ${it.meta ?? ''}`.toLowerCase();
-        if (!terms.every((t) => hay.includes(t.replace(/^#/, '#')))) return null;
+        if (!terms.every((t) => hay.includes(t))) return null;
         const score = terms.length ? terms.reduce((s, t) => s + hay.indexOf(t), 0) : 0;
         return { it, score };
       })
