@@ -131,7 +131,8 @@ public static class HeapWalker
                 gens[name] = gens.GetValueOrDefault(name) + bytes;
             }
 
-            foreach (var obj in seg.EnumerateObjects())
+            // Carefully: a thread caught mid-allocation leaves a hole, and the plain walk drops everything after it.
+            foreach (var obj in seg.EnumerateObjects(carefully: true))
             {
                 if ((objects & 0x3fff) == 0)
                 {
@@ -182,7 +183,7 @@ public static class HeapWalker
 
                 if (unnamedLocks.Count > lockNames.Count && obj.Type.ContainsPointers)
                 {
-                    foreach (var reference in obj.EnumerateReferencesWithFields(carefully: false, considerDependantHandles: false))
+                    foreach (var reference in obj.EnumerateReferencesWithFields(carefully: true, considerDependantHandles: false))
                     {
                         if (unnamedLocks.Contains(reference.Object.Address) && reference.Field is { } field && !lockNames.ContainsKey(reference.Object.Address))
                         {

@@ -192,7 +192,7 @@ Scenarios:
 - **Crashes**: `crash` (unhandled exception), `stackoverflow`, `failfast`. These end the process themselves, so the runtime writes the dump as it dies, the way a real crash dump is captured.
 - **Memory**: `leak` and `leak-baseline` (compare them), `finalizer`, `loh`, `httpclient`, `connpool`, `timers`, `strings`, `events`, `pinned`, `assemblies` (an `XmlSerializer` per call and a plugin reloaded into new load contexts)
 - **Healthy**, to check for false alarms: `idle-factory`, `after-burst`
-- **Other**: `bigheap` (2 GB performance fixture), `inspector` (awkward values for the object inspector), `simple`
+- **Other**: `bigheap` (2 GB performance fixture), `inspector` (awkward values for the object inspector), `torn-heap` (a hole in the heap, as when a dump catches a thread mid-allocation), `simple`
 
 All but `leak-baseline` and the last two groups are also behind **Generate a sample** on Home.
 

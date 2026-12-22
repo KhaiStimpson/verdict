@@ -80,7 +80,7 @@ public static class ExceptionsScenario
             WebHost.Fire(client, HttpMethod.Post, "/api/payments/charge");
         }
 
-        await Task.Delay(2500);
+        await Arrivals.ReachAsync(5);
         await ScenarioCatalog.ReadyAndParkAsync();
     }
 }
@@ -149,6 +149,7 @@ public static class HttpClientScenario
             app.MapGet("/api/quote", async () => await new RatesClient(baseAddress!).GetRateAsync("EUR"));
             app.MapGet("/downstream/rates/{ccy}", async (string ccy) =>
             {
+                Arrivals.Add();
                 await Task.Delay(Timeout.Infinite);
                 return ccy;
             });
@@ -160,7 +161,7 @@ public static class HttpClientScenario
             WebHost.Fire(client, HttpMethod.Get, "/api/quote");
         }
 
-        await Task.Delay(4000);
+        await Arrivals.ReachAsync(200);
         await ScenarioCatalog.ReadyAndParkAsync();
     }
 }
