@@ -11,6 +11,7 @@ All notable changes to Sagaro Verdict are recorded here. The format follows [Kee
 
 ### Fixed
 
+- **Busy processes.** A dump taken while a thread was allocating could lose thousands of objects, and with them waiting requests and crash messages. They are all counted now.
 - **Diagnosis.** Several threads and objects were read wrongly: waits recognised by part of a method name, garbage kept only by a weak table counted as live, timers' owners sometimes missing, and lock acquisitions placed in the wrong frame. Two findings can no longer share an ID.
 - **Object explorer.** Multi-dimensional arrays, local dates, and sets or dictionaries with removed items show their real contents.
 - **Compare.** Types with the same name in different assemblies are added up. A dump whose analysis didn't finish is refused instead of compared half-read, and comparing with a file that isn't a dump no longer leaves a folder beside it.
