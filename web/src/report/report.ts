@@ -94,8 +94,8 @@ export function buildReport(input: ReportInput, sections: ReportSections): Repor
   if (sections.pins && pins.length) {
     blocks.push({ kind: 'h2', text: 'Pins & notes' });
     blocks.push({
-      kind: 'ul',
-      items: pins.map((p) => `{{${p.uri}}}${p.note ? ` — ${p.note.replace(/[{}`]/g, '')}` : ''}`),
+      kind: 'pins',
+      items: pins.map((p) => ({ uri: p.uri, note: p.note.trim() })),
     });
   }
 
@@ -135,7 +135,10 @@ export function buildReport(input: ReportInput, sections: ReportSections): Repor
 
 type Block =
   | { kind: 'meta' | 'h1' | 'h2' | 'h3' | 'sub' | 'footer'; text: string }
-  | { kind: 'p' | 'note'; rich: string }
+  | { kind: 'p'; rich: string }
+  // Notes are the user's own words, shown as typed: never parsed for {{chips}} or `code`.
+  | { kind: 'note'; uri: string; note: string }
+  | { kind: 'pins'; items: { uri: string; note: string }[] }
   | { kind: 'ol' | 'ul'; items: string[] }
   | { kind: 'table'; head: string[]; rows: string[][]; mono?: number[] };
 
@@ -154,7 +157,7 @@ function findingBlocks(f: Finding, pins: Pin[]): Block[] {
   for (const p of pins.filter(
     (p) => p.note && (p.uri === `finding/${f.id}` || f.evidence.some((e) => e.uri === p.uri)),
   )) {
-    out.push({ kind: 'note', rich: `**Note on {{${p.uri}}}:** ${p.note.replace(/[{}`]/g, '')}` });
+    out.push({ kind: 'note', uri: p.uri, note: p.note.trim() });
   }
   return out;
 }
@@ -185,7 +188,13 @@ function toMarkdown(blocks: Block[], entities: EntityRef[]): string {
         lines.push(md(b.rich), '');
         break;
       case 'note':
-        lines.push(`> ${md(b.rich)}`, '');
+        lines.push(`> **Note on ${md(`{{${b.uri}}}`)}:** ${noteToMarkdown(b.note, '> ')}`, '');
+        break;
+      case 'pins':
+        b.items.forEach((p) =>
+          lines.push(`- ${md(`{{${p.uri}}}`)}${p.note ? ` — ${noteToMarkdown(p.note, '  ')}` : ''}`),
+        );
+        lines.push('');
         break;
       case 'ol':
         b.items.forEach((s, i) => lines.push(`${i + 1}. ${md(s)}`));
@@ -210,6 +219,14 @@ function toMarkdown(blocks: Block[], entities: EntityRef[]): string {
     }
   }
   return lines.join('\n');
+}
+
+/** A note as typed: every further line repeats the prefix that keeps it inside its quote or list item. */
+function noteToMarkdown(note: string, prefix: string): string {
+  return note
+    .split(/\r?\n/)
+    .map((line) => escMd(line).replace(/`/g, '\\`'))
+    .join(`  \n${prefix}`);
 }
 
 function richToMarkdown(s: string, entities: EntityRef[]): string {
@@ -244,7 +261,11 @@ function toHtml(title: string, blocks: Block[], entities: EntityRef[], theme: Th
         case 'p':
           return `<p>${rich(b.rich)}</p>`;
         case 'note':
-          return `<div class="note">${rich(b.rich)}</div>`;
+          return `<div class="note"><strong>Note on ${rich(`{{${b.uri}}}`)}:</strong> ${noteToHtml(b.note)}</div>`;
+        case 'pins':
+          return `<ul>${b.items
+            .map((p) => `<li>${rich(`{{${p.uri}}}`)}${p.note ? ` — ${noteToHtml(p.note)}` : ''}</li>`)
+            .join('')}</ul>`;
         case 'ol':
           return `<ol>${b.items.map((s) => `<li>${rich(s)}</li>`).join('')}</ol>`;
         case 'ul':
@@ -304,6 +325,8 @@ ${body}
 </html>
 `;
 }
+
+const noteToHtml = (note: string) => esc(note).replace(/\r?\n/g, '<br>');
 
 function richToHtml(s: string, entities: EntityRef[]): string {
   return s

@@ -28,6 +28,12 @@ export function isTyping(target: EventTarget | TargetLike | null): boolean {
   );
 }
 
+/** A control has focus that Enter already activates, so a view's own Enter shortcut must leave it alone. */
+export function activatesOnEnter(target: EventTarget | TargetLike | null): boolean {
+  const el = target as TargetLike | null;
+  return typeof el?.closest === 'function' && !!el.closest('button, a[href], summary, [role="button"], [role="link"]');
+}
+
 export interface KeyLike {
   key: string;
   ctrlKey: boolean;

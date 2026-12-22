@@ -47,3 +47,8 @@ export function cap(s: string): string {
 export function primaryRuntime(md: Pick<DumpMetadata, 'runtimes'>): RuntimeInfo | undefined {
   return md.runtimes.find((r) => r.isPrimary) ?? md.runtimes[0];
 }
+
+/** Whether two Windows paths name the same file: case doesn't matter. */
+export function samePath(a?: string | null, b?: string | null): boolean {
+  return !!a && !!b && a.toLowerCase() === b.toLowerCase();
+}

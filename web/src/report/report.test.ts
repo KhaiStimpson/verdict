@@ -104,6 +104,15 @@ describe('buildReport', () => {
     expect(html).toContain('<code>OrderLedger._gate</code>');
   });
 
+  it('keeps a note as typed: several lines, braces and backticks', () => {
+    const typed = [{ ...pins[0], note: 'if (x) { retry }\nsee `Commit`' }];
+    const { markdown, html } = buildReport({ diagnosis, pins: typed, generatedAt: at }, defaultSections);
+    // In the finding's quote and in the pins list, the second line stays inside.
+    expect(markdown).toContain('{ retry }  \n> see \\`Commit\\`');
+    expect(markdown).toContain('{ retry }  \n  see \\`Commit\\`');
+    expect(html.match(/if \(x\) \{ retry \}<br>see `Commit`/g)).toHaveLength(2);
+  });
+
   it('exports in the Gauge light palette unless dark is chosen', () => {
     const light = buildReport({ diagnosis, pins, generatedAt: at }, defaultSections).html;
     expect(light).toContain(':root{color-scheme:light}');

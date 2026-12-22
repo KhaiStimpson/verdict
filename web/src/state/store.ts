@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { Diagnosis, DumpOpened, Pin, ProgressNotification, WorkerStatus } from '../contracts.gen';
 import { RpcError, rpc } from '../rpc/client';
 import { navigate } from '../router';
+import { samePath } from '../format';
 import { queryClient } from './queries';
 
 interface InspectorState {
@@ -59,7 +60,15 @@ export const useApp = create<AppState>((set, get) => ({
     openRequest?.abort();
     const request = new AbortController();
     openRequest = request;
-    set({ dump: null, opening: path || files?.[0]?.name || 'dump', error: null, diagnosis: null, progress: null });
+    saveFocusedField();
+    set({
+      dump: null,
+      opening: path || files?.[0]?.name || 'dump',
+      error: null,
+      diagnosis: null,
+      progress: null,
+      pins: [],
+    });
     navigate('analyzing');
     try {
       const opened = await rpc.call('dump.open', { path, allowSymbolServer: false }, { files, signal: request.signal });
@@ -70,7 +79,8 @@ export const useApp = create<AppState>((set, get) => ({
       if (request.signal.aborted) return;
       if (state.diagnosis) set({ diagnosis: state.diagnosis });
       if (opened.cachedAnalysis) navigate('diagnosis');
-      rpc.call('pins.list', {}).then((pins) => set({ pins }));
+      const pins = await rpc.call('pins.list', {});
+      if (!request.signal.aborted) set({ pins });
     } catch (e) {
       if (request.signal.aborted) return;
       set({ opening: null, error: e instanceof RpcError ? e.message : String(e) });
@@ -82,6 +92,7 @@ export const useApp = create<AppState>((set, get) => ({
   async closeDump() {
     openRequest?.abort();
     openRequest = null;
+    saveFocusedField();
     await rpc.call('analysis.cancel', {}).catch(() => {});
     await rpc.call('dump.close', {}).catch(() => {});
     queryClient.clear();
@@ -157,6 +168,12 @@ export const useApp = create<AppState>((set, get) => ({
   },
 }));
 
+/** A note being typed saves on blur. Do that while its own dump is still the open one. */
+function saveFocusedField() {
+  if (typeof document !== 'undefined' && document.activeElement instanceof HTMLTextAreaElement)
+    document.activeElement.blur();
+}
+
 let inspectorOpener: HTMLElement | null = null;
 
 export function currentInspectorUri(): string | undefined {
@@ -166,6 +183,9 @@ export function currentInspectorUri(): string | undefined {
 
 // Server-pushed state.
 rpc.on('analysis.updated', (d) => {
+  // One last update from the dump that was just closed must not show up in the next one.
+  const { dump } = useApp.getState();
+  if (dump && !samePath(dump.metadata.dumpPath, d.dump.path)) return;
   const wasComplete = useApp.getState().diagnosis?.complete;
   useApp.setState({ diagnosis: d });
   if (d.complete && !wasComplete) {

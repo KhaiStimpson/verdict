@@ -7,7 +7,7 @@ import { refFor, uri } from '../entities';
 import { useWaitGraph } from '../inspector/Inspector';
 import { SidePanel } from '../shell/InspectorColumn';
 import { navigate } from '../router';
-import { isTyping } from '../shell/keys';
+import { activatesOnEnter, isTyping } from '../shell/keys';
 import { usePins } from '../state/pins';
 import { useApp } from '../state/store';
 import { MiniWaitGraph } from './MiniWaitGraph';
@@ -46,7 +46,7 @@ export function Diagnosis() {
       if (k === 'j' || k === 'k') {
         e.preventDefault();
         setFocus((f) => Math.max(0, Math.min(ranked.length - 1, f + (k === 'j' ? 1 : -1))));
-      } else if (e.key === 'Enter' && focus >= 0 && ranked[focus]) {
+      } else if (e.key === 'Enter' && !activatesOnEnter(e.target) && focus >= 0 && ranked[focus]) {
         const id = ranked[focus].f.id;
         setOpen((prev) => {
           const next = new Set(prev ?? (ranked[0] ? [ranked[0].f.id] : []));

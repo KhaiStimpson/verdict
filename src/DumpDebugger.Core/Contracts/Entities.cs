@@ -54,6 +54,12 @@ public static class EntityUri
     public static EntityRef RequestRef(string route, string? detail = null) =>
         new(Request(route), EntityKind.Request, route, detail);
 
+    /// <summary>The one spelling of a type or request URI, whichever characters its writer escaped.</summary>
+    public static string Canonical(string uri) =>
+        uri.StartsWith("type/", StringComparison.Ordinal) ? Type(System.Uri.UnescapeDataString(uri["type/".Length..]))
+        : uri.StartsWith("request/", StringComparison.Ordinal) ? Request(System.Uri.UnescapeDataString(uri["request/".Length..]))
+        : uri;
+
     /// <summary>Parses <c>object/0x1234</c> or <c>lock/0x1234</c> into an address.</summary>
     public static bool TryGetAddress(string uri, out ulong address)
     {
