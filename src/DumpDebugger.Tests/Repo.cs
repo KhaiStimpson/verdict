@@ -7,6 +7,10 @@ internal static class Repo
 
     public static string Path(params string[] parts) => System.IO.Path.Combine([Root, .. parts]);
 
+    /// <summary>Time limits hold on a developer's machine; a shared CI runner gets room for its noise.</summary>
+    public static TimeSpan Within(int seconds) =>
+        TimeSpan.FromSeconds(Environment.GetEnvironmentVariable("CI") is null ? seconds : seconds * 10);
+
     private static string FindRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)

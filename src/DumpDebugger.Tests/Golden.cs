@@ -11,7 +11,7 @@ namespace DumpDebugger.Tests;
 /// Golden snapshots of what an analyzer says about a DumpGen scenario. Thread ids and addresses
 /// change from capture to capture, so they're normalized away; everything a user reads
 /// (titles, verdict, next steps, groupings) is compared exactly. Set UPDATE_GOLDEN=1 to accept
-/// a deliberate change; a missing golden file is written on first run.
+/// a deliberate change or write a new golden file.
 /// </summary>
 internal static partial class Golden
 {
@@ -19,13 +19,14 @@ internal static partial class Golden
     {
         var path = Repo.Path("src", "DumpDebugger.Tests", "Golden", name + ".txt");
         actual = actual.Replace("\r\n", "\n");
-        if (!File.Exists(path) || Environment.GetEnvironmentVariable("UPDATE_GOLDEN") == "1")
+        if (Environment.GetEnvironmentVariable("UPDATE_GOLDEN") == "1")
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, actual);
             return;
         }
 
+        Xunit.Assert.True(File.Exists(path), $"Golden '{name}' is missing. Run with UPDATE_GOLDEN=1 to write it, then review and commit it.");
         var expected = File.ReadAllText(path).Replace("\r\n", "\n");
         Xunit.Assert.True(expected == actual, $"Golden '{name}' differs. Re-run with UPDATE_GOLDEN=1 if the change is intended.\n--- expected\n{expected}\n--- actual\n{actual}");
     }
@@ -116,6 +117,26 @@ internal static partial class Golden
         s = ThreadTotal().Replace(s, "N threads (");
         return s;
     }
+
+    /// <summary>
+    /// hotcpu starts four import threads, but one can be between two regex steps at the instant of
+    /// the capture and not count as running there. How many were caught is not what the golden is about.
+    /// </summary>
+    public static string AnyNumberOfImportThreads(string s)
+    {
+        s = RegexThreads().Replace(s, "N threads are");
+        s = ImportGroup().Replace(s, "group: N × SkuValidator");
+        return RepeatedThreadEvidence().Replace(s, "  evidence: Thread #N, repeated$1");
+    }
+
+    [GeneratedRegex(@"\b\d+ threads are(?= (?:stuck at full|burning) CPU in a regular expression)")]
+    private static partial Regex RegexThreads();
+
+    [GeneratedRegex(@"group: \d+ × SkuValidator")]
+    private static partial Regex ImportGroup();
+
+    [GeneratedRegex(@"(?:  evidence: Thread #N(\r?\n)){2,}")]
+    private static partial Regex RepeatedThreadEvidence();
 
     [GeneratedRegex(@"{{([^}]+)}}")]
     private static partial Regex Chip();

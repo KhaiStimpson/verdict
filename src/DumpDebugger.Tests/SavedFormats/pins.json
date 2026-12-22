@@ -1,0 +1,18 @@
+[
+  {
+    "uri": "thread/47",
+    "kind": "thread",
+    "label": "#47",
+    "note": "Line 118, lock taken inside foreach.",
+    "createdAt": "2026-12-01T01:02:03+00:00",
+    "updatedAt": "2026-12-02T01:02:03+00:00"
+  },
+  {
+    "uri": "finding/deadlock.cycle.1",
+    "kind": "finding",
+    "label": "Deadlock",
+    "note": "",
+    "createdAt": "2026-12-01T01:02:03+00:00",
+    "updatedAt": "2026-12-01T01:02:03+00:00"
+  }
+]

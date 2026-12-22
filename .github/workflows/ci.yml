@@ -1,5 +1,5 @@
 # Build and test on every push to main and every pull request: the web checks from AGENTS.md
-# (gauge-check, typecheck, lint, unit tests) and the .NET test suite, which generates its dumps with DumpGen.
+# (gauge-check, formatting, typecheck, lint, unit tests), a build of the host, and the .NET test suite, which generates its dumps with DumpGen.
 name: CI
 
 on:
@@ -31,6 +31,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm run gauge-check
+      - run: npm run format:check
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
@@ -57,5 +58,8 @@ jobs:
             dotnet build src/DumpDebugger.Worker -r $rid -nologo -v q
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
+      # The tests don't reference the host, so nothing else here would notice that it no longer compiles.
+      - name: Build the host
+        run: dotnet build src/DumpDebugger.Host -nologo -v q
       - name: Test
         run: dotnet test src/DumpDebugger.Tests --logger "console;verbosity=normal"
