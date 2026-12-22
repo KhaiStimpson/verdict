@@ -145,6 +145,12 @@ export function Memory() {
               );
             })}
           </div>
+          {types.data && types.data.total > rows.length && (
+            <div className="empty-row">
+              Showing the first {count(rows.length)} of {count(types.data.total)}. Filter to find the rest.
+            </div>
+          )}
+          {types.error && <div className="empty-row">Couldn't read the heap: {types.error.message}</div>}
           {types.data && rows.length === 0 && <div className="empty-row">No types match.</div>}
         </div>
       </div>

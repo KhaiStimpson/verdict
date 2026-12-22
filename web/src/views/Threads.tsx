@@ -45,7 +45,7 @@ export function Threads() {
     return () => clearTimeout(t);
   }, [search]);
 
-  const { data } = useRpc('threads.groups', { groupBy, state, search: debounced || null });
+  const { data, error } = useRpc('threads.groups', { groupBy, state, search: debounced || null });
   const groups = useMemo(() => data?.groups ?? [], [data]);
   const counts = new Map(data?.counts.map((c) => [c.state, c.count]));
 
@@ -59,15 +59,20 @@ export function Threads() {
   const selectedIndex = groups.findIndex((g) => selectedId != null && g.threadIds.includes(selectedId));
   const select = (g: ThreadGroup | undefined) => g && inspect(uri.thread(g.threadIds[0]));
 
-  // Open the most interesting group by default so the inspector is never empty on arrival.
+  // Open the most interesting group by default so the inspector is never empty on arrival. Only
+  // then: a filter empties the list for a moment, and must not reopen what the user closed.
+  const arrived = useRef(false);
   useEffect(() => {
-    if (!inspector.open && groups.length) select(groups[0]);
+    if (arrived.current || !groups.length) return;
+    arrived.current = true;
+    if (!inspector.open) select(groups[0]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groups.length > 0]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const s = useApp.getState();
+      if (mode === 'async') return; // the thread list isn't on screen
       if (isTyping(e.target) || e.ctrlKey || e.altKey || e.metaKey || s.paletteOpen || s.helpOpen) return;
       const k = e.key.toLowerCase();
       if (k !== 'j' && k !== 'k' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -94,6 +99,7 @@ export function Threads() {
       <input
         id="thread-filter"
         className="g-field filter"
+        disabled={mode === 'async'}
         placeholder="Frame, request or #id"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
@@ -118,7 +124,7 @@ export function Threads() {
         </div>
         <div className="g-seg" role="group" aria-label="State filter">
           {filters.map((f) => (
-            <button key={f.id} aria-pressed={state === f.id} onClick={() => setState(f.id)}>
+            <button key={f.id} aria-pressed={state === f.id} disabled={mode === 'async'} onClick={() => setState(f.id)}>
               {f.label} <span className="n">{counts.get(f.id) ?? ''}</span>
             </button>
           ))}
@@ -182,6 +188,7 @@ export function Threads() {
             })}
           </div>
           {data && groups.length === 0 && <div className="empty-row">No threads match.</div>}
+          {error && <div className="empty-row">Couldn't read the threads: {error.message}</div>}
         </div>
       </div>
     </div>

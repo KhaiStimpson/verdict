@@ -30,8 +30,7 @@ export function versionInfo(info: {
 
 /**
  * About (Sagaro app standard §5): the Sagaro lockup, the product icon and name, the version and
- * commit, the one-line description, the links, and "Copy version info". The repo has no LICENSE
- * file, so there is no licence link.
+ * commit, the one-line description, the links, and "Copy version info".
  */
 export function About() {
   const info = useRpc('app.info', {});
