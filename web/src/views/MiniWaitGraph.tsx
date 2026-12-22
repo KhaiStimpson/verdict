@@ -45,7 +45,7 @@ export function MiniWaitGraph({ graph, cycle }: { graph: WaitGraph; cycle: LockC
           return (
             <path
               key={`w${i}`}
-              d={`M${fromX} ${i < j ? 50 : 50} C${mid} 70 ${mid} 110 ${toX} ${i < j ? 125 : 125}`}
+              d={`M${fromX} 50 C${mid} 70 ${mid} 110 ${toX} 125`}
               style={{ stroke: colors.crit }}
               strokeDasharray="5 4"
             />

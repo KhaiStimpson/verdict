@@ -37,7 +37,7 @@ After a UI change, also run `npm run gauge-check -- --axe <dump>` with the web a
 
 ## UI rules
 
-The UI uses the Gauge design system `6189364`, vendored in `web/src/styles/gauge/`. Never edit those files. App CSS uses `var(--gauge-*)` tokens and the kit's `g-` classes only; no literal colours. Follow DESIGN.md, COMPONENTS.md and PLATFORMS.md in `KhaiStimpson/gauge-design-kit` (on Khai's machine, `C:\Dev\repos\gauge-design-kit`) and the Sagaro app standard.
+The UI uses the Gauge design system `6189364`, vendored in `web/src/styles/gauge/`. Never edit those files. App CSS lives in `web/src/styles/app/`, one file per view, and uses `var(--gauge-*)` tokens and the kit's `g-` classes only; no literal colours. Follow DESIGN.md, COMPONENTS.md and PLATFORMS.md in `KhaiStimpson/gauge-design-kit` (on Khai's machine, `C:\Dev\repos\gauge-design-kit`) and the Sagaro app standard.
 
 ## Running the app
 

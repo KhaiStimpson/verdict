@@ -26,7 +26,6 @@ import { Objects } from './views/Objects';
 import { Report } from './views/Report';
 import { Settings } from './views/Settings';
 import { Threads } from './views/Threads';
-import { Placeholder } from './views/Placeholder';
 import { DebugOverlay } from './debug/DebugOverlay';
 import { recordEvent, useDiagnostics } from './debug/diagnostics';
 
@@ -134,8 +133,6 @@ function CurrentView({ view }: { view: View }) {
       return <Settings />;
     case 'about':
       return <About />;
-    default:
-      return <Placeholder view={view} />;
   }
 }
 

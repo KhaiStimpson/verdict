@@ -1,0 +1,176 @@
+/* objects */
+.objects {
+  grid-template-columns: 1fr 1fr;
+}
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+  color: var(--gauge-fg-3);
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--gauge-line);
+}
+.crumbs span {
+  color: var(--gauge-fg-1);
+}
+.crumbs span.cur {
+  color: var(--gauge-fg-0);
+}
+.fields {
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+}
+.fields .fr {
+  display: grid;
+  grid-template-columns: 20px 170px 200px 1fr;
+  gap: 8px;
+  padding: 6px 20px;
+  border-bottom: 1px solid var(--gauge-line);
+  align-items: center;
+}
+.fields .fr:hover {
+  background: var(--gauge-bg-1);
+}
+.fields .ty {
+  color: var(--gauge-fg-3);
+}
+.fields .nm {
+  color: var(--gauge-fg-0);
+}
+.fields .val {
+  color: var(--gauge-code);
+}
+.fields .val.s {
+  color: var(--gauge-val-str);
+}
+.fields .val.n {
+  color: var(--gauge-val-num);
+}
+.fields .tw {
+  color: var(--gauge-fg-3);
+  cursor: pointer;
+}
+.root-path {
+  padding: 20px;
+}
+.rp-node {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--gauge-line);
+  border-radius: var(--gauge-r-2);
+  background: var(--gauge-bg-1);
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+}
+.rp-node .ty {
+  color: var(--gauge-fg-0);
+}
+.rp-node .f {
+  color: var(--gauge-fg-3);
+  margin-left: auto;
+}
+.rp-node.root {
+  border-color: var(--gauge-warn);
+}
+.rp-node.target {
+  border-color: var(--gauge-accent);
+}
+.rp-edge {
+  margin-left: 22px;
+  height: 22px;
+  border-left: 1.5px dashed var(--gauge-line-2);
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+  color: var(--gauge-fg-3);
+  padding-left: 12px;
+  display: flex;
+  align-items: center;
+}
+
+/* objects */
+.objects {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.obj-left {
+  border-right: 1px solid var(--gauge-line);
+}
+.obj-title {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.objects .g-pane-h .g-facts {
+  white-space: nowrap;
+}
+.crumbs {
+  flex-wrap: wrap;
+}
+
+.addr {
+  padding: 8px 20px;
+  color: var(--gauge-fg-3);
+  font-size: 12px;
+  border-bottom: 1px solid var(--gauge-line);
+  word-break: break-all;
+}
+.strval {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--gauge-line);
+}
+.strval pre {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+  color: var(--gauge-val-str);
+  max-height: 260px;
+  overflow: auto;
+}
+.fields .fr {
+  grid-template-columns: 20px minmax(90px, 170px) minmax(90px, 200px) minmax(0, 1fr);
+}
+.fields .fr > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fields .fr .val {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.fields .fr.empty {
+  grid-template-columns: 1fr;
+  color: var(--gauge-fg-3);
+  font-family: var(--gauge-sans);
+}
+.fields .g-entity {
+  font-size: 12px;
+}
+.rp-node .ty {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rp-node .f {
+  white-space: nowrap;
+}
+.pad {
+  padding: 20px;
+  color: var(--gauge-fg-2);
+}
+.card-list {
+  border: 1px solid var(--gauge-line);
+  border-radius: var(--gauge-r-3);
+  background: var(--gauge-bg-1);
+  margin-top: 16px;
+  overflow: hidden;
+}

@@ -1,0 +1,63 @@
+/* analyzing */
+.anz {
+  place-items: center;
+}
+.steps {
+  width: 520px;
+}
+.step {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  gap: 12px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--gauge-line);
+}
+/* Stage status is a word, so the list reads the same without colour. */
+.step .st {
+  color: var(--gauge-fg-2);
+  font-size: 12px;
+}
+.step.running .st {
+  color: var(--gauge-fg-0);
+  font-weight: 600;
+}
+.step.pending .st,
+.step.pending .sl,
+.step.skipped .st {
+  color: var(--gauge-fg-3);
+}
+.step.failed .st {
+  color: var(--gauge-crit);
+  font-weight: 600;
+}
+.step .sd {
+  color: var(--gauge-fg-2);
+}
+.anz-h {
+  margin-top: 8px;
+  font-size: 14px;
+}
+.anz-prog {
+  margin: 20px 0 8px;
+}
+.anz-note {
+  margin-bottom: 14px;
+  color: var(--gauge-fg-2);
+  font-size: 12px;
+}
+.anz-error {
+  margin: 18px 0;
+  color: var(--gauge-fg-2);
+  white-space: pre-wrap;
+}
+.anz-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 18px;
+}
+.step .t {
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+  color: var(--gauge-fg-3);
+}

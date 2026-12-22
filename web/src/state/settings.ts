@@ -30,7 +30,6 @@ const injected = (): ThemeName | undefined => {
 
 interface SettingsState extends AppSettings {
   resolvedTheme: ThemeName;
-  loaded: boolean;
   set(patch: Partial<AppSettings>): Promise<void>;
 }
 
@@ -51,7 +50,6 @@ export const useSettings = create<SettingsState>((set, get) => ({
   inspectorWidth: DEFAULT_INSPECTOR_WIDTH,
   themeMigrated: true,
   resolvedTheme: injected() ?? systemTheme(),
-  loaded: false,
   async set(patch) {
     const before = get();
     set({ ...patch, resolvedTheme: patch.theme ? resolve(patch.theme) : before.resolvedTheme });
@@ -90,15 +88,12 @@ export async function initSettings() {
     if (useSettings.getState().theme === 'system') useSettings.setState({ resolvedTheme: systemTheme() });
   });
   if (!injected()) apply(useSettings.getState().resolvedTheme);
-  if (!rpc.connected) {
-    useSettings.setState({ loaded: true });
-    return;
-  }
+  if (!rpc.connected) return;
   try {
     const settings = await rpc.call('settings.get', {});
-    useSettings.setState({ ...settings, resolvedTheme: resolve(settings.theme), loaded: true });
+    useSettings.setState({ ...settings, resolvedTheme: resolve(settings.theme) });
     await migrateTheme(settings);
   } catch {
-    useSettings.setState({ loaded: true });
+    // The defaults stay in place.
   }
 }

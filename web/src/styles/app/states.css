@@ -1,0 +1,273 @@
+/* Below 1200px the inspector is an overlay sheet; side content falls below the view's own
+   content instead (Std §3, Breakpoint). */
+@media (max-width: 1199.98px) {
+  .insp-col.is-sheet {
+    /* Out of the grid, so it is placed against .main rather than an empty column. */
+    grid-row: auto;
+    grid-column: auto;
+    position: absolute;
+    inset-block: 0;
+    right: 0;
+    z-index: 20;
+    width: 360px;
+    box-shadow: -8px 0 24px var(--gauge-shadow);
+  }
+}
+.side-inline {
+  max-height: 45vh;
+  overflow: auto;
+  border-top: 1px solid var(--gauge-line);
+  background: var(--gauge-bg-1);
+}
+.diag .side-inline {
+  max-height: none;
+}
+.memory,
+.threads,
+.report {
+  grid-auto-rows: auto;
+}
+.g-nav button:disabled {
+  opacity: 0.4;
+  cursor: default;
+  background: none;
+}
+.g-entity .sfx {
+  color: var(--gauge-fg-2);
+}
+.view.home,
+.view.anz {
+  overflow: auto;
+}
+
+/* focus: 2px accent ring, 2px offset, never removed */
+:focus {
+  outline: none;
+}
+:focus-visible {
+  outline: 2px solid var(--gauge-accent);
+  outline-offset: 2px;
+  border-radius: var(--gauge-r-3);
+}
+
+/* motion, state role: hover and selection change colour only, over motion-fast. Kit classes
+   bring their own; these are the app's own rows. The durations drop to zero under reduced
+   motion, so no separate kill switch is needed for transitions. */
+.symp button,
+.trow,
+.rrow,
+.lobj,
+.bar-row,
+.cand,
+.delta-row {
+  transition:
+    background-color var(--gauge-motion-fast) var(--gauge-ease-standard),
+    border-color var(--gauge-motion-fast) var(--gauge-ease-standard),
+    color var(--gauge-motion-fast) var(--gauge-ease-standard);
+}
+.rrow .g-sev {
+  justify-self: start;
+}
+
+/* ---------- R8 accessibility (axe-core pass; see ROADMAP) ---------- */
+.g-seg .n,
+.cand .s {
+  color: var(--gauge-fg-2);
+}
+.find .fh h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.glossary {
+  margin: 0;
+  padding: 8px 18px 18px;
+  max-height: 60vh;
+  overflow: auto;
+}
+.glossary > div {
+  padding: 9px 10px;
+  border-radius: var(--gauge-r-2);
+}
+.glossary > div.focus {
+  background: var(--gauge-accent-dim);
+}
+.glossary dt {
+  color: var(--gauge-fg-0);
+  font-weight: 600;
+}
+.glossary dd {
+  margin: 2px 0 0;
+  color: var(--gauge-fg-1);
+  font-size: 13px;
+}
+.find.focus {
+  background: var(--gauge-bg-1);
+}
+.find .fh {
+  cursor: pointer;
+}
+.fh-title {
+  all: unset;
+  cursor: pointer;
+  color: var(--gauge-fg-0);
+  font: inherit;
+}
+.fh-title:focus-visible {
+  outline: 2px solid var(--gauge-accent);
+  outline-offset: 2px;
+  border-radius: var(--gauge-r-3);
+}
+.rrow {
+  grid-template-columns: 1fr 200px 120px 90px;
+}
+.rrow .g-sev {
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+/* ---------- selection (Std §7) ----------
+   sel fill, sel-fg text and a 2px sel-edge leading edge, always. A group whose child is open
+   is current instead: bg-3, fg-0, 600 and an fg-2 edge. Kept last so it wins over the row
+   colour rules above without !important. */
+.trow.sel,
+.trow.sel:hover,
+.bar-row.sel,
+.bar-row.sel:hover,
+.cand.on,
+.cand.on:hover {
+  background: var(--gauge-sel);
+  color: var(--gauge-sel-fg);
+  box-shadow: inset 2px 0 var(--gauge-sel-edge);
+}
+.trow.sel > *,
+.bar-row.sel > span,
+.cand.on .n,
+.cand.on .s {
+  color: var(--gauge-sel-fg);
+}
+.trow.sel > .st-blk {
+  color: var(--gauge-sel-crit);
+}
+.trow.sel > .st-wait {
+  color: var(--gauge-sel-warn);
+}
+.trow.is-current,
+.find.is-current > .fh {
+  background: var(--gauge-bg-3);
+  color: var(--gauge-fg-0);
+  box-shadow: inset 2px 0 var(--gauge-fg-2);
+}
+.trow.is-current {
+  font-weight: 600;
+}
+.trow.is-current > * {
+  color: var(--gauge-fg-0);
+}
+.find.is-current > .fh {
+  margin: 0 -24px;
+  padding-inline: 24px;
+}
+
+/* Headings that take focus when a view opens (tabindex=-1) are a reading position, not a control. */
+:is(h2, h3)[tabindex='-1']:focus-visible {
+  outline: none;
+}
+.g-pane-h {
+  white-space: nowrap;
+}
+.g-pane-h.ruled {
+  border-top: 1px solid var(--gauge-line);
+}
+.g-pane-h.spaced {
+  margin-top: 10px;
+}
+/* ---------- typography helpers (Std §8) ---------- */
+.drop-title {
+  margin-top: 10px;
+  color: var(--gauge-fg-0);
+  font-size: 14px;
+  font-weight: 600;
+}
+.cmp-arrow {
+  color: var(--gauge-fg-3);
+  font-size: 14px;
+  text-align: center;
+}
+.card-title {
+  margin: 10px 0 6px;
+}
+.card-text {
+  margin: 0;
+  color: var(--gauge-fg-2);
+}
+.mini-graph-text {
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+}
+/* ---------- loading (Std §9): indeterminate bar with its label ---------- */
+.loading {
+  display: grid;
+  gap: 6px;
+  min-width: 200px;
+}
+.loading-label {
+  color: var(--gauge-fg-2);
+  font-size: 12px;
+}
+.loading-view {
+  place-items: center;
+}
+.sample-loading {
+  max-width: 320px;
+  margin: 14px auto 0;
+}
+/* navigate (peers): switching views is a fast crossfade, never a slide. It drops to nothing
+   under reduced motion, because the duration token does. */
+.main > .view.on {
+  animation: view-in var(--gauge-motion-fast) var(--gauge-ease-standard);
+}
+@keyframes view-in {
+  from {
+    opacity: 0;
+  }
+}
+/* ---------- forced colours (Std §13) ----------
+   components.css covers the kit's selection, nav, segments, fields and focus. These restore the
+   app's own cues that were carried by fill alone. */
+@media (forced-colors: active) {
+  .trow.sel,
+  .bar-row.sel,
+  .cand.on,
+  .g-seg [role='tab'][aria-selected='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  /* forced-color-adjust: none is inherited, so the text inside a highlighted row, segment, nav
+     item or palette option must be set to HighlightText too. */
+  .trow.sel > *,
+  .trow.sel > .st-blk,
+  .trow.sel > .st-wait,
+  .bar-row.sel > span,
+  .cand.on *,
+  .g-seg button[aria-pressed='true'] *,
+  .g-nav [aria-current='page'] *,
+  .g-palette [role='option'][aria-selected='true'] * {
+    color: HighlightText;
+  }
+  .trow.is-current,
+  .find.is-current > .fh {
+    forced-color-adjust: none;
+    box-shadow: inset 4px 0 CanvasText;
+  }
+  .insp-col {
+    border-left-color: CanvasText;
+  }
+  .splitter:hover,
+  .is-resizing > .splitter,
+  .splitter:focus-visible {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}

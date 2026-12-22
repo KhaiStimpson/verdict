@@ -1,0 +1,157 @@
+/* memory */
+.memory {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.tm {
+  border-radius: var(--gauge-r-1);
+  padding: 10px;
+  font-size: 12px;
+  color: var(--gauge-tm-fg);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  cursor: pointer;
+  overflow: hidden;
+}
+.tm b {
+  font-family: var(--gauge-mono);
+  font-weight: 600;
+}
+.tm:hover {
+  outline: 2px solid var(--gauge-fg-0);
+}
+.bar-row {
+  display: grid;
+  grid-template-columns: 1.6fr 80px 90px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 0 14px;
+  font-size: 13px;
+}
+.bar-row .ty {
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+  color: var(--gauge-fg-0);
+}
+.bar-row .r {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+}
+.hbar {
+  height: 6px;
+  background: var(--gauge-bg-3);
+  overflow: hidden;
+}
+.hbar i {
+  display: block;
+  height: 100%;
+  background: var(--gauge-fg-3);
+}
+.lobj {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--gauge-line);
+  cursor: pointer;
+}
+.lobj:hover {
+  background: var(--gauge-bg-2);
+}
+.lobj .id {
+  color: var(--gauge-fg-0);
+  font-size: 13px;
+}
+.lobj .sub {
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+  color: var(--gauge-fg-3);
+  margin-top: 2px;
+}
+
+/* memory */
+/* minmax(0, …) on both tracks: without it the nowrap header and table rows set a min-content
+   width wider than the column, and the treemap and table spill under the side panel. */
+.mem-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto 1fr;
+  min-height: 0;
+  min-width: 0;
+}
+.mem-main .g-pane-h .g-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.treemap-box {
+  position: relative;
+  height: 260px;
+  margin: 16px 20px;
+}
+.treemap-box .tm {
+  position: absolute;
+  border: 2px solid var(--gauge-bg-0);
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 12px;
+  color: var(--gauge-tm-fg);
+  text-align: left;
+  align-items: flex-start;
+}
+.treemap-box .tm:disabled {
+  cursor: default;
+}
+.treemap-box .tm:disabled:hover {
+  outline: 0;
+}
+.treemap-box .tm.on {
+  outline: 2px solid var(--gauge-accent);
+  outline-offset: -2px;
+}
+.treemap-box .tm b,
+.treemap-box .tm span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar-row.head {
+  position: relative;
+  padding: 4px 14px;
+  background: var(--gauge-bg-2);
+  border-bottom: 1px solid var(--gauge-line);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--gauge-fg-2);
+}
+/* Column sort buttons in a table header read as the header text. */
+.bar-row.head .sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+/* Numeric columns' headings sit over the right-aligned numbers. */
+.bar-row.head .sort.r {
+  justify-self: end;
+}
+.bar-row.head .sort:hover,
+.bar-row.head .sort[aria-pressed='true'] {
+  color: var(--gauge-fg-0);
+}
+.bar-row.clickable {
+  cursor: pointer;
+}
+.bar-row.clickable:hover {
+  background: var(--gauge-bg-2);
+}
+.bar-row .ty {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

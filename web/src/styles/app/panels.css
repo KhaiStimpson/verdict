@@ -1,0 +1,100 @@
+/* MCP server panel */
+.mcp-body {
+  padding: 14px;
+  color: var(--gauge-fg-1);
+}
+.mcp-body h4 {
+  margin: 18px 0 8px;
+  font-size: 13px;
+  color: var(--gauge-fg-0);
+}
+.mcp-lede {
+  margin: 0 0 12px;
+  color: var(--gauge-fg-2);
+  line-height: 1.5;
+}
+.mcp-state {
+  margin: 8px 0 14px 23px;
+  color: var(--gauge-fg-2);
+  overflow-wrap: anywhere;
+}
+.mcp-state.bad {
+  color: var(--gauge-crit);
+}
+.mcp-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-top: 10px;
+}
+.mcp-hint {
+  color: var(--gauge-fg-3);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.mcp-indent {
+  margin: 4px 0 0 23px;
+}
+.mcp-snippet {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  background: var(--gauge-bg-1);
+  border: 1px solid var(--gauge-line);
+  border-radius: var(--gauge-r-2);
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* Symbols & source panel (reuses the MCP panel's layout). */
+.sym-paths,
+.sym-mods {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 1px solid var(--gauge-line);
+  border-radius: var(--gauge-r-2);
+}
+.sym-paths li,
+.sym-mods li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 4px 4px 10px;
+  font-size: 12px;
+}
+.sym-paths li + li,
+.sym-mods li + li {
+  border-top: 1px solid var(--gauge-line);
+}
+.sym-paths .mono {
+  flex: 1;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.sym-mods li {
+  padding: 5px 10px;
+  align-items: baseline;
+}
+.sym-mods .mono {
+  flex: 0 0 34%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sym-state {
+  flex: 0 0 84px;
+  color: var(--gauge-fg-2);
+}
+
+.sym-state.bad {
+  color: var(--gauge-warn);
+}
+.sym-detail {
+  flex: 1;
+  overflow-wrap: anywhere;
+}

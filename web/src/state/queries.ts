@@ -18,3 +18,8 @@ export function useRpc<M extends RpcMethod>(method: M, params: RpcMethods[M]['pa
     enabled,
   });
 }
+
+/** Who waits for whom. The lock view, the inspector and the diagnosis share one cached copy. */
+export function useWaitGraph(cyclesOnly = false) {
+  return useRpc('locks.graph', { cyclesOnly });
+}

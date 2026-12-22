@@ -4,7 +4,7 @@ import { Rich } from '../components/Rich';
 import { Sev } from '../components/Sev';
 import { shortType } from '../entities';
 import { bytes, count, seconds } from '../format';
-import { NoteEditor, PinButtons } from '../inspector/Inspector';
+import { NoteEditor, PinButtons } from '../inspector/Pins';
 import { navigate, useRoute } from '../router';
 import { useRpc } from '../state/queries';
 

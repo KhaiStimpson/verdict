@@ -1,0 +1,81 @@
+/* inspector */
+.insp-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--gauge-line);
+  position: sticky;
+  top: 0;
+  background: var(--gauge-bg-1);
+  z-index: 1;
+}
+.insp-nav .g-btn {
+  padding: 3px 9px;
+}
+.insp-nav .crumb {
+  font-family: var(--gauge-mono);
+  font-size: 12px;
+  color: var(--gauge-fg-3);
+  margin-left: 6px;
+}
+.insp .kv dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.stack .src {
+  color: var(--gauge-fg-2);
+  margin-left: 10px;
+}
+.note-field {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+
+/* Source lines under a stack frame. */
+.stack .snippet,
+.stack .snippet-note {
+  margin: 2px 0 6px;
+  padding: 6px 8px;
+  background: var(--gauge-bg-1);
+  border: 1px solid var(--gauge-line);
+  border-radius: var(--gauge-r-2);
+  white-space: normal;
+  overflow: visible;
+}
+.stack .snippet-note {
+  color: var(--gauge-fg-2);
+  font-family: var(--gauge-sans);
+}
+.stack .snippet-h {
+  padding: 0 0 4px;
+  color: var(--gauge-fg-3);
+  font-size: 12px;
+}
+.stack .snippet-warn {
+  color: var(--gauge-warn);
+}
+.stack .snippet pre {
+  margin: 0;
+  font: inherit;
+  color: var(--gauge-syn-text);
+  overflow-x: auto;
+  user-select: text;
+}
+.stack .snippet pre span {
+  display: block;
+}
+.stack .snippet pre i {
+  font-style: normal;
+  color: var(--gauge-fg-3);
+  margin-right: 12px;
+  user-select: none;
+}
+.stack .snippet pre .cur {
+  color: var(--gauge-fg-0);
+  background: var(--gauge-accent-dim);
+}
+.worker-lost {
+  color: var(--gauge-crit);
+}

@@ -1,0 +1,107 @@
+/* Title bar (Std §3): 32px, bg-2, icon and product on the left, the search button in the
+   middle, room for the caption buttons on the right. */
+.titlebar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 0 0 12px;
+  background: var(--gauge-bg-2);
+  border-bottom: 1px solid var(--gauge-line);
+  font-size: 12px;
+  user-select: none;
+}
+.tb-left,
+.tb-right {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.tb-right {
+  justify-content: flex-end;
+}
+.tb-icon {
+  flex: none;
+}
+.tb-product {
+  color: var(--gauge-fg-1);
+  font-size: 13px;
+  font-weight: 600;
+}
+.titlebar .dump {
+  color: var(--gauge-fg-0);
+}
+.titlebar .meta {
+  overflow: hidden;
+  color: var(--gauge-fg-2);
+  text-overflow: ellipsis;
+}
+
+/* ---------- shell adaptations (not in the mockup's static frame) ---------- */
+.main {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+.main > .view {
+  grid-row: 1;
+  grid-column: 1;
+  min-width: 0;
+}
+/* The inspector docks as a column so it never covers a view's own controls. */
+/* The one right-hand column (Std §3): the inspector or the view's side content, on bg-1. */
+.insp-col {
+  position: relative;
+  grid-row: 1;
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--gauge-line);
+  background: var(--gauge-bg-1);
+}
+.insp-col > .insp,
+.insp-col > .side-slot {
+  flex: 1 1 auto;
+}
+.side-slot {
+  min-height: 0;
+  overflow: auto;
+}
+.side-slot[hidden] {
+  display: none;
+}
+.insp-col.is-resizing {
+  user-select: none;
+}
+/* Splitter: the column's 1px left border is the drawn line; this is its 5px hit area. */
+.splitter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  z-index: 2;
+  width: 5px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.splitter:hover,
+.is-resizing > .splitter,
+.splitter:focus-visible {
+  background: var(--gauge-line-2);
+}
+.g-root .splitter:focus-visible {
+  outline-offset: 0;
+}
+
+/* ---------- status bar (Std §3): compact 20px controls ---------- */
+.g-statusbar .compact {
+  min-height: 20px;
+  padding: 0 8px;
+  font-size: 11.5px;
+}
