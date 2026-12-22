@@ -272,6 +272,8 @@ public class McpHostTests : IDisposable
 
         Assert.Contains("untrusted data", client.ServerInstructions);
         var tools = await client.ListToolsAsync();
+
+        // Read-only: nothing here writes pins, exports reports or generates samples.
         Assert.Equal(
             [
                 "close_dump", "compare_dumps", "get_async_stacks", "get_diagnosis", "get_heap_summary", "get_referrers",
@@ -280,9 +282,6 @@ public class McpHostTests : IDisposable
             ],
             tools.Select(t => t.Name).Order());
         Assert.All(tools, t => Assert.False(string.IsNullOrWhiteSpace(t.Description)));
-
-        // Nothing an agent can call writes pins, exports reports or generates samples.
-        Assert.DoesNotContain(tools, t => t.Name.Contains("pin") || t.Name.Contains("report") || t.Name.Contains("sample"));
 
         var opened = await client.CallToolAsync("open_dump", new Dictionary<string, object?> { ["path"] = dump });
         Assert.NotEqual(true, opened.IsError);
