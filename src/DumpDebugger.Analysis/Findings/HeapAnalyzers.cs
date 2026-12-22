@@ -348,7 +348,7 @@ public sealed class TimerLeakAnalyzer : IFindingAnalyzer
         yield return new AnalyzerResult(new Finding(
             "timers.leak", Name, Severity.Warning, Confidence.High,
             $"{Count(top.Value.Count)} timers waiting to call {Code(top.Key)}" + (owner is null ? "" : $", kept by {Code(FrameClassifier.ShortTypeName(owner))}"),
-            $"{Count(total)} timers registered in total" + (top.Value.DueMs > 0 && top.Value.DueMs != uint.MaxValue ? $" · each due {TimeSpan.FromMilliseconds(top.Value.DueMs):g} after it was set" : ""),
+            $"{Count(total)} timers registered in total" + (top.Value.DueMs > 0 && top.Value.DueMs != uint.MaxValue ? $" · each due {TimeSpan.FromMilliseconds(top.Value.DueMs).ToString("g", System.Globalization.CultureInfo.InvariantCulture)} after it was set" : ""),
             "Each `System.Threading.Timer` stays registered, and keeps its callback, its state and everything they reference alive, until it's disposed. A timer created per session or per request and stored somewhere piles up, and so does everything it captures. One dump shows how many there are now; a second one later shows whether the number keeps growing.",
             [
                 owner is null ? "Dispose timers you no longer need." : $"Dispose (and remove) the timer when its entry goes away in {Code(FrameClassifier.ShortTypeName(owner))}.",

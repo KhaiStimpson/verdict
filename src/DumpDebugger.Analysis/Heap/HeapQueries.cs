@@ -16,7 +16,7 @@ public static class HeapQueries
         if (rest.Count > 0)
         {
             var size = rest.Sum(t => t.Size);
-            cells.Add(new TreemapCell($"other ({rest.Count:N0})", Findings.Text.Bytes(size), size, (double)size / total, true, rest.Count));
+            cells.Add(new TreemapCell($"other ({Findings.Text.Count(rest.Count)})", Findings.Text.Bytes(size), size, (double)size / total, true, rest.Count));
         }
 
         return new HeapSummary(heap.Overview, cells, heap.FreeBytes, heap.LohFreeBytes);
