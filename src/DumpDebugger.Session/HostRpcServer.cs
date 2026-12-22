@@ -379,7 +379,16 @@ public sealed partial class HostRpcServer : IAsyncDisposable
                 AnalysisCompleted: (workspace, diagnosis) => _recents.UpdateVerdict(workspace.DumpPath, diagnosis),
                 Symbols: _symbols.Load), ct).ConfigureAwait(false);
             _dump = dump;
-            _recents.Touch(dump.Metadata, dump.Latest);
+            try
+            {
+                _recents.Touch(dump.Metadata, dump.Latest);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // The dump is open; only its row on Home is missing.
+                await NotifyWebAsync("debug.event", new DebugNotification("host", "workspace", $"Couldn't update recents: {ex.Message}", true)).ConfigureAwait(false);
+            }
+
             return new DumpOpened(dump.Metadata, dump.Workspace.Directory, dump.CachedAnalysis, dump.AnalysisError);
         }
         finally
