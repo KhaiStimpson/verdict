@@ -286,7 +286,7 @@ public sealed class TimerLeakAnalyzer : IFindingAnalyzer
             yield break;
         }
 
-        var byCallback = new Dictionary<string, (int Count, ulong Sample, long DueMs)>();
+        var byCallback = new Dictionary<string, (int Count, ulong Sample, long DueMs, bool FirstInQueue)>();
         var appCallbacks = new HashSet<string>();
         var total = 0;
         for (var i = 0; i < index.Count; i++)
@@ -318,8 +318,14 @@ public sealed class TimerLeakAnalyzer : IFindingAnalyzer
             }
 
             var due = timer.TryReadField<uint>("_dueTime", out var d) ? d : 0;
-            var current = byCallback.GetValueOrDefault(callback, (0, timer.Address, due));
-            byCallback[callback] = (current.Count + 1, current.Sample, current.DueMs);
+
+            // The runtime's queue points straight at the first timer in its list, which hides what the
+            // app keeps it in; any other timer's shortest root path goes through the owner.
+            var first = timer.TryReadObjectField("_prev", out var previous) && previous.IsNull;
+            var current = byCallback.GetValueOrDefault(callback, (0, timer.Address, due, first));
+            byCallback[callback] = current.FirstInQueue && !first
+                ? (current.Count + 1, timer.Address, due, false)
+                : current with { Count = current.Count + 1 };
         }
 
         if (total < MinTimers)
