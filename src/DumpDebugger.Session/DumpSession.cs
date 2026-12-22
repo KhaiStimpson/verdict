@@ -312,6 +312,12 @@ public sealed class DumpSession : IAsyncDisposable
         }
 
         var diagnosis = Latest ?? throw new RpcException(new RpcError(RpcError.InternalError, "The open dump hasn't been analyzed yet."));
+        if (!diagnosis.Complete)
+        {
+            // Saved now, it would stand for the whole dump in every later compare.
+            throw new RpcException(new RpcError(RpcError.InternalError, "The open dump's analysis didn't finish. Run it again, then compare."));
+        }
+
         return await BuildSnapshotOnceAsync(diagnosis).WaitAsync(ct).ConfigureAwait(false);
     }
 

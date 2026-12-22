@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { EntityRef, Finding, WaitGraph } from '../contracts.gen';
 import { Chip } from '../components/Chip';
 import { Rich } from '../components/Rich';
@@ -107,7 +107,18 @@ export function PinButtons({ entity }: { entity: EntityRef }) {
 
 export function NoteEditor({ entity }: { entity: EntityRef }) {
   const pins = usePins();
-  if (!pins.isPinned(entity.uri)) return null;
+  return pins.isPinned(entity.uri) ? <NoteField key={entity.uri} entity={entity} /> : null;
+}
+
+function NoteField({ entity }: { entity: EntityRef }) {
+  const pins = usePins();
+  const unsaved = useRef<(() => void) | null>(null);
+  const save = () => {
+    unsaved.current?.();
+    unsaved.current = null;
+  };
+  // Leaving by keyboard (Alt+Left, Ctrl+E) removes the field without a blur event.
+  useEffect(() => save, []);
   return (
     <div className="ib">
       <label className="lbl" htmlFor={`note-${entity.uri}`}>
@@ -118,7 +129,11 @@ export function NoteEditor({ entity }: { entity: EntityRef }) {
         className="g-field note-field"
         defaultValue={pins.noteFor(entity.uri)}
         placeholder="What you found, who to ask, what to check next…"
-        onBlur={(e) => pins.setNote(entity, e.target.value)}
+        onChange={(e) => {
+          const note = e.target.value;
+          unsaved.current = () => void pins.setNote(entity, note);
+        }}
+        onBlur={save}
       />
     </div>
   );
@@ -214,8 +229,9 @@ export function useWaitGraph(cyclesOnly = false) {
 }
 
 function LockBody({ entityUri }: { entityUri: string }) {
-  const { data } = useWaitGraph(false);
+  const { data, error } = useWaitGraph(false);
   const lock = data?.locks.find((l) => l.uri === entityUri);
+  if (error) return <div className="ih">Couldn't read the locks: {error.message}</div>;
   if (!data) return <div className="ih">Loading…</div>;
   if (!lock) return <div className="ih">This lock isn't held or contended in the dump.</div>;
   const cycle = data.cycles.find((c) => c.locks.includes(entityUri));
@@ -287,7 +303,7 @@ export function lockRefs(graph: WaitGraph): EntityRef[] {
 
 function RequestBody({ route }: { route: string }) {
   const path = route.split(' ').slice(1).join(' ');
-  const { data } = useRpc('threads.groups', {
+  const { data, error } = useRpc('threads.groups', {
     groupBy: 'flat',
     state: 'all',
     search: path.replace(/\{id\}.*/, '') || path,
@@ -302,7 +318,11 @@ function RequestBody({ route }: { route: string }) {
           <PinButtons entity={entity} />
         </div>
         <p className="hint" style={{ margin: '6px 0 0' }}>
-          {threads.length} thread{threads.length === 1 ? '' : 's'} serving this request when the dump was taken.
+          {error
+            ? `Couldn't read the threads: ${error.message}`
+            : data
+              ? `${threads.length} thread${threads.length === 1 ? '' : 's'} serving this request when the dump was taken.`
+              : 'Loading…'}
         </p>
       </div>
       <NoteEditor entity={entity} />

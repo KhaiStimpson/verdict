@@ -13,4 +13,8 @@
     <ProjectReference Include="..\DumpDebugger.Core\DumpDebugger.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="DumpDebugger.Tests" />
+  </ItemGroup>
+
 </Project>

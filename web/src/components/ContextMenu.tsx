@@ -107,7 +107,7 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
               Copy name
             </button>
             {(menu.entity.kind === 'thread' || menu.entity.kind === 'lock') && (
-              <button role="menuitem" tabIndex={-1} onClick={() => run(() => navigate('locks'))}>
+              <button role="menuitem" tabIndex={-1} onClick={() => run(() => navigate('locks', menu.entity.uri))}>
                 Show in graph
               </button>
             )}

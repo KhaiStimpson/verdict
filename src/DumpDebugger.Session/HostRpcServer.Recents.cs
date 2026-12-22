@@ -11,12 +11,13 @@ public sealed partial class HostRpcServer
 }
 
 /// <summary>Recently opened dumps with their last verdict badge, in %LOCALAPPDATA%\Sagaro\Verdict\recents.json.</summary>
-public sealed class RecentsStore
+/// <param name="filePath">The list's file; the per-user one when null (tests point it elsewhere).</param>
+public sealed class RecentsStore(string? filePath = null)
 {
     private const int Max = 20;
     private readonly object _lock = new();
 
-    private static string FilePath => Path.Combine(AppPaths.Ensure(""), "recents.json");
+    private string FilePath => filePath ?? Path.Combine(AppPaths.Ensure(""), "recents.json");
 
     public IReadOnlyList<RecentDump> List()
     {
@@ -121,7 +122,7 @@ public sealed class RecentsStore
     private static bool SamePath(string a, string b) =>
         string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
 
-    private static List<RecentDump> Load()
+    private List<RecentDump> Load()
     {
         try
         {
@@ -135,6 +136,11 @@ public sealed class RecentsStore
         }
     }
 
-    private static void Save(List<RecentDump> items) =>
-        File.WriteAllText(FilePath, System.Text.Json.JsonSerializer.Serialize(items, Core.Rpc.ContractJson.Indented));
+    /// <summary>Replaces the file in one step, so a crash mid-write can't leave half a list, which would read as none.</summary>
+    private void Save(List<RecentDump> items)
+    {
+        var temp = FilePath + ".tmp";
+        File.WriteAllText(temp, System.Text.Json.JsonSerializer.Serialize(items, Core.Rpc.ContractJson.Indented));
+        File.Move(temp, FilePath, overwrite: true);
+    }
 }

@@ -107,6 +107,38 @@ public class SettingsStoreTests
     }
 
     [Fact]
+    public void A_file_that_cannot_be_read_right_now_is_not_replaced_with_defaults()
+    {
+        using var dir = new TempDirectory();
+        var (file, _) = Paths(dir);
+        new SymbolSettingsStore(file).Save(new SymbolSettings(["C:\\pdbs"], []));
+        var before = File.ReadAllText(file);
+
+        // Another program holds it: reading fails, though replacing it would work.
+        using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Delete))
+        {
+            Assert.ThrowsAny<IOException>(() => new SettingsStore(file).Update(new SettingsPatch(Theme: ThemePreference.Dark)));
+            Assert.Equal(McpSettings.DefaultPort, new McpSettingsStore(file).Load().Port); // starting up still works
+        }
+
+        Assert.Equal(before, File.ReadAllText(file));
+    }
+
+    [Theory]
+    [InlineData("360.5", 360)]
+    [InlineData("1e300", 4000)]
+    [InlineData("\"wide\"", 360)]
+    public void An_odd_inspector_width_does_not_stop_the_app_starting(string width, int expected)
+    {
+        using var dir = new TempDirectory();
+        var (file, _) = Paths(dir);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, $$"""{"InspectorWidth":{{width}}}""");
+
+        Assert.Equal(expected, new SettingsStore(file).Load().InspectorWidth);
+    }
+
+    [Fact]
     public void An_unreadable_file_falls_back_to_the_defaults()
     {
         using var dir = new TempDirectory();

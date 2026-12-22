@@ -84,19 +84,25 @@ export function Report() {
 
   function copyMarkdown() {
     if (!report) return;
-    void navigator.clipboard?.writeText(report.markdown);
-    setStatus('Markdown copied to the clipboard');
+    navigator.clipboard.writeText(report.markdown).then(
+      () => setStatus('Markdown copied to the clipboard'),
+      (e) => setStatus(`Couldn't copy: ${messageOf(e)}`),
+    );
   }
 
   async function save(format: 'markdown' | 'html') {
     if (!report) return;
     setStatus(null);
-    const saved = await rpc.call('report.save', {
-      format,
-      fileName: report.fileName,
-      content: format === 'html' ? report.html : report.markdown,
-    });
-    if (saved.path) setStatus(`Saved ${saved.path}`);
+    try {
+      const saved = await rpc.call('report.save', {
+        format,
+        fileName: report.fileName,
+        content: format === 'html' ? report.html : report.markdown,
+      });
+      if (saved.path) setStatus(`Saved ${saved.path}`);
+    } catch (e) {
+      setStatus(`Couldn't save: ${messageOf(e)}`);
+    }
   }
 
   return (
@@ -187,3 +193,5 @@ export function Report() {
     </div>
   );
 }
+
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));

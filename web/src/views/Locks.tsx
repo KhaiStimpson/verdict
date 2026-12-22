@@ -21,6 +21,7 @@ import { useApp } from '../state/store';
 import { useSettings } from '../state/settings';
 import { tokenMs } from '../styles/motion';
 import { colors } from '../styles/tokens';
+import { inspectTarget, nodeFor } from './waitGraph';
 
 const elk = new ELK();
 const size = {
@@ -44,10 +45,13 @@ function LocksInner() {
   const all = useWaitGraph(false);
   const [mode, setMode] = useState<'cycles' | 'all' | null>(null);
   const hasCycles = (all.data?.cycles.length ?? 0) > 0;
-  const effective = mode ?? (hasCycles ? 'cycles' : 'all');
-  const graphQuery = useWaitGraph(effective === 'cycles');
-  const graph = graphQuery.data;
   const { arg } = useRoute();
+  const cycles = useWaitGraph(true);
+  // Coming from "Show in graph", start in a scope that has the entity in it.
+  const outsideCycles = !!arg && !!cycles.data && !nodeFor(cycles.data, arg);
+  const effective = mode ?? (hasCycles && !outsideCycles ? 'cycles' : 'all');
+  const graphQuery = effective === 'cycles' ? cycles : all;
+  const graph = graphQuery.data;
   const inspect = useApp((s) => s.inspect);
   const [laid, setLaid] = useState<{ nodes: Node<GraphNodeData>[]; edges: Edge[] } | null>(null);
   const flow = useReactFlow();
@@ -114,7 +118,7 @@ function LocksInner() {
             nodeTypes={nodeTypes}
             onNodeClick={(_, n) => {
               const node = (n.data as GraphNodeData).node;
-              inspect(node.kind === 'thread' && node.count > 1 ? uri.thread(node.threadIds[0]) : node.id);
+              inspect(inspectTarget(node));
             }}
             nodesDraggable
             nodesConnectable={false}
@@ -210,6 +214,7 @@ function ExplainCard({ graph, cycleIndex }: { graph: WaitGraph; cycleIndex: numb
 async function layout(graph: WaitGraph, highlight?: string) {
   const kindOfNode = (n: WaitGraphNode) =>
     n.kind === 'lock' ? 'lock' : n.count > 1 || n.id.startsWith('cluster/') ? 'cluster' : 'thread';
+  const highlighted = nodeFor(graph, highlight)?.id;
   const result = await elk.layout({
     id: 'root',
     layoutOptions: {
@@ -234,7 +239,7 @@ async function layout(graph: WaitGraph, highlight?: string) {
       id: n.id,
       type: kindOfNode(n),
       position: { x: p.x!, y: p.y! },
-      data: { node: n, highlighted: n.id === highlight },
+      data: { node: n, highlighted: n.id === highlighted },
     };
   });
 

@@ -9,10 +9,15 @@ export const uri = {
   thread: (id: number) => `thread/${id}`,
   lock: (address: number) => `lock/0x${address.toString(16)}`,
   object: (address: number) => `object/0x${address.toString(16)}`,
-  type: (name: string) => `type/${encodeURIComponent(name)}`,
-  request: (route: string) => `request/${encodeURIComponent(route)}`,
+  type: (name: string) => `type/${escapeData(name)}`,
+  request: (route: string) => `request/${escapeData(route)}`,
   finding: (id: string) => `finding/${id}`,
 };
+
+/** Escapes exactly what C#'s Uri.EscapeDataString does: encodeURIComponent leaves !'()* alone, so /Orders(all) got two URIs. */
+function escapeData(s: string): string {
+  return encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+}
 
 const kinds: Record<string, EntityKind> = {
   thread: 'thread',

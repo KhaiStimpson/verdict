@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import type { CompareCandidate, CompareResult, CompareSide, FindingChange } from '../contracts.gen';
 import { Rich } from '../components/Rich';
 import { Sev, toneColor } from '../components/Sev';
-import { ago, bytes, count } from '../format';
+import { ago, bytes, count, samePath } from '../format';
 import { RpcError, rpc } from '../rpc/client';
 import { navigate } from '../router';
 import { useRpc } from '../state/queries';
@@ -160,13 +160,16 @@ const changeLabel: Record<FindingChange, string> = { new: 'New', resolved: 'Reso
 
 function CompareResultView({ result }: { result: CompareResult }) {
   const openDump = useApp((s) => s.openDump);
+  // Asked now, not when the comparison ran: another dump may have been opened since.
+  const bIsOpen = useApp((s) => samePath(s.dump?.metadata.dumpPath, result.b.path));
   const [allTypes, setAllTypes] = useState(false);
   const types = allTypes ? result.types : result.types.slice(0, 25);
   const maxDelta = Math.max(1, ...result.types.map((t) => Math.abs(t.sizeDelta)));
 
   const followInB = async (address?: number) => {
-    if (!result.b.isOpen) {
+    if (!bIsOpen) {
       await openDump(result.b.path);
+      if (!samePath(useApp.getState().dump?.metadata.dumpPath, result.b.path)) return; // it didn't open; the error is on screen
     }
     if (address != null) navigate('objects', `0x${address.toString(16)}`);
   };
@@ -197,7 +200,7 @@ function CompareResultView({ result }: { result: CompareResult }) {
             <b>Leak suspect:</b> <Rich text={s.explanation} />{' '}
             {s.sampleAddressesInB.length > 0 && (
               <button className="g-entity g-entity--sans" onClick={() => followInB(s.sampleAddressesInB[0])}>
-                {result.b.isOpen ? 'Open retention path →' : 'Open B and follow the retention path →'}
+                {bIsOpen ? 'Open retention path →' : 'Open B and follow the retention path →'}
               </button>
             )}
           </div>
@@ -211,10 +214,10 @@ function CompareResultView({ result }: { result: CompareResult }) {
         </div>
         {types.map((t) => (
           <div
-            className={`delta-row ${result.b.isOpen ? 'clickable' : ''}`}
+            className={`delta-row ${bIsOpen ? 'clickable' : ''}`}
             key={t.typeName}
-            onClick={() => result.b.isOpen && navigate('memory', t.typeName)}
-            title={result.b.isOpen ? `Show ${t.typeName} in Memory (B)` : t.typeName}
+            onClick={() => bIsOpen && navigate('memory', t.typeName)}
+            title={bIsOpen ? `Show ${t.typeName} in Memory (B)` : t.typeName}
           >
             <span
               className="mono"

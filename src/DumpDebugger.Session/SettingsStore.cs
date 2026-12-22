@@ -54,7 +54,7 @@ public sealed class SettingsStore
         return new AppSettings(
             Enum<ThemePreference>(root["Theme"], ThemePreference.System),
             Enum<ReducedMotionPreference>(root["ReducedMotion"], ReducedMotionPreference.System),
-            ClampWidth(root["InspectorWidth"]?.GetValueKind() == JsonValueKind.Number ? root["InspectorWidth"]!.GetValue<int>() : DefaultInspectorWidth),
+            Width(root["InspectorWidth"]),
             root["ThemeMigrated"]?.GetValueKind() == JsonValueKind.True);
     }
 
@@ -63,7 +63,7 @@ public sealed class SettingsStore
     {
         lock (Gate)
         {
-            var root = ReadRoot();
+            var root = ReadRoot(toChange: true);
             if (patch.Theme is { } theme)
             {
                 root["Theme"] = theme.ToString();
@@ -108,11 +108,17 @@ public sealed class SettingsStore
     {
         lock (Gate)
         {
-            var root = ReadRoot();
+            var root = ReadRoot(toChange: true);
             root[name] = JsonSerializer.SerializeToNode(value, Json);
             WriteRoot(root);
         }
     }
+
+    /// <summary>Any JSON number will do: people edit this file, and 360.5 must not stop the app starting.</summary>
+    private static int Width(JsonNode? node) =>
+        node?.GetValueKind() == JsonValueKind.Number && double.TryParse(node.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture, out var width)
+            ? ClampWidth((int)Math.Clamp(width, 0, int.MaxValue))
+            : DefaultInspectorWidth;
 
     private static int ClampWidth(int width) => Math.Max(MinInspectorWidth, Math.Min(width, 4000));
 
@@ -122,7 +128,11 @@ public sealed class SettingsStore
             ? value
             : fallback;
 
-    private JsonObject ReadRoot()
+    /// <param name="toChange">
+    /// The caller writes the result back, so a file another program holds open must not read as
+    /// empty: wait briefly, then fail and leave it alone. Damaged JSON is still replaced.
+    /// </param>
+    private JsonObject ReadRoot(bool toChange = false)
     {
         lock (Gate)
         {
@@ -135,12 +145,27 @@ public sealed class SettingsStore
 
             try
             {
-                return JsonNode.Parse(File.ReadAllText(_path)) as JsonObject ?? Defaults();
+                return JsonNode.Parse(toChange ? ReadPatiently(_path) : File.ReadAllText(_path)) as JsonObject ?? Defaults();
             }
-            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is JsonException || (!toChange && ex is IOException or UnauthorizedAccessException))
             {
-                // Unreadable settings: carry on with the defaults; the next write replaces the file.
+                // Unreadable settings: carry on with the defaults.
                 return Defaults();
+            }
+        }
+    }
+
+    private static string ReadPatiently(string path)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return File.ReadAllText(path);
+            }
+            catch (IOException) when (attempt < 5)
+            {
+                Thread.Sleep(50);
             }
         }
     }

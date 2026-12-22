@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyIntent, type KeyLike } from './keys';
+import { activatesOnEnter, keyIntent, type KeyLike } from './keys';
 
 const key = (k: string, extra: Partial<KeyLike> = {}): KeyLike => ({
   key: k,
@@ -40,5 +40,15 @@ describe('global keys', () => {
   it('P pins only with a dump open', () => {
     expect(keyIntent(key('p'), 0, 5000, true)).toEqual({ type: 'pin' });
     expect(keyIntent(key('p'), 0, 5000, false)).toBeNull();
+  });
+});
+
+describe('activatesOnEnter', () => {
+  it('is true inside a button or link, which Enter already presses', () => {
+    const inside = (tag: string) => ({ tagName: 'SPAN', closest: (s: string) => (s.includes(tag) ? {} : null) });
+    expect(activatesOnEnter(inside('button'))).toBe(true);
+    expect(activatesOnEnter(inside('a[href]'))).toBe(true);
+    expect(activatesOnEnter({ tagName: 'DIV', closest: () => null })).toBe(false);
+    expect(activatesOnEnter(null)).toBe(false);
   });
 });
