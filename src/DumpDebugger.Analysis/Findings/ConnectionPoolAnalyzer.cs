@@ -98,7 +98,7 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
         var holders = connections.Where(c => !(c.TryReadField<int>("_pooledCount", out var pooled) && pooled > 0))
             .Select(c => Holder(context, explorer, c))
             .GroupBy(h => (h.Kind, h.Label))
-            .Select(g => (g.Key.Kind, g.Key.Label, Count: g.Count(), g.First().Evidence, g.First().Detail))
+            .Select(g => (g.Key.Kind, g.Key.Label, Count: g.Count(), g.First().Evidence, Detail: g.Select(h => h.Detail).FirstOrDefault(d => d is not null)))
             .OrderByDescending(g => g.Count).ThenBy(g => g.Label, StringComparer.Ordinal)
             .ToList();
 
@@ -209,6 +209,11 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
             }
         }
 
+        if (owner.IsNull && OwnerWasCollected(inner))
+        {
+            return new HolderInfo(HolderKind.Leaked, "leaked", null, EntityUri.ObjectRef(inner.Address, FrameClassifier.ShortTypeName(inner.Type?.Name), "leaked: open, its owner was garbage-collected"));
+        }
+
         if (owner.IsNull)
         {
             return new HolderInfo(HolderKind.Unknown, "no owner", null, EntityUri.ObjectRef(inner.Address, FrameClassifier.ShortTypeName(inner.Type?.Name)));
@@ -240,6 +245,26 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
         }
 
         return new HolderInfo(HolderKind.Unknown, roots.Paths.FirstOrDefault()?.Root.Label ?? "?", null, EntityUri.ObjectRef(owner.Address, ownerName));
+    }
+
+    /// <summary>
+    /// Whether the GC has already taken the connection that checked <paramref name="inner"/> out. The
+    /// driver's own test for a leak is the same: checked out, with a dead weak reference to its owner.
+    /// </summary>
+    private static bool OwnerWasCollected(ClrObject inner)
+    {
+        if (inner.Type?.GetFieldByName("_owningObject") is not { IsObjectReference: true }
+            || !inner.TryReadObjectField("_owningObject", out var weak) || weak.IsNull
+            || (inner.TryReadField<bool>("_isInStasis", out var waitingForTransaction) && waitingForTransaction))
+        {
+            return false;
+        }
+
+        // .NET 8 and later keep flags in the handle's two low bits.
+        var known = weak.TryReadField<nuint>("_taggedHandle", out var handle) || weak.TryReadField("m_handle", out handle);
+        var slot = (ulong)handle & ~3UL;
+        return known && slot != 0
+            && inner.Type.Heap.Runtime.DataTarget.DataReader.ReadPointer(slot, out var target) && target == 0;
     }
 
     /// <summary>

@@ -78,7 +78,7 @@ export const useApp = create<AppState>((set, get) => ({
       const state = await rpc.call('analysis.get', {});
       if (request.signal.aborted) return;
       if (state.diagnosis) set({ diagnosis: state.diagnosis });
-      if (opened.cachedAnalysis) navigate('diagnosis');
+      if (opened.cachedAnalysis || state.diagnosis?.complete) navigate('diagnosis');
       const pins = await rpc.call('pins.list', {});
       if (!request.signal.aborted) set({ pins });
     } catch (e) {
@@ -178,9 +178,10 @@ let inspectorOpener: HTMLElement | null = null;
 
 // Server-pushed state.
 rpc.on('analysis.updated', (d) => {
-  // One last update from the dump that was just closed must not show up in the next one.
+  // One last update from the dump that was just closed must not show up in the next one. With no dump
+  // open yet nothing is lost by ignoring it: openDump asks for the analysis once the dump is open.
   const { dump } = useApp.getState();
-  if (dump && !samePath(dump.metadata.dumpPath, d.dump.path)) return;
+  if (!dump || !samePath(dump.metadata.dumpPath, d.dump.path)) return;
   const wasComplete = useApp.getState().diagnosis?.complete;
   useApp.setState({ diagnosis: d });
   if (d.complete && !wasComplete) {

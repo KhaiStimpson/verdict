@@ -14,6 +14,7 @@ vi.mock('../router', () => ({ navigate: vi.fn() }));
 
 const { useApp } = await import('./store');
 const { applyPins } = await import('./pins');
+const { navigate } = await import('../router');
 
 const opened = (dumpPath: string) => ({ metadata: { dumpPath }, cachedAnalysis: true }) as unknown as DumpOpened;
 const diagnosis = (path: string) => ({ dump: { path }, complete: false }) as unknown as Diagnosis;
@@ -43,6 +44,25 @@ describe('switching dumps', () => {
     expect(useApp.getState().diagnosis).toBeNull();
     handlers['analysis.updated'](diagnosis('c:\\B.dmp'));
     expect(useApp.getState().diagnosis).not.toBeNull();
+  });
+
+  it('ignores an analysis update that arrives while the next dump is still opening', async () => {
+    answers['dump.open'] = () => {
+      handlers['analysis.updated'](diagnosis('C:\\a.dmp'));
+      return opened('C:\\b.dmp');
+    };
+    answers['analysis.get'] = () => ({});
+    answers['pins.list'] = () => [];
+    await useApp.getState().openDump('C:\\b.dmp');
+    expect(useApp.getState().diagnosis).toBeNull();
+  });
+
+  it('shows the diagnosis when the analysis finished before the dump was open', async () => {
+    answers['dump.open'] = () => ({ ...opened('C:\\b.dmp'), cachedAnalysis: false });
+    answers['analysis.get'] = () => ({ diagnosis: { ...diagnosis('C:\\b.dmp'), complete: true } });
+    answers['pins.list'] = () => [];
+    await useApp.getState().openDump('C:\\b.dmp');
+    expect(vi.mocked(navigate).mock.lastCall).toEqual(['diagnosis']);
   });
 
   it('ignores a pin saved for a dump that has since been closed', async () => {

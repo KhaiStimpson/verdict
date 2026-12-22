@@ -30,11 +30,13 @@ export function NoteEditor({ entity }: { entity: EntityRef }) {
 function NoteField({ entity }: { entity: EntityRef }) {
   const pins = usePins();
   const unsaved = useRef<(() => void) | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const save = () => {
+    clearTimeout(timer.current);
     unsaved.current?.();
     unsaved.current = null;
   };
-  // Leaving by keyboard (Alt+Left, Ctrl+E) removes the field without a blur event.
+  // Leaving by keyboard (Alt+Left) removes the field without a blur event.
   useEffect(() => save, []);
   return (
     <div className="ib">
@@ -49,6 +51,9 @@ function NoteField({ entity }: { entity: EntityRef }) {
         onChange={(e) => {
           const note = e.target.value;
           unsaved.current = () => void pins.setNote(entity, note);
+          // Opening the report (Ctrl+E) or closing the window leaves the field in place, so don't wait for blur.
+          clearTimeout(timer.current);
+          timer.current = setTimeout(save, 400);
         }}
         onBlur={save}
       />

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using DumpDebugger.Core.Contracts;
 
 namespace DumpDebugger.Tests;
@@ -76,7 +77,7 @@ public class AnalyzerPackTests
         var (d, _) = await Golden.AnalyzeAsync("threadpool");
         var vital = d.Vitals.Single(v => v.Key == "threadPool");
         Assert.Equal("24/24", vital.Value);
-        var queued = int.Parse(System.Text.RegularExpressions.Regex.Match(vital.Detail, @"([\d,]+) queued").Groups[1].Value.Replace(",", ""));
+        var queued = int.Parse(Regex.Match(vital.Detail, @"([\d,]+) queued").Groups[1].Value.Replace(",", ""));
         Assert.True(queued >= 200, $"Expected at least the 200 work items the scenario queues, read {queued}.");
     }
 
@@ -92,7 +93,19 @@ public class AnalyzerPackTests
         var (d, groups) = await Golden.AnalyzeAsync(scenario);
         Assert.DoesNotContain(d.Findings, f => f.Severity >= Severity.Warning);
         Assert.True(d.Verdict.Severity <= Severity.Info, $"Verdict was {d.Verdict.Severity}: {d.Verdict.Headline}");
-        Golden.Assert(scenario, Golden.Render(d, groups));
+        // The last digit of what is still referenced differs from capture to capture.
+        Golden.Assert(scenario, Regex.Replace(Golden.Render(d, groups), @"(\d\.\d)\d MB of it", "$1x MB of it"));
+    }
+
+    /// <summary>Once the GC takes a leaked <c>SqlConnection</c>, only a dead weak reference says it was a leak.</summary>
+    [Fact]
+    public async Task Leaked_connections_are_still_leaks_after_the_gc_takes_them()
+    {
+        var (d, _) = await Golden.AnalyzeAsync("connpool-collected");
+        var finding = d.Findings.Single(f => f.Analyzer == "connection-pool");
+        Assert.Contains("6 leaked", finding.Why);
+        Assert.DoesNotContain("no owner", finding.Why);
+        Assert.Contains(finding.NextSteps, s => s.StartsWith("6 connections were opened and never closed", StringComparison.Ordinal));
     }
 
     [Fact]
