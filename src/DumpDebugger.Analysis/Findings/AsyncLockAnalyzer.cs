@@ -108,7 +108,7 @@ public sealed class AsyncLockAnalyzer : IFindingAnalyzer
                 continue;
             }
 
-            var owner = DuplicateStringsAnalyzer.FieldHolding(explorer, semaphore.Address);
+            var owner = HeapOwner.FieldHolding(explorer, semaphore.Address);
             var named = waiters.Where(w => w.Count > 0).ToList();
             if (owner is null && named.Count == 0)
             {

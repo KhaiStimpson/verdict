@@ -18,8 +18,6 @@ public sealed record DacLookup(string CacheDirectory, DacDownloader? Downloader,
 /// </summary>
 public static class DacResolver
 {
-    public const string MicrosoftSymbolServer = "https://msdl.microsoft.com/download/symbols";
-
     public sealed record ResolutionResult(ClrRuntime? Runtime, DacResolutionTier Tier, string? DacPath, Exception? Error);
 
     /// <summary>

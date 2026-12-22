@@ -259,8 +259,6 @@ public sealed class AnalysisPipeline
         return diagnosis;
     }
 
-    public void SetThreadPoolStats(ThreadPoolStats stats) => _pool = stats;
-
     /// <summary>What the process was doing at capture, as of the last snapshot published.</summary>
     public CaptureState? Capture { get; private set; }
 

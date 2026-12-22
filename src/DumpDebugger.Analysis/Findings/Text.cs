@@ -14,19 +14,7 @@ public static class Text
 
     public static string Count(long n) => n.ToString("N0", CultureInfo.InvariantCulture);
 
-    public static string Bytes(long bytes)
-    {
-        string[] units = ["B", "KB", "MB", "GB", "TB"];
-        double v = bytes;
-        var u = 0;
-        while (v >= 1024 && u < units.Length - 1)
-        {
-            v /= 1024;
-            u++;
-        }
-
-        return u == 0 ? $"{bytes} B" : $"{v.ToString(v >= 100 ? "F0" : v >= 10 ? "F1" : "F2", CultureInfo.InvariantCulture)} {units[u]}";
-    }
+    public static string Bytes(long bytes) => Core.ByteSize.Format(bytes);
 
     public static string Percent(double fraction) => $"{Math.Round(fraction * 100).ToString(CultureInfo.InvariantCulture)}%";
 
@@ -39,4 +27,11 @@ public static class Text
     };
 
     public static string Sentence(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+
+    /// <summary>On one line, cut to <paramref name="n"/> characters.</summary>
+    public static string Clip(string s, int n)
+    {
+        s = s.ReplaceLineEndings(" ");
+        return s.Length > n ? s[..(n - 1)] + "…" : s;
+    }
 }

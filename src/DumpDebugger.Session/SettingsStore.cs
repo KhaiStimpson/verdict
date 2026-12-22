@@ -173,9 +173,7 @@ public sealed class SettingsStore
     private void WriteRoot(JsonObject root)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        var temp = _path + ".tmp";
-        File.WriteAllText(temp, root.ToJsonString(Json));
-        File.Move(temp, _path, overwrite: true);
+        AtomicFile.WriteAllText(_path, root.ToJsonString(Json));
     }
 
     private static JsonObject Defaults() => new()
