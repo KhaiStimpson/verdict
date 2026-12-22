@@ -15,7 +15,8 @@ namespace DumpDebugger.Analysis.Frames;
 public static partial class FrameClassifier
 {
     private static readonly string[] FrameworkPrefixes =
-        ["System.", "Microsoft.", "Internal.", "Windows.", "MS.", "Interop", "netstandard", "mscorlib", "WindowsBase", "Presentation", "DynamicClass", "<CrtImplementationDetails>"];
+        ["System.", "Microsoft.", "Internal.", "Windows.", "MS.", "Interop", "netstandard", "mscorlib", "WindowsBase",
+         "PresentationCore", "PresentationFramework", "PresentationUI", "PresentationBuildTasks", "DynamicClass", "<CrtImplementationDetails>"];
 
     /// <summary>
     /// Widely used third-party libraries. They aren't the user's code, so their threads and frames
@@ -79,7 +80,7 @@ public static partial class FrameClassifier
             return signature?.StartsWith("DynamicClass", StringComparison.Ordinal) == true ? FrameKind.Framework : FrameKind.Runtime;
         }
 
-        if (module is not null && FrameworkPrefixes.Any(p => module.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
+        if (module is not null && FrameworkPrefixes.Any(p => IsNamed(module, p, StringComparison.OrdinalIgnoreCase)))
         {
             return FrameKind.Framework;
         }
@@ -89,23 +90,16 @@ public static partial class FrameClassifier
             return FrameKind.Framework;
         }
 
-        return FrameworkPrefixes.Any(p => typeName.StartsWith(p, StringComparison.Ordinal)) ? FrameKind.Framework : FrameKind.App;
+        return FrameworkPrefixes.Any(p => IsNamed(typeName, p, StringComparison.Ordinal)) ? FrameKind.Framework : FrameKind.App;
     }
 
     /// <summary>Whether <paramref name="name"/> (a module or a full type name) belongs to a well-known third-party library.</summary>
-    public static bool IsLibrary(string name)
-    {
-        foreach (var p in LibraryPrefixes)
-        {
-            if (name.StartsWith(p, StringComparison.OrdinalIgnoreCase)
-                && (name.Length == p.Length || p.EndsWith('.') || p.EndsWith('-') || name[p.Length] is '.' or '`' or '+'))
-            {
-                return true;
-            }
-        }
+    public static bool IsLibrary(string name) => LibraryPrefixes.Any(p => IsNamed(name, p, StringComparison.OrdinalIgnoreCase));
 
-        return false;
-    }
+    /// <summary>Whether <paramref name="name"/> is <paramref name="prefix"/> or something inside it: <c>Interop+Kernel32</c> is in <c>Interop</c>, <c>InteropServices</c> isn't.</summary>
+    private static bool IsNamed(string name, string prefix, StringComparison comparison) =>
+        name.StartsWith(prefix, comparison)
+        && (name.Length == prefix.Length || prefix[^1] is '.' or '-' || name[prefix.Length] is '.' or '`' or '+');
 
     public static bool IsAppType(string? typeName, ClrModule? module) =>
         typeName is not null && KindOf(typeName, ModuleName(module)) == FrameKind.App;
@@ -113,9 +107,11 @@ public static partial class FrameClassifier
     public static string? ModuleName(ClrModule? module) =>
         string.IsNullOrEmpty(module?.Name) ? null : Path.GetFileNameWithoutExtension(module.Name);
 
-    private static bool IsWaitFrame(string typeName, string? method) => method is not null && (
+    public static bool IsWaitFrame(string typeName, string? method) => method is not null && (
         (typeName == "System.Threading.Monitor" && method is "Enter" or "Enter_Slowpath" or "ReliableEnter" or "TryEnter" or "Wait")
-        || method is "WaitOneNoCheck" or "WaitAnyMultiple" or "SpinThenBlockingWait" or "InternalWaitCore" or "Sleep" or "Join" or "Poll");
+        || method is "WaitOneNoCheck" or "WaitAnyMultiple" or "SpinThenBlockingWait" or "InternalWaitCore"
+        || (typeName == "System.Threading.Thread" && method is "Sleep" or "Join")
+        || (method == "Poll" && (typeName.StartsWith("System.", StringComparison.Ordinal) || typeName.StartsWith("Interop", StringComparison.Ordinal))));
 
     /// <summary>Short, human display for a method: last namespace segment, compiler-generated names unwrapped, C# keyword param types.</summary>
     public static string Display(ClrMethod method)

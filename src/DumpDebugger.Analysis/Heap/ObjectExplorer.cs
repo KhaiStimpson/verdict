@@ -22,6 +22,7 @@ public sealed class ObjectExplorer
     private readonly HeapIndex _index;
     private Dictionary<int, RootInfo>? _roots;
     private Dictionary<ulong, string>? _statics;
+    private ILookup<int, int>? _attachedTo;
     private int[]? _parent;
     private int[]? _stamp;
     private int _generation;
@@ -264,6 +265,7 @@ public sealed class ObjectExplorer
         var target = RequireIndex(q.Address);
         var roots = Roots();
         var statics = Statics();
+        var attachedTo = AttachedTo();
         var n = _index.Count;
         _parent ??= new int[n];
         _stamp ??= new int[n];
@@ -304,9 +306,20 @@ public sealed class ObjectExplorer
 
             foreach (var s in _index.ReferrersOf(cur))
             {
+                Visit(s);
+            }
+
+            // A dependent handle has no field pointing at its value, but keeps it alive as long as its key.
+            foreach (var key in attachedTo[cur])
+            {
+                Visit(key);
+            }
+
+            void Visit(int s)
+            {
                 if (_stamp[s] == gen)
                 {
-                    continue;
+                    return;
                 }
 
                 _stamp[s] = gen;
@@ -325,8 +338,10 @@ public sealed class ObjectExplorer
         for (var cur = rootNode; cur >= 0; cur = _parent![cur])
         {
             var obj = _runtime.Heap.GetObject(_index.Addresses[cur]);
-            var next = _parent[cur];
-            var via = next >= 0 ? FieldPointingAt(obj, _index.Addresses[next]) : null;
+            var next = _parent![cur];
+            var via = next < 0 ? null
+                : _index.ReferrersOf(next).Contains(cur) ? FieldPointingAt(obj, _index.Addresses[next])
+                : "ConditionalWeakTable entry";
             steps.Add(new RootPathStep(
                 EntityUri.ObjectRef(obj.Address, ObjectDescriber.Identity(obj), obj.Type?.Name),
                 obj.Type?.Name ?? "?",
@@ -415,6 +430,12 @@ public sealed class ObjectExplorer
         return _roots = map;
     }
 
+    /// <summary>Dependent handles (ConditionalWeakTable entries), from the value to the keys it lives as long as.</summary>
+    private ILookup<int, int> AttachedTo() => _attachedTo ??= LivenessRoots.DependentsOf(_runtime)
+        .Select(d => (Key: _index.IndexOf(d.Primary), Value: _index.IndexOf(d.Secondary)))
+        .Where(d => d.Key >= 0 && d.Value >= 0)
+        .ToLookup(d => d.Value, d => d.Key);
+
     private static int Rank(RootKind k) => k switch
     {
         RootKind.Static => 0,
@@ -501,7 +522,7 @@ public sealed class ObjectExplorer
                 var index = FindPointerInArray(parent, arrayType, child);
                 if (index >= 0)
                 {
-                    return $"[{index}]";
+                    return ObjectDescriber.ArraySlot(parent.AsArray(), index);
                 }
             }
 
@@ -516,8 +537,9 @@ public sealed class ObjectExplorer
                 if (r.IsArrayElement && parent.Type?.ComponentSize is > 0 and var size)
                 {
                     var pointerSize = parent.Type.Heap.Runtime.DataTarget.DataReader.PointerSize;
-                    var index = (r.Offset - (2 * pointerSize)) / size;
-                    return $"[{index}]{inner}";
+                    var array = parent.AsArray();
+                    var index = (r.Offset - ObjectDescriber.ArrayDataOffset(array, pointerSize)) / size;
+                    return ObjectDescriber.ArraySlot(array, index) + inner;
                 }
 
                 if (r.Field is { } field)
@@ -539,8 +561,9 @@ public sealed class ObjectExplorer
     {
         var reader = type.Heap.Runtime.DataTarget.DataReader;
         var pointerSize = reader.PointerSize;
-        var length = array.AsArray().Length;
-        var data = array.Address + (ulong)(2 * pointerSize);
+        var elements = array.AsArray();
+        var length = elements.Length;
+        var data = array.Address + (ulong)ObjectDescriber.ArrayDataOffset(elements, pointerSize);
         const int chunk = 64 * 1024;
         var buffer = new byte[chunk * pointerSize];
         for (long start = 0; start < length; start += chunk)

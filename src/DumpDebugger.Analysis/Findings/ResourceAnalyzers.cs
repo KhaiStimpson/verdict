@@ -9,7 +9,7 @@ namespace DumpDebugger.Analysis.Findings;
 /// <summary>
 /// Duplicate strings: the same text held in thousands of separate string objects, which is
 /// what a data reader or deserializer produces when a column or property repeats across rows.
-/// Strings are grouped by size and a hash of their first characters; on very large heaps a
+/// Strings are grouped by size and a hash of their first and last characters; on very large heaps a
 /// regular sample is read and the totals are scaled, and the finding says so.
 /// </summary>
 public sealed class DuplicateStringsAnalyzer : IFindingAnalyzer
@@ -64,7 +64,7 @@ public sealed class DuplicateStringsAnalyzer : IFindingAnalyzer
 
             // The sample moves on at each power of two, so it ends up a typical copy from deep in
             // the run rather than the first one, which is often the original (a literal or a constant).
-            var key = (index.Sizes[i], Fnv(text));
+            var key = (index.Sizes[i], Fnv(text + Ending(context.Runtime.DataTarget.DataReader, index.Addresses[i], text.Length)));
             groups[key] = groups.TryGetValue(key, out var g)
                 ? (g.Count + 1, System.Numerics.BitOperations.IsPow2(g.Count + 1) ? index.Addresses[i] : g.Sample)
                 : (1, index.Addresses[i]);
@@ -143,6 +143,22 @@ public sealed class DuplicateStringsAnalyzer : IFindingAnalyzer
         }
 
         return path.Root.Kind == RootKind.Static ? path.Root.Label.Replace("static ", "") : null;
+    }
+
+    /// <summary>The last characters of a string longer than what was read of it. Long texts often share an opening: XML, SQL, log lines.</summary>
+    private static string Ending(IDataReader reader, ulong address, int alreadyRead)
+    {
+        // A string is its method table, an int length, then the characters.
+        var lengthAt = address + (ulong)reader.PointerSize;
+        var length = alreadyRead < CompareChars ? 0 : reader.Read<int>(lengthAt);
+        if (length <= CompareChars)
+        {
+            return "";
+        }
+
+        var chars = new char[Math.Min(CompareChars, length - CompareChars)];
+        reader.Read(lengthAt + sizeof(int) + ((ulong)(length - chars.Length) * sizeof(char)), System.Runtime.InteropServices.MemoryMarshal.AsBytes(chars.AsSpan()));
+        return new string(chars);
     }
 
     private static ulong Fnv(string s)

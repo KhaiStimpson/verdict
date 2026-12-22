@@ -41,7 +41,7 @@ public sealed class DumpIndex : IDisposable
 
     public LockModel? Locks { get; private set; }
 
-    public HeapModel? Heap { get; set; }
+    public HeapModel? Heap { get; private set; }
 
     public static DumpIndex Open(
         string path,
@@ -72,6 +72,10 @@ public sealed class DumpIndex : IDisposable
                 if (Threads is { } threads)
                 {
                     ThreadModelBuilder.Relocate(threads, Sources, ct);
+                    if (Locks is { } locks)
+                    {
+                        LockModelBuilder.LocateAcquisitions(threads, locks.Locks);
+                    }
                 }
 
                 return 0;
@@ -143,18 +147,20 @@ public sealed class DumpIndex : IDisposable
     public Threads.InFlightCensus? InFlight { get; set; }
 
     /// <summary>The heap walk's aggregates, walking now if analysis hasn't yet (e.g. the diagnosis came from the workspace cache).</summary>
-    public async Task<HeapModel> EnsureHeapAsync(CancellationToken ct)
-    {
-        if (Heap is { } h)
-        {
-            return h;
-        }
+    public async Task<HeapModel> EnsureHeapAsync(CancellationToken ct) =>
+        Heap ?? await WalkHeapAsync(() => Heap ?? HeapWalker.Walk(Runtime, new HashSet<ulong>(), (_, _) => { }, ct, out _), ct).ConfigureAwait(false);
 
+    /// <summary>
+    /// Runs <paramref name="walk"/> and returns the dump's one heap model: the first ever built.
+    /// Liveness is applied to that model later, so a second one must never replace it.
+    /// </summary>
+    public async Task<HeapModel> WalkHeapAsync(Func<HeapModel> walk, CancellationToken ct)
+    {
         await _modelGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            Heap ??= await WithClrAsync(() => HeapWalker.Walk(Runtime, new HashSet<ulong>(), (_, _) => { }, ct, out _), ct).ConfigureAwait(false);
-            return Heap;
+            var walked = await WithClrAsync(walk, ct).ConfigureAwait(false);
+            return Heap ??= walked;
         }
         finally
         {

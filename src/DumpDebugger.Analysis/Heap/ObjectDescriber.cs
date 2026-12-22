@@ -48,15 +48,20 @@ public static class ObjectDescriber
 
             var name = type.Name ?? "";
             var shortName = FrameClassifier.ShortTypeName(name);
-            if (name.StartsWith("System.Collections.Generic.List<", StringComparison.Ordinal) || name.StartsWith("System.Collections.Generic.HashSet<", StringComparison.Ordinal))
+            if (name.StartsWith("System.Collections.Generic.List<", StringComparison.Ordinal))
             {
-                return $"{shortName} ({Count(obj, "_size", "_count")} items)";
+                return $"{shortName} ({Count(obj, "_size")} items)";
+            }
+
+            // .NET Framework names these fields differently, and its HashSet count already leaves out removed items.
+            if (name.StartsWith("System.Collections.Generic.HashSet<", StringComparison.Ordinal))
+            {
+                return $"{shortName} ({CountInUse(obj, "_count", "_freeCount") ?? Count(obj, "m_count")} items)";
             }
 
             if (name.StartsWith("System.Collections.Generic.Dictionary<", StringComparison.Ordinal))
             {
-                var count = ReadInt(obj, "_count") - ReadInt(obj, "_freeCount");
-                return $"{shortName} ({count.ToString("N0", CultureInfo.InvariantCulture)} entries)";
+                return $"{shortName} ({CountInUse(obj, "_count", "_freeCount") ?? CountInUse(obj, "count", "freeCount") ?? "?"} entries)";
             }
 
             var key = IdentifyingString(obj);
@@ -217,7 +222,7 @@ public static class ObjectDescriber
                     return Struct(heap, f, address, interior, name, depth);
 
                 case ClrElementType.Pointer or ClrElementType.FunctionPointer or ClrElementType.NativeInt or ClrElementType.NativeUInt:
-                    return new FieldValue(name, typeName, $"0x{f.Read<ulong>(address, interior):x}", ValueKind.Pointer, null, null, null);
+                    return new FieldValue(name, typeName, $"0x{heap.Runtime.DataTarget.DataReader.ReadPointer(f.GetAddress(address, interior)):x}", ValueKind.Pointer, null, null, null);
 
                 default:
                     return Primitive(f, address, interior, name, typeName);
@@ -266,9 +271,11 @@ public static class ObjectDescriber
         {
             case "System.DateTime":
                 {
-                    var data = vt.ReadField<ulong>("_dateData");
-                    var dt = new DateTime((long)(data & 0x3FFFFFFFFFFFFFFF), DateTimeKind.Utc);
-                    return new FieldValue(name, "DateTime", dt.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture), ValueKind.DateTime, null, null, null);
+                    // The top two bits are the kind; the ticks of a local time are local, not UTC. .NET Framework names the field dateData.
+                    var data = vt.ReadField<ulong>(f.Type!.GetFieldByName("_dateData") is null ? "dateData" : "_dateData");
+                    var dt = new DateTime((long)(data & 0x3FFFFFFFFFFFFFFF));
+                    var kind = (data >> 62) switch { 0 => "", 1 => "Z", _ => " (local)" };
+                    return new FieldValue(name, "DateTime", dt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + kind, ValueKind.DateTime, null, null, null);
                 }
 
             case "System.TimeSpan":
@@ -316,6 +323,29 @@ public static class ObjectDescriber
         return new FieldValue(name, typeName, $"{{{typeName}}}", ValueKind.Struct, null, null, children);
     }
 
+    /// <summary>Where an array's first element starts: after the header and, for <c>T[,]</c>, the length and lower bound of each dimension.</summary>
+    public static int ArrayDataOffset(ClrArray array, int pointerSize) =>
+        (2 * pointerSize) + (array.Rank > 1 ? array.Rank * 2 * sizeof(int) : 0);
+
+    /// <summary>The element at a flat position as C# writes it: <c>[5]</c>, or <c>[1,2]</c> in a two-dimensional array.</summary>
+    public static string ArraySlot(ClrArray array, long position)
+    {
+        if (array.Rank <= 1)
+        {
+            return $"[{position}]";
+        }
+
+        var indexes = new long[array.Rank];
+        for (var d = array.Rank - 1; d >= 0; d--)
+        {
+            var length = Math.Max(1, array.GetLength(d));
+            indexes[d] = (position % length) + array.GetLowerBound(d);
+            position /= length;
+        }
+
+        return $"[{string.Join(',', indexes)}]";
+    }
+
     /// <summary>Elements of an array page. Reference elements are navigable; structs show one level of fields.</summary>
     public static IReadOnlyList<FieldValue> Elements(ClrObject obj, int offset, int limit)
     {
@@ -324,14 +354,14 @@ public static class ObjectDescriber
         var array = obj.AsArray();
         var reader = type.Heap.Runtime.DataTarget.DataReader;
         var pointerSize = reader.PointerSize;
-        var dataStart = obj.Address + (ulong)(2 * pointerSize);
+        var dataStart = obj.Address + (ulong)ArrayDataOffset(array, pointerSize);
         var elementSize = (ulong)type.ComponentSize;
         var end = Math.Min(array.Length, offset + limit);
         var result = new List<FieldValue>();
         for (var i = offset; i < end; i++)
         {
             var at = dataStart + ((ulong)i * elementSize);
-            var label = $"[{i}]";
+            var label = ArraySlot(array, i);
             if (component is null)
             {
                 break;
@@ -385,22 +415,15 @@ public static class ObjectDescriber
 
     private static string Quote(string s) => "\"" + (s.Length > 60 ? s[..59] + "…" : s).Replace("\n", "\\n").Replace("\r", "") + "\"";
 
-    private static string Count(ClrObject obj, params string[] fields)
-    {
-        foreach (var f in fields)
-        {
-            var field = obj.Type?.GetFieldByName(f);
-            if (field is not null)
-            {
-                return field.Read<int>(obj.Address, false).ToString("N0", CultureInfo.InvariantCulture);
-            }
-        }
+    private static string Count(ClrObject obj, string field) =>
+        ReadInt(obj, field)?.ToString("N0", CultureInfo.InvariantCulture) ?? "?";
 
-        return "?";
-    }
+    /// <summary>Slots handed out less slots freed again, or null when this runtime has no such field.</summary>
+    private static string? CountInUse(ClrObject obj, string count, string free) =>
+        ReadInt(obj, count) is { } n ? (n - (ReadInt(obj, free) ?? 0)).ToString("N0", CultureInfo.InvariantCulture) : null;
 
-    private static int ReadInt(ClrObject obj, string field) =>
-        obj.Type?.GetFieldByName(field) is { } f ? f.Read<int>(obj.Address, false) : 0;
+    private static int? ReadInt(ClrObject obj, string field) =>
+        obj.Type?.GetFieldByName(field)?.Read<int>(obj.Address, false);
 
     private static bool StartsWith(ReadOnlySpan<byte> bytes, string ascii) =>
         bytes.Length >= ascii.Length && bytes[..ascii.Length].SequenceEqual(Encoding.ASCII.GetBytes(ascii));
