@@ -113,7 +113,24 @@ public static class ConnectionPoolScenario
     public const int Leaks = MaxPoolSize - Exports;
     public const int Waiting = 30;
 
+    /// <summary>The leaked connections are still on the heap, unreferenced.</summary>
     public static async Task RunAsync()
+    {
+        // A GC before the capture would take them.
+        GC.TryStartNoGCRegion(64 << 20);
+        await ExhaustAsync();
+        await ScenarioCatalog.ReadyAndParkAsync();
+    }
+
+    /// <summary>The GC has taken the leaked <c>SqlConnection</c>s, but the pool hasn't noticed yet.</summary>
+    public static async Task RunCollectedAsync()
+    {
+        await ExhaustAsync();
+        GC.Collect();
+        await ScenarioCatalog.ReadyAndParkAsync();
+    }
+
+    private static async Task ExhaustAsync()
     {
         ThreadPool.SetMinThreads(64, 64);
         // The driver hosts the database; started directly (no driver), host it here.
@@ -146,6 +163,5 @@ public static class ConnectionPoolScenario
         }
 
         await Task.Delay(2500);
-        await ScenarioCatalog.ReadyAndParkAsync();
     }
 }
