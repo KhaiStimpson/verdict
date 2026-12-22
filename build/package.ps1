@@ -32,9 +32,13 @@ function Step($text) { Write-Host "`n==> $text" -ForegroundColor Cyan }
 
 Step 'Web app'
 Push-Location (Join-Path $root 'web')
-npm ci --no-audit --no-fund
-npm run build
-Pop-Location
+try {
+    npm ci --no-audit --no-fund
+    if ($LASTEXITCODE) { throw 'npm ci failed' }
+    npm run build
+    if ($LASTEXITCODE) { throw 'Web build failed' }
+}
+finally { Pop-Location }
 
 Step 'Workers (self-contained, x64 and x86)'
 foreach ($rid in 'win-x64', 'win-x86') {

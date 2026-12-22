@@ -114,7 +114,7 @@ if (-not $NoBuild) {
     if (-not $Dev) {
         Step 'Web app'
         $distIndex = Join-Path $web 'dist/index.html'
-        $sources = 'src', 'index.html', 'vite.config.ts', 'tsconfig.json', 'package-lock.json' | ForEach-Object { Join-Path $web $_ }
+        $sources = 'src', 'public', 'index.html', 'vite.config.ts', 'tsconfig.json', 'package-lock.json' | ForEach-Object { Join-Path $web $_ }
         if (-not (Test-Path $distIndex) -or (Get-NewestWrite $sources) -gt (Get-Item $distIndex).LastWriteTimeUtc) {
             Push-Location $web
             try { npm run build; if ($LASTEXITCODE) { throw 'Web build failed' } }
