@@ -30,7 +30,7 @@ was systemic, not one bad analyzer.
 6. **No false-positive corpus.** Every DumpGen scenario is a bug, and the only healthy-scenario
    test used the deadlock dump.
 
-## Done on this branch
+## Done in 0.2.0
 
 | Change | Where |
 |---|---|
@@ -85,7 +85,7 @@ All 20 existing bug scenarios still lead with their own analyzer at the same sev
 
 ### P2: Detect the causes users actually have
 
-Ranked by value for cost. The census and capture state on this branch are the foundation.
+Ranked by value for cost. The census and capture state from 0.2.0 are the foundation.
 
 1. **Outbound HTTP calls in flight, by host.**
    - Read `HttpConnection._currentRequest` (with `_pool._originAuthority`), `Http2Stream._request`, and the pool queues: `_http11RequestQueue`, `_maxHttp11Connections` and the associated/pending counts.

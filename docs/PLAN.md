@@ -3,7 +3,9 @@
 A Windows desktop application (WinUI 3) that turns .NET memory dump analysis from a manual
 WinDbg command-grind into a guided, cross-linked investigation that proposes conclusions.
 
-**Status:** planning. No code written yet.
+**Status:** historical. This is the original plan for what became Sagaro Verdict. The app is built,
+and has moved on in places; code comments cite sections of this file for the reasoning. For how it
+works now, see the [README](../README.md) and [AGENTS.md](../AGENTS.md).
 **Date:** 2026-08-12
 
 ---
