@@ -34,6 +34,7 @@ public static class ScenarioCatalog
         new("after-burst", "Healthy console app after a burst: 40,000 caught exceptions, 300,000 repeated strings and an event with 5,000 subscribers, all already unreachable but not yet collected.", HealthyScenarios.AfterBurstAsync),
         new("assemblies", "Console app: 300 XmlSerializer assemblies generated one per call, and a plugin loaded into 60 load contexts that never unload.", AssembliesScenario.RunAsync),
         new("inspector", "Console app: awkward values for the object inspector (2-D arrays, local dates, a set with removals) and objects kept alive only by a weak table or an interior pointer.", InspectorScenario.RunAsync),
+        new("torn-heap", "Console app: a hole in the middle of gen 0, as when a dump catches a thread while it allocates, with 1,000 orders before it and 1,000 after.", TornHeapScenario.RunAsync),
     ];
 
     public static Scenario Get(string name) =>
