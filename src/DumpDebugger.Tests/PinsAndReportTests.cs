@@ -37,6 +37,35 @@ public class PinsAndReportTests
     }
 
     [Fact]
+    public void Pins_saved_with_half_escaped_uris_still_match()
+    {
+        var folder = Directory.CreateTempSubdirectory("dd-pins-");
+        try
+        {
+            var workspace = Workspace.For(Path.Combine(folder.FullName, "app.dmp"));
+            var uri = EntityUri.Request("GET /Orders(all)/it's*!");
+            var then = DateTimeOffset.UnixEpoch;
+            workspace.Write("pins.json", new List<Pin>
+            {
+                new("request/GET%20%2FOrders(all)%2Fit's*!", EntityKind.Request, "a", "Ask Sam.", then, then),
+                new(uri, EntityKind.Request, "a", "", then, then.AddDays(1)),
+                new("thread/47", EntityKind.Thread, "#47", "", then, then),
+            });
+
+            var pins = HostRpcServer.ReadPins(workspace);
+
+            // The same string is asserted in web/src/entities.test.ts.
+            Assert.Equal("request/GET%20%2FOrders%28all%29%2Fit%27s%2A%21", uri);
+            Assert.Equal([uri, "thread/47"], pins.Select(p => p.Uri));
+            Assert.Equal("Ask Sam.", pins[0].Note);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task Report_save_writes_the_file_the_user_picked()
     {
         var target = Path.Combine(Path.GetTempPath(), $"dd-report-{Guid.NewGuid():N}.html");

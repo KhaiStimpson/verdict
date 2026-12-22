@@ -8,15 +8,15 @@ public sealed partial class HostRpcServer
     private const string PinsFile = "pins.json";
 
     /// <summary>Pins and notes live in the dump's workspace sidecar, so they come back when the dump is reopened and flow into the report.</summary>
-    private IReadOnlyList<Pin> ListPins() => RequireWorkspace().Read<List<Pin>>(PinsFile) ?? [];
+    private IReadOnlyList<Pin> ListPins() => ReadPins(RequireWorkspace());
 
     private IReadOnlyList<Pin> UpsertPin(PinUpsert upsert)
     {
         var workspace = RequireWorkspace();
-        var pins = workspace.Read<List<Pin>>(PinsFile) ?? [];
-        var i = pins.FindIndex(p => p.Uri == upsert.Uri);
+        var pins = ReadPins(workspace);
+        var i = pins.FindIndex(p => p.Uri == EntityUri.Canonical(upsert.Uri));
         var now = DateTimeOffset.UtcNow;
-        var pin = new Pin(upsert.Uri, upsert.Kind, upsert.Label, upsert.Note ?? (i >= 0 ? pins[i].Note : ""), i >= 0 ? pins[i].CreatedAt : now, now);
+        var pin = new Pin(EntityUri.Canonical(upsert.Uri), upsert.Kind, upsert.Label, upsert.Note ?? (i >= 0 ? pins[i].Note : ""), i >= 0 ? pins[i].CreatedAt : now, now);
         if (i >= 0)
         {
             pins[i] = pin;
@@ -33,11 +33,19 @@ public sealed partial class HostRpcServer
     private IReadOnlyList<Pin> RemovePin(string uri)
     {
         var workspace = RequireWorkspace();
-        var pins = workspace.Read<List<Pin>>(PinsFile) ?? [];
-        pins.RemoveAll(p => p.Uri == uri);
+        var pins = ReadPins(workspace);
+        pins.RemoveAll(p => p.Uri == EntityUri.Canonical(uri));
         workspace.Write(PinsFile, pins);
         return pins;
     }
+
+    /// <summary>Older versions could save a URI with <c>( ) ' ! *</c> unescaped, which then matched nothing.</summary>
+    internal static List<Pin> ReadPins(Workspace workspace) =>
+        (workspace.Read<List<Pin>>(PinsFile) ?? [])
+            .Select(p => p with { Uri = EntityUri.Canonical(p.Uri) })
+            .GroupBy(p => p.Uri)
+            .Select(same => same.MaxBy(p => (p.Note.Length > 0, p.UpdatedAt))!)
+            .ToList();
 
     private Workspace RequireWorkspace() =>
         _dump?.Workspace ?? throw new RpcException(new RpcError(RpcError.NoDumpOpen, "No dump is open."));
