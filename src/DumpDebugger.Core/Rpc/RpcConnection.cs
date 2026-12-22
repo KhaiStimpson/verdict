@@ -3,12 +3,10 @@ using System.Text.Json;
 
 namespace DumpDebugger.Core.Rpc;
 
-/// <summary>Context handed to a request handler: the request's id, its cancellation, and a way
+/// <summary>Context handed to a request handler: its cancellation, and a way
 /// to push notifications (progress, streamed findings) while it runs.</summary>
-public sealed class RpcCallContext(string id, CancellationToken cancellation, RpcConnection connection)
+public sealed class RpcCallContext(CancellationToken cancellation, RpcConnection connection)
 {
-    public string Id { get; } = id;
-
     public CancellationToken Cancellation { get; } = cancellation;
 
     public Task NotifyAsync<T>(string method, T payload) => connection.NotifyAsync(method, payload);
@@ -43,8 +41,6 @@ public sealed class RpcConnection : IAsyncDisposable
     }
 
     public event Action<string, JsonElement?>? NotificationReceived;
-
-    public event Action<Exception?>? Closed;
 
     public Task Completion => _readLoop ?? Task.CompletedTask;
 
@@ -143,7 +139,6 @@ public sealed class RpcConnection : IAsyncDisposable
             }
 
             _pending.Clear();
-            Closed?.Invoke(failure);
         }
     }
 
@@ -211,7 +206,7 @@ public sealed class RpcConnection : IAsyncDisposable
                 throw new RpcException(new RpcError(RpcError.MethodNotFound, $"No handler for '{request.Method}'."));
             }
 
-            var result = await _handler(request.Method!, request.Params, new RpcCallContext(id, cts.Token, this)).ConfigureAwait(false);
+            var result = await _handler(request.Method!, request.Params, new RpcCallContext(cts.Token, this)).ConfigureAwait(false);
             response = RpcMessage.Success(id, result ?? NullElement);
         }
         catch (RpcException ex)

@@ -44,6 +44,7 @@ public sealed partial class HostRpcServer : IAsyncDisposable
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _inflight = new();
     private readonly SemaphoreSlim _sessionGate = new(1, 1);
     private readonly HostRpcServerOptions _options;
+    private readonly RecentsStore _recents = new();
     private DumpSession? _dump;
 
     public HostRpcServer(IHostPlatform platform, Func<string, Task> sendToWeb, HostRpcServerOptions? options = null)

@@ -5,8 +5,6 @@ namespace DumpDebugger.Session;
 
 public sealed partial class HostRpcServer
 {
-    public Task? SnapshotTask => _dump?.SnapshotTask;
-
     private IReadOnlyList<CompareCandidate> CompareCandidates() =>
         _recents.List()
             .Select(r => new CompareCandidate(r.Path, r.FileName, r.Folder, r.Exists && Workspace.For(r.Path).HasSnapshot, r.Exists, r.OpenedAt, r.Runtime, r.VerdictSeverity, r.VerdictLabel))

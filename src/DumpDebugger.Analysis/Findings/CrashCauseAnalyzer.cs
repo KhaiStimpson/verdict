@@ -140,7 +140,7 @@ public sealed class CrashCauseAnalyzer : IFindingAnalyzer
         return new AnalyzerResult(new Finding(
             "crash.fail-fast", Name, Severity.Critical, Confidence.High,
             "The process ended itself: `Environment.FailFast`" + (caller is null ? "" : $" called from {Code(caller)}"),
-            (message is null ? "" : $"\"{DuplicateStringsAnalyzer.Clip(message, 160)}\" · ") + $"thread #{t.Id}",
+            (message is null ? "" : $"\"{Clip(message, 160)}\" · ") + $"thread #{t.Id}",
             "`Environment.FailFast` stops the process immediately and on purpose: no `finally` blocks, no finalizers, no unhandled-exception handlers. Code calls it when it decides that carrying on would be worse than stopping, such as a broken invariant or corrupted state. This dump was written as the process went down.",
             [
                 $"Open {Chip(EntityUri.Thread(t.Id))}: the frames below `FailFast` show what led to the call" + (message is null ? "." : ", and the message says why."),
@@ -153,7 +153,7 @@ public sealed class CrashCauseAnalyzer : IFindingAnalyzer
             [context.ThreadRef(t)],
             Scores.For(Severity.Critical, Confidence.High, 1)),
             VerdictHeadline: "The process ended itself with Environment.FailFast" + (caller is null ? "." : $", called from {caller}."),
-            VerdictBody: (message is null ? "" : $"\"{DuplicateStringsAnalyzer.Clip(message, 200)}\" ") + $"It was called on {Chip(EntityUri.Thread(t.Id))}; nothing after that point ran.");
+            VerdictBody: (message is null ? "" : $"\"{Clip(message, 200)}\" ") + $"It was called on {Chip(EntityUri.Thread(t.Id))}; nothing after that point ran.");
     }
 
     private AnalyzerResult NativeCrash(AnalysisContext context, ThreadRecord? t, uint code, string what)

@@ -3,13 +3,6 @@ using DumpDebugger.Core.Dump;
 
 namespace DumpDebugger.Session;
 
-public sealed partial class HostRpcServer
-{
-    private readonly RecentsStore _recents = new();
-
-    public RecentsStore Recents => _recents;
-}
-
 /// <summary>Recently opened dumps with their last verdict badge, in %LOCALAPPDATA%\Sagaro\Verdict\recents.json.</summary>
 /// <param name="filePath">The list's file; the per-user one when null (tests point it elsewhere).</param>
 public sealed class RecentsStore(string? filePath = null)
@@ -32,8 +25,8 @@ public sealed class RecentsStore(string? filePath = null)
         lock (_lock)
         {
             var items = Load();
-            var existing = items.FirstOrDefault(r => SamePath(r.Path, metadata.DumpPath));
-            items.RemoveAll(r => SamePath(r.Path, metadata.DumpPath));
+            var existing = items.FirstOrDefault(r => DumpSession.SamePath(r.Path, metadata.DumpPath));
+            items.RemoveAll(r => DumpSession.SamePath(r.Path, metadata.DumpPath));
             var rt = metadata.PrimaryRuntime();
             var badge = diagnosis is not null ? Badge(diagnosis) : (existing?.VerdictSeverity, existing?.VerdictLabel);
             items.Insert(0, new RecentDump(
@@ -57,7 +50,7 @@ public sealed class RecentsStore(string? filePath = null)
         lock (_lock)
         {
             var items = Load();
-            var i = items.FindIndex(r => SamePath(r.Path, path));
+            var i = items.FindIndex(r => DumpSession.SamePath(r.Path, path));
             if (i >= 0)
             {
                 var (severity, label) = Badge(diagnosis);
@@ -72,7 +65,7 @@ public sealed class RecentsStore(string? filePath = null)
         lock (_lock)
         {
             var items = Load();
-            items.RemoveAll(r => SamePath(r.Path, path));
+            items.RemoveAll(r => DumpSession.SamePath(r.Path, path));
             Save(items);
         }
     }
@@ -119,9 +112,6 @@ public sealed class RecentsStore(string? filePath = null)
         Path.GetFileName(Path.GetDirectoryName(Path.GetFullPath(path)) ?? "").Equals("Samples", StringComparison.OrdinalIgnoreCase)
         || Path.GetFileName(path).StartsWith("sample-", StringComparison.OrdinalIgnoreCase);
 
-    private static bool SamePath(string a, string b) =>
-        string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
-
     private List<RecentDump> Load()
     {
         try
@@ -136,11 +126,6 @@ public sealed class RecentsStore(string? filePath = null)
         }
     }
 
-    /// <summary>Replaces the file in one step, so a crash mid-write can't leave half a list, which would read as none.</summary>
-    private void Save(List<RecentDump> items)
-    {
-        var temp = FilePath + ".tmp";
-        File.WriteAllText(temp, System.Text.Json.JsonSerializer.Serialize(items, Core.Rpc.ContractJson.Indented));
-        File.Move(temp, FilePath, overwrite: true);
-    }
+    private void Save(List<RecentDump> items) =>
+        AtomicFile.WriteAllText(FilePath, System.Text.Json.JsonSerializer.Serialize(items, Core.Rpc.ContractJson.Indented));
 }

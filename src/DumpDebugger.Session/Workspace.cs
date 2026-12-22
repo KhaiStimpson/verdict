@@ -133,10 +133,7 @@ public sealed class Workspace
 
     public void Write<T>(string file, T value)
     {
-        var path = PathOf(file);
-        var temp = path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(value, ContractJson.Indented));
-        File.Move(temp, path, overwrite: true);
+        AtomicFile.WriteAllText(PathOf(file), JsonSerializer.Serialize(value, ContractJson.Indented));
     }
 
     private WorkspaceManifest CurrentManifest(string? runtimeIdentity)

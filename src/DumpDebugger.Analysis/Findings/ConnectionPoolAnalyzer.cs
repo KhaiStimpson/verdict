@@ -234,7 +234,7 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
             return new HolderInfo(HolderKind.Leaked, "leaked", LastCommand(context, explorer, owner), EntityUri.ObjectRef(owner.Address, ownerName, "leaked: open, unreferenced"));
         }
 
-        if (DuplicateStringsAnalyzer.FieldHolding(explorer, owner.Address) is { } field)
+        if (HeapOwner.FieldHolding(explorer, owner.Address) is { } field)
         {
             return new HolderInfo(HolderKind.Field, field, null, EntityUri.ObjectRef(owner.Address, ownerName, $"held by {field}"));
         }
@@ -302,7 +302,7 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
             var command = context.Runtime.Heap.GetObject(index.Addresses[r], index.TypeOf(r));
             if (command.Type?.GetFieldByName("_commandText") is not null && command.ReadStringField("_commandText") is { Length: > 0 } text)
             {
-                return Code(DuplicateStringsAnalyzer.Clip(text, 80));
+                return Code(Clip(text, 80));
             }
         }
 

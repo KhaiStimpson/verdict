@@ -37,8 +37,6 @@ public static class EntityUri
 
     public static string Request(string route) => $"request/{System.Uri.EscapeDataString(route)}";
 
-    public static string Finding(string id) => $"finding/{id}";
-
     public static EntityRef ThreadRef(int managedId, string? detail = null) =>
         new(Thread(managedId), EntityKind.Thread, $"#{managedId}", detail);
 

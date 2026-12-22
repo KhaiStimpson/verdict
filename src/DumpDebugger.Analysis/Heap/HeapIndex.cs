@@ -166,16 +166,18 @@ public sealed class HeapIndex
     }
 
     /// <summary>The object containing <paramref name="address"/>: an exact match, or the object whose range holds an interior pointer.</summary>
-    public int IndexContaining(ulong address)
+    public int IndexContaining(ulong address) => IndexContaining(Addresses, Sizes, address);
+
+    private static int IndexContaining(ulong[] addresses, long[] sizes, ulong address)
     {
-        var i = Array.BinarySearch(Addresses, address);
+        var i = Array.BinarySearch(addresses, address);
         if (i >= 0)
         {
             return i;
         }
 
         var before = ~i - 1;
-        return before >= 0 && address < Addresses[before] + (ulong)Math.Max(1, Sizes[before]) ? before : -1;
+        return before >= 0 && address < addresses[before] + (ulong)Math.Max(1, sizes[before]) ? before : -1;
     }
 
     public long EdgeCount => RefSources.LongLength;
@@ -357,17 +359,7 @@ public sealed class HeapIndex
         var stack = new Stack<int>();
         var seeded = 0;
 
-        int Find(ulong address)
-        {
-            var i = Array.BinarySearch(addr, address);
-            if (i >= 0)
-            {
-                return i;
-            }
-
-            var before = ~i - 1;
-            return before >= 0 && address < addr[before] + (ulong)Math.Max(1, sizes[before]) ? before : -1;
-        }
+        int Find(ulong address) => IndexContaining(addr, sizes, address);
 
         void Seed(int i)
         {

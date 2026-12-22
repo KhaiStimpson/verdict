@@ -111,7 +111,7 @@ public sealed class HotThreadAnalyzer : IFindingAnalyzer
                 return new AnalyzerResult(new Finding(
                     $"cpu.regex.{where}", Name, Severity.Warning, confidence,
                     $"{Plural(n, "thread")} {are} burning CPU in a regular expression called from {Code(where)}",
-                    Join(regex is null ? null : $"Pattern {Code(DuplicateStringsAnalyzer.Clip(regex, 120))}", input is null ? null : $"matching \"{DuplicateStringsAnalyzer.Clip(input, 60)}\"", used),
+                    Join(regex is null ? null : $"Pattern {Code(Clip(regex, 120))}", input is null ? null : $"matching \"{Clip(input, 60)}\"", used),
                     "A regular expression with a quantifier inside a quantifier (like `(a+)+`), or alternatives that overlap, can take exponential time on input that almost matches: before it gives up, the engine tries every way of dividing the text between the repeats. This is catastrophic backtracking. The thread stays at 100% CPU for minutes or hours, and input a user controls can trigger it on purpose.",
                     [
                         "Give the regex a timeout so bad input fails instead of spinning: `new Regex(pattern, options, TimeSpan.FromSeconds(1))`, or set the `REGEX_DEFAULT_MATCH_TIMEOUT` AppContext value for the whole app.",
@@ -124,7 +124,7 @@ public sealed class HotThreadAnalyzer : IFindingAnalyzer
                     evidence,
                     Scores.For(Severity.Warning, confidence, magnitude)),
                     VerdictHeadline: $"{Sentence(Plural(n, "thread"))} {are} stuck at full CPU in a regular expression called from {where}.",
-                    VerdictBody: (regex is null ? "" : $"The pattern {Code(DuplicateStringsAnalyzer.Clip(regex, 120))} {(hot ? "is" : "looks like it is")} backtracking catastrophically on its input. ")
+                    VerdictBody: (regex is null ? "" : $"The pattern {Code(Clip(regex, 120))} {(hot ? "is" : "looks like it is")} backtracking catastrophically on its input. ")
                                  + "Until the match gives up, each thread keeps a core busy and whatever it was serving never finishes.");
             }
 

@@ -19,10 +19,7 @@ namespace DumpDebugger.Analysis.Threads;
 /// async chain waits on something that can never complete (a lost TaskCompletionSource, an infinite
 /// delay) becomes unreachable: it will never finish, and its client waits until it times out.
 /// </param>
-public sealed record InFlightCensus(int? Requests, int LongLived, IReadOnlyList<string> Routes, int? OutboundHttp, bool IsServer, int Abandoned = 0)
-{
-    public static readonly InFlightCensus None = new(null, 0, [], null, false);
-}
+public sealed record InFlightCensus(int? Requests, int LongLived, IReadOnlyList<string> Routes, int? OutboundHttp, bool IsServer, int Abandoned = 0);
 
 public static class InFlightCensusReader
 {

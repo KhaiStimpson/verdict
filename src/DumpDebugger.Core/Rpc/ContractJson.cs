@@ -33,7 +33,5 @@ public static class ContractJson
             ? e.Deserialize<T>(Options)
             : default;
 
-    public static string Serialize<T>(T value) => JsonSerializer.Serialize(value, Options);
-
     public static T? Deserialize<T>(string json) => JsonSerializer.Deserialize<T>(json, Options);
 }
