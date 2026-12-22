@@ -94,24 +94,7 @@ public static class LockModelBuilder
             wanted.Waiters.Add(t.Id);
         }
 
-        // Where was each held lock taken? The deepest application frame that keeps it on the stack.
-        foreach (var l in locks.Values)
-        {
-            if (l.Owner is not { } ownerId || !byId.TryGetValue(ownerId, out var owner))
-            {
-                continue;
-            }
-
-            var frame = owner.Roots.Where(r => r.Address == l.Address && r.FrameIndex >= 0 && owner.Frames[r.FrameIndex].Kind == FrameKind.App)
-                .Select(r => r.FrameIndex).DefaultIfEmpty(-1).Max();
-            if (frame >= 0)
-            {
-                var f = owner.Frames[frame];
-                l.AcquiredAt = f.SourceFile is not null ? $"{f.Display} · {f.SourceFile}:{f.Line}" : f.Display;
-                l.AcquiredIn = owner.Methods[frame] is { } m ? FrameClassifier.DisplayName(m) : f.Display;
-            }
-        }
-
+        LocateAcquisitions(threads, locks);
         NameLocks(runtime, threads, locks);
         var cycles = FindCycles(threads, locks);
 
@@ -128,6 +111,31 @@ public static class LockModelBuilder
         }
 
         return new LockModel { Locks = locks, Cycles = cycles };
+    }
+
+    /// <summary>
+    /// Where each held lock was taken: the deepest application frame that keeps it on the stack. Run
+    /// again when the frames' file and line change, because the text quotes them.
+    /// </summary>
+    public static void LocateAcquisitions(IReadOnlyList<ThreadRecord> threads, IReadOnlyDictionary<ulong, LockRecord> locks)
+    {
+        var byId = threads.ToDictionary(t => t.Id);
+        foreach (var l in locks.Values)
+        {
+            if (l.Owner is not { } ownerId || !byId.TryGetValue(ownerId, out var owner))
+            {
+                continue;
+            }
+
+            var frame = owner.Roots.Where(r => r.Address == l.Address && r.FrameIndex >= 0 && owner.Frames[r.FrameIndex].Kind == FrameKind.App)
+                .Select(r => r.FrameIndex).DefaultIfEmpty(-1).Max();
+            if (frame >= 0)
+            {
+                var f = owner.Frames[frame];
+                l.AcquiredAt = f.SourceFile is not null ? $"{f.Display} · {f.SourceFile}:{f.Line}" : f.Display;
+                l.AcquiredIn = owner.Methods[frame] is { } m ? FrameClassifier.DisplayName(m) : f.Display;
+            }
+        }
     }
 
     private static List<CycleRecord> FindCycles(IReadOnlyList<ThreadRecord> threads, Dictionary<ulong, LockRecord> locks)

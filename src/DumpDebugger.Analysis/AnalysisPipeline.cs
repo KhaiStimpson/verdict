@@ -74,7 +74,6 @@ public sealed class AnalysisPipeline
         if (includeHeap)
         {
             var heap = await WalkHeapAsync(locks, ct).ConfigureAwait(false);
-            _index.Heap = heap;
             _overview = heap.Overview;
             await IdentifyLargeObjectsAsync(ct).ConfigureAwait(false);
             _context = new AnalysisContext
@@ -117,7 +116,7 @@ public sealed class AnalysisPipeline
         var unnamed = locks.Locks.Values.Where(l => !l.Named).Select(l => l.Address).ToHashSet();
         var lastPublish = Stopwatch.StartNew();
         Dictionary<ulong, string> names = [];
-        var heap = await _index.WithClrAsync(() => HeapWalker.Walk(_index.Runtime, unnamed, (done, total) =>
+        var heap = await _index.WalkHeapAsync(() => HeapWalker.Walk(_index.Runtime, unnamed, (done, total) =>
         {
             SetStage("heap", "Walking the heap", StageStatus.Running, _clock.Elapsed.TotalSeconds - th,
                 $"{Bytes(done)} / {Bytes(total)}", total == 0 ? 1 : (double)done / total);
@@ -175,7 +174,10 @@ public sealed class AnalysisPipeline
         {
             try
             {
-                _results.AddRange(analyzer.Analyze(_context!));
+                foreach (var result in analyzer.Analyze(_context!))
+                {
+                    _results.Add(result with { Finding = result.Finding with { Id = UniqueId(result.Finding.Id, _results.Select(r => r.Finding.Id).ToHashSet()) } });
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -189,6 +191,18 @@ public sealed class AnalysisPipeline
                     [], [], 1)));
             }
         }
+    }
+
+    /// <summary>Pins, links and compare look findings up by id, so a repeat gets a number; the first keeps the plain id.</summary>
+    public static string UniqueId(string id, IReadOnlySet<string> taken)
+    {
+        var unique = id;
+        for (var n = 2; taken.Contains(unique); n++)
+        {
+            unique = $"{id}.{n}";
+        }
+
+        return unique;
     }
 
     private Task<Diagnosis> PublishAsync(bool complete) => PublishCoreAsync(complete);
