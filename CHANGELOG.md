@@ -23,7 +23,7 @@ All notable changes to Sagaro Verdict are recorded here. The format follows [Kee
 - **Failed pins.** When a pin or note can't be saved, the app says so on every screen instead of only on Home. A failed save during analysis no longer reads "Analysis failed".
 - **Report.** Notes keep their line breaks and punctuation, and a failed copy or save says so.
 - **Threads, Locks and Memory.** Clicking a single waiting thread opens it, "Show in graph" finds the entity, the inspector stays closed when you close it, and errors and cut-off lists are shown.
-- **Closing a dump.** A worker that Windows refuses to stop no longer keeps the next dump from opening, or the other dumps from closing when the MCP server is turned off. A worker the app never connected to exits by itself.
+- **Closing a dump.** A worker that Windows refuses to stop no longer keeps the next dump from opening, or the other dumps from closing when the MCP server is turned off. A worker the app never connected to exits by itself. A dump can be moved or deleted as soon as it is closed.
 
 ## [0.2.0] - 2026-12-17
 

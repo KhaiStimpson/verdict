@@ -37,6 +37,34 @@ public class WorkerShutdownTests
     }
 
     [Fact]
+    public async Task A_closed_dump_can_be_moved_or_deleted_at_once()
+    {
+        using TempDirectory dir = new();
+        string dump = Path.Combine(dir.Path, "closed.dmp");
+        File.Copy(await FixtureDumps.GetAsync("deadlock"), dump);
+        WorkerSession session = await WorkerSession.StartAsync(dump, (_, _) => { });
+        await session.OpenDumpAsync(dump);
+
+        // Windows ends a process some time after it is told to, more so on a busy machine.
+        using Process worker = Process.GetProcessById(session.ProcessId);
+        NativeSuspend.Suspend(worker); // so that it doesn't end by itself first
+        Task killed = Task.CompletedTask;
+        session.Kill = _ => killed = Task.Delay(500).ContinueWith(_ => worker.Kill(), TaskScheduler.Default);
+
+        try
+        {
+            await session.DisposeAsync();
+
+            using FileStream alone = File.Open(dump, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        }
+        finally
+        {
+            await killed;
+            await worker.WaitForExitAsync();
+        }
+    }
+
+    [Fact]
     public async Task Turning_off_mcp_closes_every_dump_and_logs_a_worker_that_survives()
     {
         List<string> log = [];
