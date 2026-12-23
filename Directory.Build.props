@@ -6,6 +6,11 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
 
+  <!-- Every package version lives once, in Directory.Packages.props. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
   <!-- The style rules in .editorconfig run in the build too, at the severity set there. -->
   <PropertyGroup>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
@@ -17,7 +22,7 @@
     <WarningsAsErrors>$(WarningsAsErrors);SR5000;SR5010;SR5011;SR5020;SR5030</WarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Sagaro.Rules" Version="0.2.1" PrivateAssets="all" />
-    <PackageReference Include="Sagaro.Rules.Essentials" Version="0.2.1" PrivateAssets="all" />
+    <PackageReference Include="Sagaro.Rules" PrivateAssets="all" />
+    <PackageReference Include="Sagaro.Rules.Essentials" PrivateAssets="all" />
   </ItemGroup>
 </Project>
