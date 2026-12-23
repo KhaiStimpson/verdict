@@ -1,3 +1,5 @@
+using System.Text.Json;
+using DumpDebugger.Core.Contracts;
 using DumpDebugger.Core.Rpc;
 using DumpDebugger.Session;
 using ModelContextProtocol;
@@ -19,15 +21,18 @@ public sealed class DumpRegistry : IAsyncDisposable
 
     private readonly Func<DumpSession?> _appDump;
     private readonly Func<bool> _allowDacDownload;
+    private readonly Action<string>? _log;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly List<DumpHandle> _agent = [];
     private int _next;
     private int _closings;
 
-    public DumpRegistry(Func<DumpSession?> appDump, Func<bool>? allowDacDownload = null)
+    /// <param name="log">Told when a dump's worker couldn't be stopped.</param>
+    public DumpRegistry(Func<DumpSession?> appDump, Func<bool>? allowDacDownload = null, Action<string>? log = null)
     {
         _appDump = appDump;
         _allowDacDownload = allowDacDownload ?? (() => false);
+        _log = log;
     }
 
     public IReadOnlyList<DumpHandle> List()
@@ -57,25 +62,37 @@ public sealed class DumpRegistry : IAsyncDisposable
 
         if (dead is not null)
         {
-            _ = DisposeDeadAsync(dead);
+            _ = CloseEachAsync(dead);
         }
 
         return list;
     }
 
-    private static async Task DisposeDeadAsync(List<DumpHandle> dead)
+    /// <summary>Closes each dump, whatever happens to the ones before it: nothing else would ever stop their workers.</summary>
+    private async Task CloseEachAsync(IReadOnlyList<DumpHandle> handles)
     {
-        foreach (DumpHandle handle in dead)
+        foreach (DumpHandle handle in handles)
         {
             try
             {
                 await handle.Session.DisposeAsync().ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is IOException or InvalidOperationException or ObjectDisposedException)
+            catch (Exception ex)
             {
-                // Already gone: there is nothing left to release.
+                _log?.Invoke($"Couldn't close {handle.Session.DumpPath}: {ex.Message}");
             }
         }
+    }
+
+    /// <summary>Agents' dumps stay out of the app's own UI, except in its log when a worker can't be stopped.</summary>
+    private Task LogSurvivorAsync(string method, JsonElement? payload)
+    {
+        if (method == "debug.event" && ContractJson.FromElement<DebugNotification>(payload) is { Stage: WorkerSession.StillRunningStage } e)
+        {
+            _log?.Invoke(e.Detail);
+        }
+
+        return Task.CompletedTask;
     }
 
     /// <summary>Resolves a handle id or the path of an open dump. With no argument: the app's dump, else the only open one.</summary>
@@ -131,6 +148,7 @@ public sealed class DumpRegistry : IAsyncDisposable
             try
             {
                 session = await DumpSession.OpenAsync(path, new DumpSessionHooks(
+                    Notify: LogSurvivorAsync,
                     RequestDacDownload: (_, _) => Task.FromResult(_allowDacDownload())), ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is RpcException or IOException or InvalidOperationException or NotSupportedException or InvalidDataException)
@@ -184,10 +202,7 @@ public sealed class DumpRegistry : IAsyncDisposable
             _agent.Clear();
         }
 
-        foreach (DumpHandle handle in all)
-        {
-            await handle.Session.DisposeAsync().ConfigureAwait(false);
-        }
+        await CloseEachAsync(all).ConfigureAwait(false);
     }
 
     private static bool IsPath(string value)

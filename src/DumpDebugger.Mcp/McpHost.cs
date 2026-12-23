@@ -31,11 +31,11 @@ public sealed class McpHost : IMcpControl, IAsyncDisposable
     private WebApplication? _app;
     private string? _error;
 
-    public McpHost(Func<DumpSession?> appDump, McpSettingsStore? store = null)
+    public McpHost(Func<DumpSession?> appDump, McpSettingsStore? store = null, Action<string>? log = null)
     {
         _store = store ?? new McpSettingsStore();
         _settings = _store.Load();
-        _registry = new DumpRegistry(appDump, () => _settings.AllowDacDownload);
+        _registry = new DumpRegistry(appDump, () => _settings.AllowDacDownload, log);
     }
 
     public DumpRegistry Registry => _registry;

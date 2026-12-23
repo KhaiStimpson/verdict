@@ -75,7 +75,8 @@ public sealed partial class MainWindow : Window, IHostPlatform
 
         // The MCP server shares the dump on screen with AI agents. It stays off until the user
         // turns it on in the status bar; if they left it on, it comes back with the app.
-        _mcp = new McpHost(() => _server.CurrentDump);
+        _mcp = new McpHost(() => _server.CurrentDump, log: message =>
+            _ = _server.NotifyWebAsync("debug.event", new DebugNotification("host", "mcp", message, true)));
         _server.Mcp = _mcp;
         _ = _mcp.StartIfEnabledAsync();
 

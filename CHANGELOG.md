@@ -21,6 +21,7 @@ All notable changes to Sagaro Verdict are recorded here. The format follows [Kee
 - **Pins and notes.** A note is saved shortly after you stop typing, a dump never shows the previous dump's pins or diagnosis, and pins on names such as `/Orders(all)` show everywhere.
 - **Report.** Notes keep their line breaks and punctuation, and a failed copy or save says so.
 - **Threads, Locks and Memory.** Clicking a single waiting thread opens it, "Show in graph" finds the entity, the inspector stays closed when you close it, and errors and cut-off lists are shown.
+- **Closing a dump.** A worker that Windows refuses to stop no longer keeps the next dump from opening, or the other dumps from closing when the MCP server is turned off. A worker the app never connected to exits by itself.
 
 ## [0.2.0] - 2026-12-17
 
