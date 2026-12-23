@@ -28,7 +28,7 @@ After a UI change, also run `npm run gauge-check -- --axe <dump>` with the web a
 
 ## What not to break
 
-- **Saved files:** `<dump>.verdict/` (diagnosis, snapshot, pins) and `%LOCALAPPDATA%\Sagaro\Verdict\settings.json`. Old ones must still load. `SavedFormatTests.cs` pins them.
+- **Saved files:** `<dump>.verdict/` (diagnosis, snapshot, pins), its fallback under `%LOCALAPPDATA%\Sagaro\Verdict\Workspaces`, and `%LOCALAPPDATA%\Sagaro\Verdict\settings.json`. Old ones must still load. `SavedFormatTests.cs` pins them.
 - **Names other programs use:** MCP tool names, RPC method names and finding IDs.
 - **Cached results:** raise `Engine.Version` when an analyzer's output changes, or users keep seeing the old answer.
 - **Goldens:** a changed golden is a changed answer. Read the diff before accepting it with `UPDATE_GOLDEN=1`.
@@ -61,6 +61,8 @@ dotnet sagaro-rules baseline status   # should say there are none
 `.editorconfig` holds the shared Sagaro style. Its "Enforced in the build" rules fail the build; the ones marked "Cleanup" are suggestions until the code follows them. Don't reformat code you aren't changing.
 
 Every warning fails the build, Microsoft's recommended analyzers included. A new security advisory for a package is a warning too (NU1901 to NU1904), so it stops the build until the package is updated. Package versions live only in `Directory.Packages.props`.
+
+`global.json` sets the .NET SDK for local builds, CI and releases: that version or a later .NET 10 one, never .NET 11. A new SDK can bring new analyzer rules, so change it in its own PR.
 
 ## UI rules
 

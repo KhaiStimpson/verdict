@@ -9,7 +9,7 @@ namespace DumpDebugger.Session;
 
 /// <summary>
 /// The sidecar folder for one dump (PLAN.md §3.1): <c>&lt;dump&gt;.verdict/</c> next to the
-/// .dmp, or under %LOCALAPPDATA% when the dump's folder isn't writable. It caches the
+/// .dmp, or under %LOCALAPPDATA% when that folder can't be written to. It caches the
 /// diagnosis (so reopening is instant) and, from R6/R7, pins, notes and the heap snapshot.
 /// Cached analysis is only reused when the dump file, the analysis engine and the loaded runtimes are unchanged.
 /// </summary>
@@ -24,16 +24,33 @@ public sealed class Workspace
     /// <summary>Deprecated alias: the pre-Sagaro suffix, still used when it already exists.</summary>
     public const string LegacySidecarExtension = ".dumpdebugger"; // Deprecated alias (pre-Sagaro)
 
-    private Workspace(string dumpPath, string directory)
+    private Workspace(string dumpPath, string directory, string[] otherFolders, string? unwritableFolder = null)
     {
         DumpPath = dumpPath;
         Directory = directory;
+        OtherFolders = otherFolders;
+        UnwritableFolder = unwritableFolder;
     }
 
     public string DumpPath { get; }
 
+    /// <summary>The one folder this opening writes to.</summary>
     public string Directory { get; }
 
+    /// <summary>
+    /// Where other openings of this dump may have saved something. They are only ever read, and usually
+    /// don't exist.
+    /// </summary>
+    public IReadOnlyList<string> OtherFolders { get; }
+
+    /// <summary>The dump's own folder when it can't be written to and <see cref="Directory"/> is the per-user one; otherwise null.</summary>
+    public string? UnwritableFolder { get; }
+
+    /// <summary>
+    /// Picks the folder to write to: the dump's own one, which is the new-style one unless only the old
+    /// one (<see cref="LegacySidecarExtension"/>) exists, or the per-user one when that can't be written to.
+    /// An old folder that can't be written to never leads to a new one beside it, which would win from then on.
+    /// </summary>
     public static Workspace For(string dumpPath)
     {
         string full = Path.GetFullPath(dumpPath);
@@ -42,20 +59,16 @@ public sealed class Workspace
         // Deprecated alias: .dumpdebugger (pre-Sagaro). A dump that already has the old sidecar
         // keeps using it, unmoved, so its cached analysis, pins and notes stay with it.
         string legacy = full + LegacySidecarExtension;
-        if (!System.IO.Directory.Exists(beside) && System.IO.Directory.Exists(legacy) && TryEnsureWritable(legacy))
-        {
-            return new Workspace(full, legacy);
-        }
-
-        if (TryEnsureWritable(beside))
-        {
-            return new Workspace(full, beside);
-        }
+        string own = !System.IO.Directory.Exists(beside) && System.IO.Directory.Exists(legacy) ? legacy : beside;
 
         string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(full.ToLowerInvariant())))[..16];
-        string fallback = Path.Combine(AppPaths.Ensure("Workspaces"), $"{Path.GetFileName(full)}-{hash}");
-        System.IO.Directory.CreateDirectory(fallback);
-        return new Workspace(full, fallback);
+        string fallback = Path.Combine(AppPaths.DataRoot, "Workspaces", $"{Path.GetFileName(full)}-{hash}");
+
+        bool writable = TryEnsureWritable(own);
+        string chosen = writable ? own : fallback;
+        System.IO.Directory.CreateDirectory(chosen);
+        string[] others = new[] { beside, legacy, fallback }.Where(folder => folder != chosen).ToArray();
+        return new Workspace(full, chosen, others, writable ? null : own);
     }
 
     public string PathOf(string file) => Path.Combine(Directory, file);
@@ -125,10 +138,19 @@ public sealed class Workspace
         Write(SnapshotManifestFile, CurrentManifest(runtimeIdentity));
     }
 
-    public T? Read<T>(string file)
+    public T? Read<T>(string file) => ReadFrom<T>(Directory, file);
+
+    /// <summary>Null when the file isn't there. A file that is there but can't be read throws, so it never passes for a missing one.</summary>
+    internal static T? ReadFrom<T>(string folder, string file)
     {
-        string path = PathOf(file);
-        return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path), ContractJson.Options) : default;
+        try
+        {
+            return JsonSerializer.Deserialize<T>(File.ReadAllText(Path.Combine(folder, file)), ContractJson.Options);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return default;
+        }
     }
 
     public void Write<T>(string file, T value)
@@ -142,17 +164,17 @@ public sealed class Workspace
         return new WorkspaceManifest(Engine.Version, info.Length, info.LastWriteTimeUtc.Ticks, runtimeIdentity);
     }
 
+    /// <summary>The test file's name is unique, so two openings at the same moment don't fail each other's test.</summary>
     private static bool TryEnsureWritable(string directory)
     {
         try
         {
             System.IO.Directory.CreateDirectory(directory);
-            string probe = Path.Combine(directory, ".write-test");
-            File.WriteAllText(probe, "");
-            File.Delete(probe);
+            string probe = Path.Combine(directory, $".write-test-{Guid.NewGuid():N}");
+            using FileStream stream = new(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
             return true;
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return false;
         }

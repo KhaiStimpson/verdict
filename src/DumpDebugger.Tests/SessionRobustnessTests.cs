@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using System.Xml.Linq;
 using DumpDebugger.Core.Contracts;
 using DumpDebugger.Core.Dump;
@@ -98,27 +99,78 @@ public class SessionRobustnessTests
     }
 
     [Fact]
-    public void Recents_keep_the_newest_twenty()
+    public async Task Opening_a_dump_while_recents_are_busy_keeps_the_others()
+    {
+        string recents = Path.Combine(AppPaths.Ensure(""), "recents.json");
+        string dump = await FixtureDumps.GetAsync("deadlock");
+        RecentDump other = new("C:\\dumps\\other.dmp", "other.dmp", "C:\\dumps", DateTimeOffset.UnixEpoch, null, "x64", 1, null, null, false, false);
+        await File.WriteAllTextAsync(recents, JsonSerializer.Serialize(new[] { other }, ContractJson.Indented));
+
+        // Another program reads it, and lets go just before the list would be written back.
+        using FileStream busy = File.Open(recents, FileMode.Open, FileAccess.Read, FileShare.None);
+        await using BridgeHarness bridge = new(new HostRpcServerOptions(Clock: new ReleasingClock(busy)));
+
+        DumpOpened opened = await bridge.CallAsync<DumpOpened>("dump.open", new { path = dump });
+
+        Assert.Equal(dump, opened.Metadata.DumpPath);
+        busy.Dispose();
+        Assert.Contains(await bridge.CallAsync<List<RecentDump>>("recents.list"), r => r.Path == other.Path);
+    }
+
+    [Fact]
+    public async Task Recents_wait_for_a_busy_file_and_then_keep_every_row()
+    {
+        using TempDirectory dir = new();
+        string file = Path.Combine(dir.Path, "recents.json");
+        RecentsStore store = new(file);
+        await store.TouchAsync(new DumpMetadata(Path.Combine(dir.Path, "a.dmp"), 1, DumpArchitecture.X64, true, false, null, "app.exe", 1, [], 0, 0), null);
+
+        Task touch;
+        using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            touch = store.TouchAsync(new DumpMetadata(Path.Combine(dir.Path, "b.dmp"), 1, DumpArchitecture.X64, true, false, null, "app.exe", 1, [], 0, 0), null);
+            Assert.False(touch.IsCompleted);
+        }
+
+        await touch;
+        Assert.Equal(["b.dmp", "a.dmp"], (await store.ListAsync()).Select(r => r.FileName));
+    }
+
+    [Fact]
+    public async Task Recents_with_an_empty_row_still_take_a_new_one()
+    {
+        using TempDirectory dir = new();
+        string file = Path.Combine(dir.Path, "recents.json");
+        await File.WriteAllTextAsync(file, """[null, {"path": ""}]""");
+        RecentsStore store = new(file);
+
+        await store.TouchAsync(new DumpMetadata(Path.Combine(dir.Path, "a.dmp"), 1, DumpArchitecture.X64, true, false, null, "app.exe", 1, [], 0, 0), null);
+
+        Assert.Equal("a.dmp", Assert.Single(await store.ListAsync()).FileName);
+    }
+
+    [Fact]
+    public async Task Recents_keep_the_newest_twenty()
     {
         using TempDirectory dir = new();
         RecentsStore store = new(Path.Combine(dir.Path, "recents.json"));
         for (int i = 0; i < 25; i++)
         {
-            store.Touch(new DumpMetadata(Path.Combine(dir.Path, $"{i}.dmp"), 1, DumpArchitecture.X64, true, false, null, "app.exe", 1, [], 0, 0), null);
+            await store.TouchAsync(new DumpMetadata(Path.Combine(dir.Path, $"{i}.dmp"), 1, DumpArchitecture.X64, true, false, null, "app.exe", 1, [], 0, 0), null);
         }
 
-        Assert.Equal(Enumerable.Range(5, 20).Reverse().Select(i => $"{i}.dmp"), store.List().Select(r => r.FileName));
+        Assert.Equal(Enumerable.Range(5, 20).Reverse().Select(i => $"{i}.dmp"), (await store.ListAsync()).Select(r => r.FileName));
         Assert.Equal(["recents.json"], Directory.GetFiles(dir.Path).Select(Path.GetFileName));
     }
 
     [Fact]
-    public void Recents_say_when_a_dump_was_opened()
+    public async Task Recents_say_when_a_dump_was_opened()
     {
         using TempDirectory dir = new();
         DateTimeOffset opened = new(2026, 3, 4, 5, 6, 7, TimeSpan.Zero);
         RecentsStore store = new(Path.Combine(dir.Path, "recents.json"), new FixedClock(opened));
-        store.Touch(new DumpMetadata(Path.Combine(dir.Path, "a.dmp"), 1, DumpArchitecture.X64, true, false, null, "app.exe", 1, [], 0, 0), null);
-        Assert.Equal(opened, Assert.Single(store.List()).OpenedAt);
+        await store.TouchAsync(new DumpMetadata(Path.Combine(dir.Path, "a.dmp"), 1, DumpArchitecture.X64, true, false, null, "app.exe", 1, [], 0, 0), null);
+        Assert.Equal(opened, Assert.Single(await store.ListAsync()).OpenedAt);
     }
 
     [Fact]
@@ -164,6 +216,16 @@ public class SessionRobustnessTests
             XDocument xml = System.Xml.Linq.XDocument.Load(Repo.Path("src", "DumpDebugger.Host", manifest));
             XElement identity = xml.Descendants().First(e => e.Name.LocalName is "Identity" or "assemblyIdentity");
             Assert.Equal($"{version}.0", identity.Attributes().Single(a => a.Name.LocalName.Equals("version", StringComparison.OrdinalIgnoreCase)).Value);
+        }
+    }
+
+    /// <summary>Recents ask for the time after reading the list and before writing it.</summary>
+    private sealed class ReleasingClock(IDisposable held) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow()
+        {
+            held.Dispose();
+            return DateTimeOffset.UnixEpoch;
         }
     }
 }

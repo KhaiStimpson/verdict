@@ -89,7 +89,7 @@ $rid = if ($arch -eq 'Arm64') { 'win-arm64' } else { 'win-x64' }
 $hostBin = Join-Path $root "src/DumpDebugger.Host/bin/$platform/$Configuration"
 
 if (-not $NoBuild) {
-    Assert-Tool 'dotnet' 'Install the .NET 10 SDK.'
+    Assert-Tool 'dotnet' 'Install the .NET 10 SDK version in global.json, or a later .NET 10 one.'
     Assert-Tool 'npm' 'Install Node 20+.'
 
     # A running copy locks its exe and the bundled workers, so the build would fail.

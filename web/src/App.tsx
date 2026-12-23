@@ -13,6 +13,7 @@ import { Palette } from './shell/Palette';
 import { Rail } from './shell/Rail';
 import { StatusBar } from './shell/StatusBar';
 import { Titlebar } from './shell/Titlebar';
+import { WorkspaceNotice } from './shell/WorkspaceNotice';
 import { usePins } from './state/pins';
 import { queryClient } from './state/queries';
 import { useApp } from './state/store';
@@ -79,6 +80,7 @@ function Shell() {
   return (
     <div className="win">
       <Titlebar />
+      <WorkspaceNotice />
       <div className="body">
         <Rail />
         <main className="main" id="main">

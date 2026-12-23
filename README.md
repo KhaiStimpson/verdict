@@ -145,7 +145,7 @@ MCP client (Claude Code, …)  ── Streamable HTTP, 127.0.0.1 + token ── 
 - **DACs are never bundled.** They're resolved from the dump, the machine, an app cache, or (opt-in) the Microsoft symbol server.
 - **The worker aggregates and pages.** Nothing ships a raw heap over the bridge: the UI asks for what's on screen. A compact reverse-reference index (built in parallel, ~3 s for a 2 GB / 12M-object heap) makes referrers and root paths near-instant.
 - **One contract.** `DumpDebugger.Core`'s RPC catalog drives both the host dispatcher and the generated TypeScript types (`web/src/contracts.gen.ts`).
-- **Workspaces.** Opening a dump creates `<dump>.verdict/` next to it (or under `%LOCALAPPDATA%\Sagaro\Verdict` if that folder isn't writable) with the cached diagnosis, the compare snapshot, and your pins and notes. Reopening is instant. A dump that already has a `<dump>.dumpdebugger/` folder from before the rename keeps using it.
+- **Workspaces.** Opening a dump creates `<dump>.verdict/` next to it (or under `%LOCALAPPDATA%\Sagaro\Verdict` if that folder isn't writable, and the app says so) with the cached diagnosis, the compare snapshot, and your pins and notes. Reopening is instant. Pins and notes are read from both places, so they stay visible when a share becomes read-only or writable again. A dump that already has a `<dump>.dumpdebugger/` folder from before the rename keeps using it.
 - **Settings and data.** Settings live in one file, `%LOCALAPPDATA%\Sagaro\Verdict\settings.json` (theme, reduced motion, inspector width, the MCP server and the symbol folders); change them in **Settings** (Ctrl+,). Recents, generated samples, the DAC cache and the WebView2 profile live in the same folder.
 
 ## Upgrading from Dump Debugger
@@ -156,7 +156,7 @@ The old `%LOCALAPPDATA%\DumpDebugger` folder is neither moved nor deleted. Once 
 
 ## Run locally
 
-Requires Windows, the .NET 10 SDK, Node 20+, and the WebView2 runtime (part of Windows 11).
+Requires Windows, the .NET 10 SDK version in [global.json](global.json) or a later .NET 10 one, Node 20+, and the WebView2 runtime (part of Windows 11).
 
 `./run.ps1` does all of the steps below, skipping the web build when nothing changed, and starts the app: `./run.ps1 fixtures/deadlock.dmp` opens a dump, `./run.ps1 -Dev` runs the UI with hot reload, `./run.ps1 -NoBuild` starts the last build. The manual steps:
 

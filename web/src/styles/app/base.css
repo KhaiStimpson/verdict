@@ -38,7 +38,14 @@ button {
   overflow: hidden;
   background: var(--gauge-bg-0);
   display: grid;
-  grid-template-rows: 32px 1fr 24px;
+  /* Title bar, workspace notice (empty as a rule), body, status bar. */
+  grid-template-rows: 32px auto 1fr 24px;
+}
+.workspace-notice {
+  margin: 8px 12px;
+}
+.workspace-notice span {
+  overflow-wrap: anywhere;
 }
 
 /* Inline counts and metadata next to a heading. */

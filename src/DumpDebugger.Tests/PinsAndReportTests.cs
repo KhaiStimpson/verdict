@@ -70,7 +70,7 @@ public class PinsAndReportTests
                 new("thread/47", EntityKind.Thread, "#47", "", then, then),
             });
 
-            List<Pin> pins = HostRpcServer.ReadPins(workspace);
+            List<Pin> pins = PinStore.Read(workspace);
 
             // The same string is asserted in web/src/entities.test.ts.
             Assert.Equal("request/GET%20%2FOrders%28all%29%2Fit%27s%2A%21", uri);

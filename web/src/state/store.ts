@@ -39,6 +39,7 @@ interface AppState {
   setHelp(open: boolean): void;
   setPins(pins: Pin[]): void;
   clearError(): void;
+  dismissWorkspaceNotice(): void;
 }
 
 let openRequest: AbortController | null = null;
@@ -165,6 +166,10 @@ export const useApp = create<AppState>((set, get) => ({
   },
   clearError() {
     set({ error: null });
+  },
+  dismissWorkspaceNotice() {
+    const { dump } = get();
+    if (dump) set({ dump: { ...dump, workspaceNotice: null } });
   },
 }));
 

@@ -110,7 +110,8 @@ public sealed record WorkerStatus(WorkerState State, string Architecture, int? P
 
 public sealed record PickedFile(string? Path);
 
-public sealed record DumpOpened(Dump.DumpMetadata Metadata, string WorkspacePath, bool CachedAnalysis, string? AnalysisError = null);
+/// <param name="WorkspaceNotice">What to tell the user about where this dump's pins and notes are saved, or null when all is well.</param>
+public sealed record DumpOpened(Dump.DumpMetadata Metadata, string WorkspacePath, bool CachedAnalysis, string? AnalysisError = null, string? WorkspaceNotice = null);
 
 /// <summary>The latest diagnosis for the open dump, or null before analysis has produced one.</summary>
 public sealed record AnalysisState(Diagnosis? Diagnosis, bool Running);
