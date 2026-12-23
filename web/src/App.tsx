@@ -10,6 +10,7 @@ import { Help } from './shell/Help';
 import { InspectorColumn } from './shell/InspectorColumn';
 import { cycleRegion, keyIntent } from './shell/keys';
 import { Palette } from './shell/Palette';
+import { PinNotice } from './shell/PinNotice';
 import { Rail } from './shell/Rail';
 import { StatusBar } from './shell/StatusBar';
 import { Titlebar } from './shell/Titlebar';
@@ -81,6 +82,7 @@ function Shell() {
     <div className="win">
       <Titlebar />
       <WorkspaceNotice />
+      <PinNotice />
       <div className="body">
         <Rail />
         <main className="main" id="main">
