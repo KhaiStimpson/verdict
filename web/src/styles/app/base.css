@@ -44,6 +44,10 @@ button {
 .workspace-notice {
   margin: 8px 12px;
 }
+/* Next to Dismiss, not halfway between it and the message. */
+.workspace-notice .copy-note {
+  margin-left: auto;
+}
 .workspace-notice span {
   overflow-wrap: anywhere;
 }

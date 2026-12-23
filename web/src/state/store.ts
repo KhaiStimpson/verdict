@@ -20,7 +20,7 @@ interface AppState {
   error: string | null;
   pins: Pin[];
   /** The pin or note that couldn't be saved. Apart from `error`, which reads as a failed analysis. */
-  pinError: { uri: string; message: string } | null;
+  pinError: { path: string; uri: string; message: string; note?: string } | null;
   inspector: InspectorState;
   paletteOpen: boolean;
   helpOpen: boolean;
@@ -73,7 +73,6 @@ export const useApp = create<AppState>((set, get) => ({
       diagnosis: null,
       progress: null,
       pins: [],
-      pinError: null,
     });
     navigate('analyzing');
     try {
@@ -109,7 +108,6 @@ export const useApp = create<AppState>((set, get) => ({
       error: null,
       progress: null,
       pins: [],
-      pinError: null,
       inspector: { history: [], index: -1, open: false },
     });
     navigate('home');

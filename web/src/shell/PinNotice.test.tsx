@@ -11,6 +11,11 @@ it('announces a pin that could not be saved, from an alert region that is there 
   state = { pinError: null };
   expect(renderToStaticMarkup(<PinNotice />)).toBe('<div role="alert"></div>');
 
-  state = { pinError: { uri: 'thread/1', message: 'Not saved: disk full' } };
-  expect(renderToStaticMarkup(<PinNotice />)).toMatch(/^<div role="alert">.*Not saved: disk full.*Dismiss/);
+  state = { pinError: { path: 'a.dmp', uri: 'thread/1', message: 'Not saved: disk full' } };
+  const html = renderToStaticMarkup(<PinNotice />);
+  expect(html).toMatch(/^<div role="alert">.*Not saved: disk full.*Dismiss/);
+  expect(html).not.toContain('Copy note');
+
+  state = { pinError: { path: 'a.dmp', uri: 'thread/1', message: 'Not saved: disk full', note: 'Ask billing' } };
+  expect(renderToStaticMarkup(<PinNotice />)).toContain('Copy note');
 });
