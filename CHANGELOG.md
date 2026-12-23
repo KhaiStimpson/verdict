@@ -4,6 +4,8 @@ All notable changes to Sagaro Verdict are recorded here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-24
+
 ### Changed
 
 - Numbers in MCP answers read the same whatever the machine's language settings.
@@ -61,6 +63,7 @@ The first public release of Sagaro Verdict (formerly Dump Debugger), a Windows a
 
 - Renamed from Dump Debugger to Sagaro Verdict. Settings and data moved to `%LOCALAPPDATA%\Sagaro\Verdict\`, and on first run the app copies over the MCP and symbol settings from Dump Debugger. Existing `<dump>.dumpdebugger/` workspaces keep working.
 
-[Unreleased]: https://github.com/KhaiStimpson/verdict/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/KhaiStimpson/verdict/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/KhaiStimpson/verdict/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/KhaiStimpson/verdict/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/KhaiStimpson/verdict/releases/tag/v0.1.0
