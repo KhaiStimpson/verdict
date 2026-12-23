@@ -317,10 +317,6 @@ dotnet_diagnostic.CA2213.severity = suggestion
 dotnet_diagnostic.CA1849.severity = suggestion
 dotnet_diagnostic.CA1031.severity = suggestion
 
-# Sagaro Rules: SR5030 runs only where a project switches it on. The other rules are errors in .sagaro/rules/, because
-# raising them here would raise their baselined findings too.
-dotnet_diagnostic.SR5030.severity = error
-
 [src/DumpDebugger.Tests/**.cs]
 # Tests own fixtures, sessions and streams that live for one test, so CA2000 is noise there.
 dotnet_diagnostic.CA2000.severity = none

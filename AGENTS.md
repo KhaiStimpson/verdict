@@ -47,10 +47,10 @@ After a UI change, also run `npm run gauge-check -- --axe <dump>` with the web a
 | SR5020 | `new HttpClient()` |
 | SR5030 | `Console.Write*`, in the host only |
 
-- **Where they are set:** `.sagaro/rules/` holds copies of the pack's rules with `severity: error`; compare them with the pack when you update it. A project's own `.sagaro/rules/` switches a rule on or off there. All but SR5030 are off in `DumpGen`, which writes bad code on purpose.
+- **Where they are set:** `WarningsAsErrors` in `Directory.Build.props` makes them errors, and wins over an `.editorconfig` severity of `none`. A project's own `.sagaro/rules/` switches a rule on or off there. All but SR5030 are off in `DumpGen`, which writes bad code on purpose.
 - **To allow one line,** put `#pragma warning disable SR5010 // the reason` before it and `restore` after it.
 - **The baseline,** `.sagaro/baseline/`, lists the violations that were there when the rules arrived, so they don't fail the build. It only shrinks: never add to it. After fixing one, run `baseline --all --update`. Moving or renaming the code around an entry makes it count as new.
-- **Don't raise these rules** in `.editorconfig` or with `WarningsAsErrors`: that raises the baselined ones too.
+- **The build decides, not the CLI:** the CLI reports these rules as warnings, so `check` exits 0 on a new violation. Don't use `-warnaserror` for them: an unchanged second build would then pass.
 
 ```bash
 dotnet tool restore && dotnet restore
