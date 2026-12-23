@@ -33,9 +33,6 @@ trim_trailing_whitespace = unset
 
 #### Formatting (IDE0055) ####
 
-# Cleanup: 69 places, 67 of them in HotThreadAnalyzer.cs.
-dotnet_diagnostic.IDE0055.severity = suggestion
-
 # Usings: System first, one block with no blank lines between groups, outside the namespace.
 dotnet_sort_system_directives_first = true
 dotnet_separate_import_directive_groups = false
@@ -283,6 +280,7 @@ dotnet_diagnostic.IDE0040.severity = error
 dotnet_diagnostic.IDE0041.severity = error
 dotnet_diagnostic.IDE0044.severity = error
 dotnet_diagnostic.IDE0054.severity = error
+dotnet_diagnostic.IDE0055.severity = error
 dotnet_diagnostic.IDE0056.severity = error
 dotnet_diagnostic.IDE0057.severity = error
 dotnet_diagnostic.IDE0059.severity = error

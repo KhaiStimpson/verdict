@@ -72,7 +72,7 @@ public static class AsyncStackWalker
             var frames = new List<string>();
             string? firstApp = null;
             var seen = new HashSet<ulong>();
-            for (var cur = leaf; seen.Add(cur) && frames.Count < MaxDepth; )
+            for (var cur = leaf; seen.Add(cur) && frames.Count < MaxDepth;)
             {
                 var method = MethodOf(pending[cur]);
                 frames.Add(method);

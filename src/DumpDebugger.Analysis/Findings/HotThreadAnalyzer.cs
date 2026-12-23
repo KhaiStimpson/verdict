@@ -105,86 +105,86 @@ public sealed class HotThreadAnalyzer : IFindingAnalyzer
         switch (pattern)
         {
             case HotPattern.Regex:
-            {
-                var (regex, input) = RegexOnStack(context.Runtime, first);
-                var confidence = hot ? Confidence.High : Confidence.Medium;
-                return new AnalyzerResult(new Finding(
-                    $"cpu.regex.{where}", Name, Severity.Warning, confidence,
-                    $"{Plural(n, "thread")} {are} burning CPU in a regular expression called from {Code(where)}",
-                    Join(regex is null ? null : $"Pattern {Code(Clip(regex, 120))}", input is null ? null : $"matching \"{Clip(input, 60)}\"", used),
-                    "A regular expression with a quantifier inside a quantifier (like `(a+)+`), or alternatives that overlap, can take exponential time on input that almost matches: before it gives up, the engine tries every way of dividing the text between the repeats. This is catastrophic backtracking. The thread stays at 100% CPU for minutes or hours, and input a user controls can trigger it on purpose.",
-                    [
-                        "Give the regex a timeout so bad input fails instead of spinning: `new Regex(pattern, options, TimeSpan.FromSeconds(1))`, or set the `REGEX_DEFAULT_MATCH_TIMEOUT` AppContext value for the whole app.",
-                        "Rewrite the pattern so repeats don't nest or overlap, or use `RegexOptions.NonBacktracking` (.NET 7 and later), which always runs in linear time.",
-                        input is null
-                            ? $"Open {chip}: the text being matched is among the objects on its stack."
-                            : $"Open {chip} to see the whole input. Text that matches right up to its last character is the worst case.",
-                    ],
-                    [Symptom.SlowCpu, Symptom.Hang],
-                    evidence,
-                    Scores.For(Severity.Warning, confidence, magnitude)),
-                    VerdictHeadline: $"{Sentence(Plural(n, "thread"))} {are} stuck at full CPU in a regular expression called from {where}.",
-                    VerdictBody: (regex is null ? "" : $"The pattern {Code(Clip(regex, 120))} {(hot ? "is" : "looks like it is")} backtracking catastrophically on its input. ")
-                                 + "Until the match gives up, each thread keeps a core busy and whatever it was serving never finishes.");
-            }
+                {
+                    var (regex, input) = RegexOnStack(context.Runtime, first);
+                    var confidence = hot ? Confidence.High : Confidence.Medium;
+                    return new AnalyzerResult(new Finding(
+                        $"cpu.regex.{where}", Name, Severity.Warning, confidence,
+                        $"{Plural(n, "thread")} {are} burning CPU in a regular expression called from {Code(where)}",
+                        Join(regex is null ? null : $"Pattern {Code(Clip(regex, 120))}", input is null ? null : $"matching \"{Clip(input, 60)}\"", used),
+                        "A regular expression with a quantifier inside a quantifier (like `(a+)+`), or alternatives that overlap, can take exponential time on input that almost matches: before it gives up, the engine tries every way of dividing the text between the repeats. This is catastrophic backtracking. The thread stays at 100% CPU for minutes or hours, and input a user controls can trigger it on purpose.",
+                        [
+                            "Give the regex a timeout so bad input fails instead of spinning: `new Regex(pattern, options, TimeSpan.FromSeconds(1))`, or set the `REGEX_DEFAULT_MATCH_TIMEOUT` AppContext value for the whole app.",
+                            "Rewrite the pattern so repeats don't nest or overlap, or use `RegexOptions.NonBacktracking` (.NET 7 and later), which always runs in linear time.",
+                            input is null
+                                ? $"Open {chip}: the text being matched is among the objects on its stack."
+                                : $"Open {chip} to see the whole input. Text that matches right up to its last character is the worst case.",
+                        ],
+                        [Symptom.SlowCpu, Symptom.Hang],
+                        evidence,
+                        Scores.For(Severity.Warning, confidence, magnitude)),
+                        VerdictHeadline: $"{Sentence(Plural(n, "thread"))} {are} stuck at full CPU in a regular expression called from {where}.",
+                        VerdictBody: (regex is null ? "" : $"The pattern {Code(Clip(regex, 120))} {(hot ? "is" : "looks like it is")} backtracking catastrophically on its input. ")
+                                     + "Until the match gives up, each thread keeps a core busy and whatever it was serving never finishes.");
+                }
 
             case HotPattern.Dictionary:
-            {
-                var legacy = context.Metadata.PrimaryRuntime()?.Family == RuntimeFamily.NetFramework;
-                return new AnalyzerResult(new Finding(
-                    $"cpu.dictionary.{where}", Name, Severity.Warning, Confidence.Medium,
-                    $"{Plural(n, "thread")} {are} burning CPU inside a `Dictionary` or `HashSet` used by {Code(where)}",
-                    Join($"In {Code(TopFrame(first))}", used),
-                    "`Dictionary` and `HashSet` aren't thread-safe. When two threads write to the same instance at once, its internal chains can end up pointing back at themselves, and every later lookup that lands on such a chain goes round forever at 100% CPU. "
-                    + (legacy
-                        ? ".NET Framework never notices: the thread spins until the process is restarted."
-                        : "Modern .NET detects this and throws `InvalidOperationException` instead, so here it is more likely a huge collection, or keys whose `GetHashCode` collides so lookups walk a very long chain."),
-                    [
-                        $"Find every place the collection in {Code(where)} is written. If more than one thread can get there, guard it with a `lock` or switch to `ConcurrentDictionary`.",
-                        legacy ? "Restart the process to recover now: a corrupted dictionary doesn't heal." : "Check the key type's `GetHashCode` and `Equals`: a constant or poorly spread hash turns every lookup into a scan.",
-                        $"Open {chip}: the collection is among the objects on its stack, so its size and owner can be read there.",
-                    ],
-                    [Symptom.SlowCpu, Symptom.Hang],
-                    evidence,
-                    Scores.For(Severity.Warning, Confidence.Medium, magnitude)));
-            }
+                {
+                    var legacy = context.Metadata.PrimaryRuntime()?.Family == RuntimeFamily.NetFramework;
+                    return new AnalyzerResult(new Finding(
+                        $"cpu.dictionary.{where}", Name, Severity.Warning, Confidence.Medium,
+                        $"{Plural(n, "thread")} {are} burning CPU inside a `Dictionary` or `HashSet` used by {Code(where)}",
+                        Join($"In {Code(TopFrame(first))}", used),
+                        "`Dictionary` and `HashSet` aren't thread-safe. When two threads write to the same instance at once, its internal chains can end up pointing back at themselves, and every later lookup that lands on such a chain goes round forever at 100% CPU. "
+                        + (legacy
+                            ? ".NET Framework never notices: the thread spins until the process is restarted."
+                            : "Modern .NET detects this and throws `InvalidOperationException` instead, so here it is more likely a huge collection, or keys whose `GetHashCode` collides so lookups walk a very long chain."),
+                        [
+                            $"Find every place the collection in {Code(where)} is written. If more than one thread can get there, guard it with a `lock` or switch to `ConcurrentDictionary`.",
+                            legacy ? "Restart the process to recover now: a corrupted dictionary doesn't heal." : "Check the key type's `GetHashCode` and `Equals`: a constant or poorly spread hash turns every lookup into a scan.",
+                            $"Open {chip}: the collection is among the objects on its stack, so its size and owner can be read there.",
+                        ],
+                        [Symptom.SlowCpu, Symptom.Hang],
+                        evidence,
+                        Scores.For(Severity.Warning, Confidence.Medium, magnitude)));
+                }
 
             case HotPattern.Spin:
-            {
-                var confidence = hot ? Confidence.High : Confidence.Medium;
-                return new AnalyzerResult(new Finding(
-                    $"cpu.spin.{where}", Name, Severity.Warning, confidence,
-                    $"{Plural(n, "thread")} {are} spin-waiting in {Code(where)}",
-                    Join($"In {Code(TopFrame(first))}", used),
-                    "A spin-wait keeps the CPU busy while it checks a condition over and over. That is cheaper than blocking when the wait lasts nanoseconds. When the condition takes long, or never comes, each spinning thread burns a whole core doing nothing.",
-                    [
-                        $"Find what {Code(where)} is waiting for and why it hasn't happened.",
-                        "Replace the spin with a wait that sleeps: `SemaphoreSlim`, `ManualResetEventSlim`, or a `TaskCompletionSource` the other side completes.",
-                        "If the spin is a `SpinLock`, never hold it across anything slow (I/O, allocation, another lock).",
-                    ],
-                    [Symptom.SlowCpu, Symptom.Hang],
-                    evidence,
-                    Scores.For(Severity.Warning, confidence, magnitude)));
-            }
+                {
+                    var confidence = hot ? Confidence.High : Confidence.Medium;
+                    return new AnalyzerResult(new Finding(
+                        $"cpu.spin.{where}", Name, Severity.Warning, confidence,
+                        $"{Plural(n, "thread")} {are} spin-waiting in {Code(where)}",
+                        Join($"In {Code(TopFrame(first))}", used),
+                        "A spin-wait keeps the CPU busy while it checks a condition over and over. That is cheaper than blocking when the wait lasts nanoseconds. When the condition takes long, or never comes, each spinning thread burns a whole core doing nothing.",
+                        [
+                            $"Find what {Code(where)} is waiting for and why it hasn't happened.",
+                            "Replace the spin with a wait that sleeps: `SemaphoreSlim`, `ManualResetEventSlim`, or a `TaskCompletionSource` the other side completes.",
+                            "If the spin is a `SpinLock`, never hold it across anything slow (I/O, allocation, another lock).",
+                        ],
+                        [Symptom.SlowCpu, Symptom.Hang],
+                        evidence,
+                        Scores.For(Severity.Warning, confidence, magnitude)));
+                }
 
             default:
-            {
-                var severity = threads[0].Cpu >= LongCpu ? Severity.Warning : Severity.Info;
-                return new AnalyzerResult(new Finding(
-                    $"cpu.busy.{where}", Name, severity, Confidence.Medium,
-                    $"{Plural(n, "thread")} {(n == 1 ? "has" : "have")} been running {Code(where)} flat out",
-                    Join(used, "still running when the dump was taken"),
-                    "The operating system records how much CPU each thread has used since it started. " + (n == 1 ? "This thread has" : "These threads have")
-                    + " spent most of that time executing rather than waiting, and " + (n == 1 ? "was" : "were") + " still running application code at the moment of the dump: this is where the CPU goes. It can be legitimate work, such as a batch job, or a loop that never ends.",
-                    [
-                        $"Open {chip}: the top frame is where it was at that instant, and the loop is in one of the first application frames.",
-                        "Take a second dump a few seconds later. The same method with more CPU used means the loop isn't finishing.",
-                        "If the work is legitimate but starves everything else, limit how many threads do it at once or run it at a lower priority.",
-                    ],
-                    [Symptom.SlowCpu],
-                    evidence,
-                    Scores.For(severity, Confidence.Medium, magnitude)));
-            }
+                {
+                    var severity = threads[0].Cpu >= LongCpu ? Severity.Warning : Severity.Info;
+                    return new AnalyzerResult(new Finding(
+                        $"cpu.busy.{where}", Name, severity, Confidence.Medium,
+                        $"{Plural(n, "thread")} {(n == 1 ? "has" : "have")} been running {Code(where)} flat out",
+                        Join(used, "still running when the dump was taken"),
+                        "The operating system records how much CPU each thread has used since it started. " + (n == 1 ? "This thread has" : "These threads have")
+                        + " spent most of that time executing rather than waiting, and " + (n == 1 ? "was" : "were") + " still running application code at the moment of the dump: this is where the CPU goes. It can be legitimate work, such as a batch job, or a loop that never ends.",
+                        [
+                            $"Open {chip}: the top frame is where it was at that instant, and the loop is in one of the first application frames.",
+                            "Take a second dump a few seconds later. The same method with more CPU used means the loop isn't finishing.",
+                            "If the work is legitimate but starves everything else, limit how many threads do it at once or run it at a lower priority.",
+                        ],
+                        [Symptom.SlowCpu],
+                        evidence,
+                        Scores.For(severity, Confidence.Medium, magnitude)));
+                }
         }
     }
 

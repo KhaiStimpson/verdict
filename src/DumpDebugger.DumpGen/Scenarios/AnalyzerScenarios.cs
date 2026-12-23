@@ -96,7 +96,8 @@ public static class FinalizerScenario
             {
                 Thread.Sleep(Timeout.Infinite);
             }
-        }) { IsBackground = true, Name = "PoolMaintenance" };
+        })
+        { IsBackground = true, Name = "PoolMaintenance" };
         holder.Start();
         Thread.Sleep(200);
 
