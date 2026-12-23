@@ -369,7 +369,9 @@ public sealed class DumpSession : IAsyncDisposable
         }
 
         _disposed = true;
+#pragma warning disable CA1849 // The callbacks only end the call and queue its cancel message, which has to go out before the pipe closes.
         _analysisCts?.Cancel();
+#pragma warning restore CA1849
         await Worker.DisposeAsync().ConfigureAwait(false);
         await NotifyAsync("worker.status", new WorkerStatus(WorkerState.Exited, Worker.Architecture.ToString(), null, null)).ConfigureAwait(false);
     }

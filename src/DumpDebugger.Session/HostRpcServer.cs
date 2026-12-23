@@ -95,7 +95,9 @@ public sealed partial class HostRpcServer : IAsyncDisposable
             CancelParams? cancel = ContractJson.FromElement<CancelParams>(message.Params);
             if (cancel is not null && _inflight.TryGetValue(cancel.Id, out CancellationTokenSource? cts))
             {
+#pragma warning disable CA1849 // The callbacks are short, and they have to run before the page's next message.
                 cts.Cancel();
+#pragma warning restore CA1849
             }
 
             return;
@@ -437,7 +439,9 @@ public sealed partial class HostRpcServer : IAsyncDisposable
     {
         foreach (CancellationTokenSource cts in _inflight.Values)
         {
+#pragma warning disable CA1849 // The callbacks are short, and every request has to be cancelled before the dump closes.
             cts.Cancel();
+#pragma warning restore CA1849
         }
 
         await CloseDumpAsync().ConfigureAwait(false);

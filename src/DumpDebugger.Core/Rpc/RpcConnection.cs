@@ -242,7 +242,9 @@ public sealed class RpcConnection : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+#pragma warning disable CA1849 // Reads, writes and handlers have to be cancelled before the stream closes, without waiting for a free thread.
         _lifetime.Cancel();
+#pragma warning restore CA1849
         try
         {
             await _stream.DisposeAsync().ConfigureAwait(false);

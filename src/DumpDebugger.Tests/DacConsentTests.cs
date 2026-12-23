@@ -60,7 +60,7 @@ public class DacConsentTests
         {
             Assert.False(online);
             return Task.FromResult(Metadata(Runtime(false)));
-        }, (_, _) => { cts.Cancel(); return Task.FromResult(consent); }, cts.Token));
+        }, async (_, _) => { await cts.CancelAsync(); return consent; }, cts.Token));
     }
 
     [Fact]
