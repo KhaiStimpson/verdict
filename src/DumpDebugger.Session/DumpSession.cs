@@ -78,7 +78,9 @@ public sealed class DumpSession : IAsyncDisposable
         await Send(hooks, "dump.progress", new ProgressNotification("Starting worker", 0.02, path)).ConfigureAwait(false);
 
         DumpSession? session = null;
+#pragma warning disable CA2000 // The session on the next line owns the worker, and disposes it if opening fails.
         WorkerSession worker = await WorkerSession.StartAsync(path, (method, payload) => session?.RelayWorkerNotification(method, payload), ct).ConfigureAwait(false);
+#pragma warning restore CA2000
         session = new DumpSession(worker, hooks);
         try
         {

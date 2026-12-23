@@ -308,7 +308,6 @@ public sealed class SourceLocator : IDisposable
             stream.Position = 0;
             if (read < 4 || magic[0] != (byte)'B' || magic[1] != (byte)'S' || magic[2] != (byte)'J' || magic[3] != (byte)'B')
             {
-                stream.Dispose();
                 return new Pdb(SymbolState.Unsupported, path, null, null,
                     "This is a Windows (native-format) PDB. Rebuild with <DebugType>portable</DebugType> or <DebugType>embedded</DebugType> to get line numbers.");
             }
@@ -319,8 +318,11 @@ public sealed class SourceLocator : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BadImageFormatException)
         {
-            stream?.Dispose();
             return null;
+        }
+        finally
+        {
+            stream?.Dispose();
         }
     }
 
@@ -367,6 +369,11 @@ public sealed class SourceLocator : IDisposable
         {
             provider.Dispose();
             return new Pdb(SymbolState.Unsupported, path, null, null, "The PDB is damaged or isn't a portable PDB.");
+        }
+        catch
+        {
+            provider.Dispose(); // It holds the file open, and the caller never gets it.
+            throw;
         }
     }
 
