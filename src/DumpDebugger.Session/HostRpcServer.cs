@@ -95,9 +95,7 @@ public sealed partial class HostRpcServer : IAsyncDisposable
             CancelParams? cancel = ContractJson.FromElement<CancelParams>(message.Params);
             if (cancel is not null && _inflight.TryGetValue(cancel.Id, out CancellationTokenSource? cts))
             {
-#pragma warning disable CA1849 // The callbacks are short, and they have to run before the page's next message.
-                cts.Cancel();
-#pragma warning restore CA1849
+                Cancel(cts);
             }
 
             return;
@@ -437,15 +435,31 @@ public sealed partial class HostRpcServer : IAsyncDisposable
         ContractJson.FromElement<T>(element)
         ?? throw new RpcException(new RpcError(RpcError.InvalidParams, $"Expected {typeof(T).Name} params."));
 
+    /// <summary>Not CancelAsync: the callbacks are short, and have to run before the page's next message and before the dump closes.</summary>
+    private static void Cancel(CancellationTokenSource request)
+    {
+        try
+        {
+            request.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // It finished just now; there is nothing left to cancel.
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
-        foreach (CancellationTokenSource cts in _inflight.Values)
+        try
         {
-#pragma warning disable CA1849 // The callbacks are short, and every request has to be cancelled before the dump closes.
-            cts.Cancel();
-#pragma warning restore CA1849
+            foreach (CancellationTokenSource cts in _inflight.Values)
+            {
+                Cancel(cts);
+            }
         }
-
-        await CloseDumpAsync().ConfigureAwait(false);
+        finally
+        {
+            await CloseDumpAsync().ConfigureAwait(false);
+        }
     }
 }
