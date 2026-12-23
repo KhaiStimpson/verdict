@@ -156,7 +156,7 @@ The old `%LOCALAPPDATA%\DumpDebugger` folder is neither moved nor deleted. Once 
 
 ## Run locally
 
-Requires Windows, the .NET 10 SDK, Node 20+, and the WebView2 runtime (part of Windows 11).
+Requires Windows, the .NET 10 SDK version in [global.json](global.json) or a later .NET 10 one, Node 20+, and the WebView2 runtime (part of Windows 11).
 
 `./run.ps1` does all of the steps below, skipping the web build when nothing changed, and starts the app: `./run.ps1 fixtures/deadlock.dmp` opens a dump, `./run.ps1 -Dev` runs the UI with hot reload, `./run.ps1 -NoBuild` starts the last build. The manual steps:
 

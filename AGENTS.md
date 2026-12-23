@@ -62,6 +62,8 @@ dotnet sagaro-rules baseline status   # should say there are none
 
 Every warning fails the build, Microsoft's recommended analyzers included. A new security advisory for a package is a warning too (NU1901 to NU1904), so it stops the build until the package is updated. Package versions live only in `Directory.Packages.props`.
 
+`global.json` sets the .NET SDK for local builds, CI and releases: that version or a later .NET 10 one, never .NET 11. A new SDK can bring new analyzer rules, so change it in its own PR.
+
 ## UI rules
 
 The UI uses the Gauge design system `6189364`, vendored in `web/src/styles/gauge/`. Never edit those files. App CSS lives in `web/src/styles/app/`, one file per view, and uses `var(--gauge-*)` tokens and the kit's `g-` classes only; no literal colours. Follow DESIGN.md, COMPONENTS.md and PLATFORMS.md in `KhaiStimpson/gauge-design-kit` (on Khai's machine, `C:\Dev\repos\gauge-design-kit`) and the Sagaro app standard.
