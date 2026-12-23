@@ -79,6 +79,9 @@
   <ItemGroup>
     <Content Include="$(WebDist)\**\*" Link="web\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="$(DumpGenDir)\**\*" Exclude="$(DumpGenDir)\**\*.dmp" Link="Tools\DumpGen\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The generator's translated SqlClient messages are bundled as they are. Left out of the app's own resource index,
+         which would take their language folders for translations of the app and warn that none is neutral (PRI263). -->
+    <_AppxLayoutAssetPackageFiles Include="$([System.IO.Path]::GetFullPath('$(DumpGenDir)'))\**\*.resources.dll" />
   </ItemGroup>
 
   <Import Project="..\..\build\PeFlags.targets" />
