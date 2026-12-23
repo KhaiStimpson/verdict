@@ -313,11 +313,12 @@ dotnet_diagnostic.CA1852.severity = none
 dotnet_diagnostic.CA1849.severity = error
 dotnet_diagnostic.CA2000.severity = error
 
-# Disposal and catch-all handlers.
-# Cleanup, but every place left needs a decision rather than a mechanical fix:
-# - CA2213: 11. 7 semaphores a late call may still be using, 2 cancellation sources, and 2 fields another method closes.
-# - CA1031: 39. Best-effort reads of dumps and saved files, and the RPC and UI boundaries.
+# Fields a type doesn't dispose. It stays a suggestion because every report is a false alarm (11): 7 semaphores a late
+# call may still be using, 2 cancellation sources, and 2 fields another method closes.
 dotnet_diagnostic.CA2213.severity = suggestion
+
+# Cleanup: catch-all handlers.
+# - CA1031: 39. Best-effort reads of dumps and saved files, and the RPC and UI boundaries.
 dotnet_diagnostic.CA1031.severity = suggestion
 
 # Recommended rules that need a decision (AnalysisLevel in Directory.Build.props turns them on):
