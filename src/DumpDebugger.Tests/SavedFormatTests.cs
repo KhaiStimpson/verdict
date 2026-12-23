@@ -41,13 +41,13 @@ public class SavedFormatTests
     }
 
     [Fact]
-    public void The_sections_are_written_under_the_names_they_are_read_from()
+    public async Task The_sections_are_written_under_the_names_they_are_read_from()
     {
         using var dir = new TempDirectory();
         var file = Path.Combine(dir.Path, "settings.json");
         new SettingsStore(file).Load();
-        new SymbolSettingsStore(file).Save(new SymbolSettings(["C:\\pdbs"], ["C:\\src"]));
-        new McpSettingsStore(file).Save(new McpSettings(true, McpSettings.DefaultPort, false, "tok"));
+        await new SymbolSettingsStore(file).SaveAsync(new SymbolSettings(["C:\\pdbs"], ["C:\\src"]));
+        await new McpSettingsStore(file).SaveAsync(new McpSettings(true, McpSettings.DefaultPort, false, "tok"));
 
         var saved = JsonNode.Parse(File.ReadAllText(file))!;
         AssertContains(JsonNode.Parse("""{"SymbolPaths":["C:\\pdbs"],"SourcePaths":["C:\\src"]}""")!, saved["Symbols"], "Symbols");

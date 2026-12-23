@@ -23,21 +23,20 @@ public sealed class LoadedDump : IDisposable
 public static class DumpLoader
 {
     /// <summary>Opens with the app DAC cache, and the Microsoft symbol server only when <paramref name="allowSymbolServer"/> (user consent).</summary>
-    public static LoadedDump Load(string dumpPath, bool allowSymbolServer = false, Action<string, string>? progress = null, CancellationToken ct = default)
+    public static Task<LoadedDump> LoadAsync(string dumpPath, bool allowSymbolServer = false, Func<string, string, Task>? progress = null, CancellationToken ct = default)
     {
-        using var downloader = allowSymbolServer ? new DacDownloader(DacDownloader.MicrosoftSymbolServer, DacDownloader.DefaultTimeout) : null;
-        return Load(dumpPath, new DacLookup(DacCache.GetCacheDirectory(), downloader, progress), ct);
+        var downloader = allowSymbolServer ? new DacDownloader(DacDownloader.MicrosoftSymbolServer, DacDownloader.DefaultTimeout) : null;
+        return LoadAsync(dumpPath, new DacLookup(DacCache.GetCacheDirectory(), downloader, progress), ct);
     }
 
-    public static LoadedDump Load(string dumpPath, DacLookup lookup, CancellationToken ct = default)
+    public static async Task<LoadedDump> LoadAsync(string dumpPath, DacLookup lookup, CancellationToken ct = default)
     {
-        var progress = lookup.Progress;
         var options = DacResolver.BuildOptions(lookup.CacheDirectory);
-        progress?.Invoke("Opening dump", $"Symbols: {(lookup.Downloader is { } d ? $"{d.Server.Host} allowed" : "offline only")}; cache: {lookup.CacheDirectory}");
+        await lookup.ReportAsync("Opening dump", $"Symbols: {(lookup.Downloader is { } d ? $"{d.Server.Host} allowed" : "offline only")}; cache: {lookup.CacheDirectory}").ConfigureAwait(false);
         var dataTarget = DataTarget.LoadDump(dumpPath, options);
         try
         {
-            return Describe(dumpPath, dataTarget, lookup, ct);
+            return await DescribeAsync(dumpPath, dataTarget, lookup, ct).ConfigureAwait(false);
         }
         catch
         {
@@ -46,22 +45,21 @@ public static class DumpLoader
         }
     }
 
-    private static LoadedDump Describe(string dumpPath, DataTarget dataTarget, DacLookup lookup, CancellationToken ct)
+    private static async Task<LoadedDump> DescribeAsync(string dumpPath, DataTarget dataTarget, DacLookup lookup, CancellationToken ct)
     {
-        var progress = lookup.Progress;
         var architecture = MapArchitecture(dataTarget.DataReader.Architecture);
         var found = new List<(RuntimeInfo Info, ClrRuntime? Runtime)>();
 
         foreach (var clrInfo in dataTarget.ClrVersions)
         {
             var label = $"{clrInfo.Flavor} {ProductVersion(clrInfo)} (build {clrInfo.Version})";
-            progress?.Invoke("Resolving DAC", label);
-            var resolution = DacResolver.TryCreateRuntime(clrInfo, lookup, ct);
+            await lookup.ReportAsync("Resolving DAC", label).ConfigureAwait(false);
+            var resolution = await DacResolver.TryCreateRuntimeAsync(clrInfo, lookup, ct).ConfigureAwait(false);
             var threads = resolution.Runtime is { } runtime ? CountThreads(runtime) : (int?)null;
-            progress?.Invoke(resolution.Runtime is not null ? "Runtime loaded" : "DAC resolution failed",
+            await lookup.ReportAsync(resolution.Runtime is not null ? "Runtime loaded" : "DAC resolution failed",
                 resolution.Runtime is not null
                     ? $"{label}: {resolution.Tier} DAC {resolution.DacPath}; {threads} managed threads"
-                    : $"{label}: {resolution.Error?.Message}");
+                    : $"{label}: {resolution.Error?.Message}").ConfigureAwait(false);
             var family = clrInfo.Flavor == ClrFlavor.Desktop ? RuntimeFamily.NetFramework : RuntimeFamily.NetCore;
 
             found.Add((new RuntimeInfo(
@@ -82,7 +80,7 @@ public static class DumpLoader
         var runtimes = ordered.Where(f => f.Runtime is not null).Select(f => f.Runtime!).ToList();
         if (primary >= 0)
         {
-            progress?.Invoke("Primary runtime", $"{runtimeInfos[0].Family} {runtimeInfos[0].ProductVersion} ({runtimeInfos[0].ManagedThreadCount} managed threads)");
+            await lookup.ReportAsync("Primary runtime", $"{runtimeInfos[0].Family} {runtimeInfos[0].ProductVersion} ({runtimeInfos[0].ManagedThreadCount} managed threads)").ConfigureAwait(false);
         }
 
         var header = MinidumpHeader.Read(dumpPath);

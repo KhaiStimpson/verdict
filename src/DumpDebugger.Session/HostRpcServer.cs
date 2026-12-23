@@ -25,11 +25,13 @@ public interface IHostPlatform
 /// <param name="SymbolSettingsFile">Where symbol settings are kept; the per-user file when null (tests point it elsewhere).</param>
 /// <param name="SettingsFile">The settings.json to use; the per-user file when null (tests point it elsewhere).</param>
 /// <param name="WebViewVersion">The WebView2 runtime version, for About's "Copy version info".</param>
+/// <param name="Clock">Dates pins and recents; the system clock when null.</param>
 public sealed record HostRpcServerOptions(
     string? StartupDumpPath = null,
     string? SymbolSettingsFile = null,
     string? SettingsFile = null,
-    string? WebViewVersion = null);
+    string? WebViewVersion = null,
+    TimeProvider? Clock = null);
 
 /// <summary>
 /// The host end of the WebView2 bridge. Each message from the web app is routed by
@@ -44,7 +46,8 @@ public sealed partial class HostRpcServer : IAsyncDisposable
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _inflight = new();
     private readonly SemaphoreSlim _sessionGate = new(1, 1);
     private readonly HostRpcServerOptions _options;
-    private readonly RecentsStore _recents = new();
+    private readonly TimeProvider _clock;
+    private readonly RecentsStore _recents;
     private DumpSession? _dump;
 
     public HostRpcServer(IHostPlatform platform, Func<string, Task> sendToWeb, HostRpcServerOptions? options = null)
@@ -52,6 +55,8 @@ public sealed partial class HostRpcServer : IAsyncDisposable
         _platform = platform;
         _sendToWeb = sendToWeb;
         _options = options ?? new HostRpcServerOptions();
+        _clock = _options.Clock ?? TimeProvider.System;
+        _recents = new RecentsStore(clock: _clock);
         _symbols = new SymbolSettingsStore(_options.SymbolSettingsFile);
         _settings = _options.SettingsFile is { } file ? new SettingsStore(file) : SettingsStore.Default;
     }
@@ -188,7 +193,7 @@ public sealed partial class HostRpcServer : IAsyncDisposable
 
             case "settings.set":
                 {
-                    var saved = _settings.Update(Params<SettingsPatch>(@params));
+                    var saved = await _settings.UpdateAsync(Params<SettingsPatch>(@params)).ConfigureAwait(false);
                     SettingsChanged?.Invoke(saved);
                     return ContractJson.ToElement(saved);
                 }
@@ -305,7 +310,7 @@ public sealed partial class HostRpcServer : IAsyncDisposable
 
             case "symbols.set":
                 {
-                    var saved = _symbols.Save(Params<SymbolSettings>(@params));
+                    var saved = await _symbols.SaveAsync(Params<SymbolSettings>(@params)).ConfigureAwait(false);
                     if (_dump is { } dump)
                     {
                         try

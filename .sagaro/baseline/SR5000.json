@@ -1,8 +1,0 @@
-{
-  "ruleId": "SR5000",
-  "entries": [
-    { "file": "src/DumpDebugger.Analysis/AnalysisPipeline.cs", "fingerprint": "9c74b6c20c64859b7c6f603a6dddc0dc", "snippet": "DateTimeOffset.UtcNow" },
-    { "file": "src/DumpDebugger.Session/HostRpcServer.Pins.cs", "fingerprint": "3215c9638692e2090db3b70fe5907d67", "snippet": "DateTimeOffset.UtcNow" },
-    { "file": "src/DumpDebugger.Session/RecentsStore.cs", "fingerprint": "7c32b930a3d6a173a171817722d08a1d", "snippet": "DateTimeOffset.UtcNow" }
-  ]
-}

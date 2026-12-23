@@ -37,12 +37,12 @@ public sealed class WorkerHandlers : IDisposable
                     // Release the previous DataTarget first: an x86 worker can't afford two views of a multi-GB dump.
                     _index?.Dispose();
                     _index = null;
-                    var index = await Task.Run(() => DumpIndex.Open(request.Path, request.AllowSymbolServer, (stage, detail) =>
+                    var index = await Task.Run(() => DumpIndex.OpenAsync(request.Path, request.AllowSymbolServer, async (stage, detail) =>
                     {
                         if (stage == "Downloading DAC")
-                            context.NotifyAsync("dump.progress", new ProgressNotification("Downloading matching DACs", 0.12, detail)).GetAwaiter().GetResult();
-                        context.NotifyAsync("debug.event", new DebugNotification("worker", stage, detail,
-                            stage is "DAC resolution failed" or "DAC candidate failed" or "DAC cache entry rejected")).GetAwaiter().GetResult();
+                            await context.NotifyAsync("dump.progress", new ProgressNotification("Downloading matching DACs", 0.12, detail));
+                        await context.NotifyAsync("debug.event", new DebugNotification("worker", stage, detail,
+                            stage is "DAC resolution failed" or "DAC candidate failed" or "DAC cache entry rejected"));
                     }, ct, new SymbolSettings(request.SymbolPaths ?? [], request.SourcePaths ?? [])), ct);
                     _index = index;
                     return ContractJson.ToElement(index.Loaded.Metadata);

@@ -110,6 +110,16 @@ public class SessionRobustnessTests
     }
 
     [Fact]
+    public void Recents_say_when_a_dump_was_opened()
+    {
+        using var dir = new TempDirectory();
+        var opened = new DateTimeOffset(2026, 3, 4, 5, 6, 7, TimeSpan.Zero);
+        var store = new RecentsStore(Path.Combine(dir.Path, "recents.json"), new FixedClock(opened));
+        store.Touch(new DumpMetadata(Path.Combine(dir.Path, "a.dmp"), 1, DumpArchitecture.X64, true, false, null, "app.exe", 1, [], 0, 0), null);
+        Assert.Equal(opened, Assert.Single(store.List()).OpenedAt);
+    }
+
+    [Fact]
     public async Task Closing_every_agent_dump_also_closes_one_that_is_still_opening()
     {
         var dump = await FixtureDumps.GetAsync("deadlock");

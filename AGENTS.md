@@ -49,14 +49,13 @@ After a UI change, also run `npm run gauge-check -- --axe <dump>` with the web a
 
 - **Where they are set:** `WarningsAsErrors` in `Directory.Build.props` makes them errors, and wins over an `.editorconfig` severity of `none`. A project's own `.sagaro/rules/` switches a rule on or off there. All but SR5030 are off in `DumpGen`, which writes bad code on purpose.
 - **To allow one line,** put `#pragma warning disable SR5010 // the reason` before it and `restore` after it.
-- **The baseline,** `.sagaro/baseline/`, lists the violations that were there when the rules arrived, so they don't fail the build. It only shrinks: never add to it. After fixing one, run `baseline --all --update`. Moving or renaming the code around an entry makes it count as new.
+- **There is no baseline.** The violations that were there when the rules arrived are fixed. Don't record a new one: fix the code, or allow the one line.
 - **The build decides, not the CLI:** the CLI reports these rules as warnings, so `check` exits 0 on a new violation. Don't use `-warnaserror` for them: an unchanged second build would then pass.
 
 ```bash
 dotnet tool restore && dotnet restore
-dotnet sagaro-rules check                     # findings, without the baselined ones
-dotnet sagaro-rules baseline status           # what is left to fix
-dotnet sagaro-rules baseline --all --update   # drop fixed entries
+dotnet sagaro-rules check             # findings
+dotnet sagaro-rules baseline status   # should say there are none
 ```
 
 `.editorconfig` holds the shared Sagaro style. Its "Enforced in the build" rules fail the build; the ones marked "Cleanup" are suggestions until the code follows them. Don't reformat code you aren't changing.

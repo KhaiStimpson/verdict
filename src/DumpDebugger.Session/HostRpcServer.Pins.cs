@@ -15,7 +15,7 @@ public sealed partial class HostRpcServer
         var workspace = RequireWorkspace();
         var pins = ReadPins(workspace);
         var i = pins.FindIndex(p => p.Uri == EntityUri.Canonical(upsert.Uri));
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
         var pin = new Pin(EntityUri.Canonical(upsert.Uri), upsert.Kind, upsert.Label, upsert.Note ?? (i >= 0 ? pins[i].Note : ""), i >= 0 ? pins[i].CreatedAt : now, now);
         if (i >= 0)
         {

@@ -1,6 +1,0 @@
-{
-  "ruleId": "SR5020",
-  "entries": [
-    { "file": "src/DumpDebugger.Analysis/Dac/DacDownloader.cs", "fingerprint": "0d7bb4ac5790c7eab027dd7924b26531", "snippet": "new HttpClient(handler ?? new HttpClientHandler()) { Timeout = Timeout.InfiniteTimeSpan }" }
-  ]
-}

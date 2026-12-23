@@ -51,20 +51,25 @@ public sealed class McpSettingsStore(string? filePath = null)
         return fresh;
     }
 
-    /// <summary>Loading happens as the app starts, so a file that can't be written costs only this session's token.</summary>
+    /// <summary>
+    /// Loading happens as the app starts, so it doesn't wait for a busy file: one that can't be
+    /// written costs only this session's token.
+    /// </summary>
     private void TrySave(McpSettings settings)
     {
         try
         {
-            Save(settings);
+            _file.WriteSection(Section, ToStored(settings));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
         }
     }
 
-    public void Save(McpSettings settings) =>
-        _file.WriteSection(Section, new Stored(settings.Enabled, settings.Port, settings.AllowDacDownload, Protect(settings.Token)));
+    public Task SaveAsync(McpSettings settings) => _file.WriteSectionAsync(Section, ToStored(settings));
+
+    private static Stored ToStored(McpSettings settings) =>
+        new(settings.Enabled, settings.Port, settings.AllowDacDownload, Protect(settings.Token));
 
     public static bool ValidPort(int port) => port is >= 1024 and <= 65535;
 
