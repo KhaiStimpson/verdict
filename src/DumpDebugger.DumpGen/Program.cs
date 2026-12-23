@@ -55,19 +55,33 @@ if (crash)
     psi.Environment["DOTNET_DbgEnableMiniDump"] = "1";
     psi.Environment["DOTNET_DbgMiniDumpType"] = "4";
     psi.Environment["DOTNET_DbgMiniDumpName"] = outputPath;
+    psi.Environment["DOTNET_CreateDumpDiagnostics"] = "1"; // createdump then says what it does, for the message below
+    psi.RedirectStandardError = true;
 }
 
 using Process victim = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start victim process.");
 if (crash)
 {
+    Task<string> output = victim.StandardOutput.ReadToEndAsync();
+    Task<string> errors = victim.StandardError.ReadToEndAsync();
+    Stopwatch ran = Stopwatch.StartNew();
     await victim.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(90));
+    ran.Stop();
     for (int i = 0; i < 100 && !File.Exists(outputPath); i++)
     {
         await Task.Delay(100);
     }
 
-    Console.WriteLine(File.Exists(outputPath) ? $"Wrote dump: {outputPath}" : "The runtime did not write a crash dump.");
-    return File.Exists(outputPath) ? 0 : 1;
+    if (File.Exists(outputPath))
+    {
+        Console.WriteLine($"Wrote dump: {outputPath}");
+        return 0;
+    }
+
+    Console.Error.WriteLine($"The runtime did not write a crash dump. The sample ran for {ran.Elapsed.TotalSeconds:0.0} s and exited with code 0x{victim.ExitCode:X8}.");
+    Console.Error.WriteLine($"Its output: {await ReadAsync(output)}");
+    Console.Error.WriteLine($"Its errors: {await ReadAsync(errors)}");
+    return 1;
 }
 
 Task deadline = Task.Delay(TimeSpan.FromSeconds(90));
@@ -102,3 +116,17 @@ new DiagnosticsClient(victim.Id).WriteDump(DumpType.Full, outputPath);
 victim.Kill(entireProcessTree: true);
 Console.WriteLine($"Wrote dump: {outputPath}");
 return 0;
+
+// Something the sample started may still hold its output open, so don't wait for the end of it forever.
+static async Task<string> ReadAsync(Task<string> text)
+{
+    try
+    {
+        string all = (await text.WaitAsync(TimeSpan.FromSeconds(5))).Trim();
+        return all.Length == 0 ? "(none)" : all;
+    }
+    catch (TimeoutException)
+    {
+        return "(still open after 5 seconds)";
+    }
+}
