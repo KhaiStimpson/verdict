@@ -7,6 +7,7 @@ root = true
 
 [*]
 charset = utf-8
+end_of_line = lf
 indent_style = space
 indent_size = 4
 insert_final_newline = true
@@ -25,6 +26,7 @@ indent_size = 2
 # Recorded output, saved files, generated code and the vendored Gauge kit: kept byte for byte, never reformatted.
 [{src/DumpDebugger.Tests/{Golden,SavedFormats}/**,web/src/styles/gauge/**,web/src/**.gen.ts,**.g.cs}]
 charset = unset
+end_of_line = unset
 indent_size = unset
 insert_final_newline = unset
 trim_trailing_whitespace = unset
