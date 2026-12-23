@@ -29,11 +29,11 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
             yield break;
         }
 
-        var index = explorer.Index;
-        var poolTypes = new HashSet<int>();
-        for (var t = 0; t < index.Types.Count; t++)
+        HeapIndex index = explorer.Index;
+        HashSet<int> poolTypes = new();
+        for (int t = 0; t < index.Types.Count; t++)
         {
-            var type = index.Types[t];
+            ClrType type = index.Types[t];
             if (type.Name?.EndsWith("DbConnectionPool", StringComparison.Ordinal) == true && type.GetFieldByName("_totalObjects") is not null)
             {
                 poolTypes.Add(t);
@@ -45,23 +45,23 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
             yield break;
         }
 
-        var heap = context.Runtime.Heap;
-        var results = new List<AnalyzerResult>();
-        for (var i = 0; i < index.Count; i++)
+        ClrHeap heap = context.Runtime.Heap;
+        List<AnalyzerResult> results = new();
+        for (int i = 0; i < index.Count; i++)
         {
             if (!poolTypes.Contains(index.TypeIds[i]))
             {
                 continue;
             }
 
-            var pool = heap.GetObject(index.Addresses[i], index.TypeOf(i));
+            ClrObject pool = heap.GetObject(index.Addresses[i], index.TypeOf(i));
             if (Analyze(context, explorer, pool) is { } result)
             {
                 results.Add(result);
             }
         }
 
-        foreach (var result in results.OrderByDescending(r => r.Finding.Score).Take(3))
+        foreach (AnalyzerResult result in results.OrderByDescending(r => r.Finding.Score).Take(3))
         {
             yield return result;
         }
@@ -69,44 +69,44 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
 
     private AnalyzerResult? Analyze(AnalysisContext context, ObjectExplorer explorer, ClrObject pool)
     {
-        if (!pool.TryReadField<int>("_totalObjects", out var total)
-            || !pool.TryReadObjectField("_connectionPoolGroupOptions", out var options) || options.IsNull
-            || !options.TryReadField<int>("_maxPoolSize", out var max) || max <= 0)
+        if (!pool.TryReadField<int>("_totalObjects", out int total)
+            || !pool.TryReadObjectField("_connectionPoolGroupOptions", out ClrObject options) || options.IsNull
+            || !options.TryReadField<int>("_maxPoolSize", out int max) || max <= 0)
         {
             return null;
         }
 
-        var blocked = pool.TryReadField<int>("_waitCount", out var w) ? Math.Max(0, w) : 0;
-        var pendingAsync = pool.TryReadObjectField("_pendingOpens", out var pending) && !pending.IsNull
+        int blocked = pool.TryReadField<int>("_waitCount", out int w) ? Math.Max(0, w) : 0;
+        int pendingAsync = pool.TryReadObjectField("_pendingOpens", out ClrObject pending) && !pending.IsNull
             ? ThreadPoolInspector.ConcurrentQueueCount(pending)
             : 0;
-        var timeoutSeconds = options.TryReadField<int>("_creationTimeout", out var ms) && ms > 0 ? ms / 1000 : (int?)null;
+        int? timeoutSeconds = options.TryReadField<int>("_creationTimeout", out int ms) && ms > 0 ? ms / 1000 : (int?)null;
 
-        var connections = Connections(pool);
-        var idle = connections.Count(c => c.TryReadField<int>("_pooledCount", out var pooled) && pooled > 0);
-        var inUse = Math.Max(0, total - idle);
-        var waiting = blocked + pendingAsync;
-        var full = total >= max && idle == 0;
+        List<ClrObject> connections = Connections(pool);
+        int idle = connections.Count(c => c.TryReadField<int>("_pooledCount", out int pooled) && pooled > 0);
+        int inUse = Math.Max(0, total - idle);
+        int waiting = blocked + pendingAsync;
+        bool full = total >= max && idle == 0;
         if (!full || (waiting == 0 && inUse < 2))
         {
             return null;
         }
 
-        var target = Target(connections, pool);
-        var waiters = context.Threads.Where(IsWaitingForPool).ToList();
-        var topWaiters = waiters.GroupBy(t => t.WhereName ?? t.Where ?? "?").OrderByDescending(g => g.Count()).FirstOrDefault();
-        var holders = connections.Where(c => !(c.TryReadField<int>("_pooledCount", out var pooled) && pooled > 0))
+        string? target = Target(connections, pool);
+        List<ThreadRecord> waiters = context.Threads.Where(IsWaitingForPool).ToList();
+        IGrouping<string, ThreadRecord>? topWaiters = waiters.GroupBy(t => t.WhereName ?? t.Where ?? "?").OrderByDescending(g => g.Count()).FirstOrDefault();
+        List<(HolderKind Kind, string Label, int Count, EntityRef? Evidence, string? Detail)> holders = connections.Where(c => !(c.TryReadField<int>("_pooledCount", out int pooled) && pooled > 0))
             .Select(c => Holder(context, explorer, c))
             .GroupBy(h => (h.Kind, h.Label))
             .Select(g => (g.Key.Kind, g.Key.Label, Count: g.Count(), g.First().Evidence, Detail: g.Select(h => h.Detail).FirstOrDefault(d => d is not null)))
             .OrderByDescending(g => g.Count).ThenBy(g => g.Label, StringComparer.Ordinal)
             .ToList();
 
-        var leaked = holders.Where(h => h.Kind == HolderKind.Leaked).Sum(h => h.Count);
-        var where = target ?? "the database";
-        var waitingText = waiting == 0 ? "" : $" and {Plural(waiting, "caller")} {(waiting == 1 ? "is" : "are")} waiting for one";
+        int leaked = holders.Where(h => h.Kind == HolderKind.Leaked).Sum(h => h.Count);
+        string where = target ?? "the database";
+        string waitingText = waiting == 0 ? "" : $" and {Plural(waiting, "caller")} {(waiting == 1 ? "is" : "are")} waiting for one";
 
-        var why = new List<string> { $"`Max Pool Size` {max} · {total} open, {idle} idle" };
+        List<string> why = new() { $"`Max Pool Size` {max} · {total} open, {idle} idle" };
         if (blocked > 0)
         {
             why.Add($"{Plural(blocked, "thread")} blocked in `Open()`" + (topWaiters is null ? "" : $", mostly {Code(topWaiters.Key)}"));
@@ -121,15 +121,15 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
             ? $"{h.Count} leaked"
             : $"{h.Count} held by {Code(h.Label)}"));
 
-        var meaning = "ADO.NET keeps a pool of open connections per connection string, up to `Max Pool Size` (100 unless the connection string says otherwise). "
+        string meaning = "ADO.NET keeps a pool of open connections per connection string, up to `Max Pool Size` (100 unless the connection string says otherwise). "
                       + "Every one of them is checked out, so `Open()` can't hand out a connection until someone closes theirs, and callers queue. "
                       + (timeoutSeconds is { } s
                           ? $"After the connect timeout ({s} s) each waiter fails with \"Timeout expired. The timeout period elapsed prior to obtaining a connection from the pool\". "
                           : "When the connect timeout runs out each waiter fails with \"Timeout expired… prior to obtaining a connection from the pool\". ")
                       + "The database itself may be idle: the limit is in this process, and the cause is code that keeps connections open too long or never closes them.";
 
-        var steps = new List<string>();
-        foreach (var h in holders.Take(3))
+        List<string> steps = new();
+        foreach ((HolderKind Kind, string Label, int Count, EntityRef? Evidence, string? Detail) h in holders.Take(3))
         {
             steps.Add(h.Kind switch
             {
@@ -147,16 +147,16 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
             steps.Add("Restart the process to recover now, or wait for the holders above to finish.");
         }
 
-        var evidence = new List<EntityRef> { EntityUri.ObjectRef(pool.Address, target is null ? "connection pool" : $"pool: {target}", $"{total} of {max} in use") };
+        List<EntityRef> evidence = new() { EntityUri.ObjectRef(pool.Address, target is null ? "connection pool" : $"pool: {target}", $"{total} of {max} in use") };
         evidence.AddRange(holders.Where(h => h.Evidence is not null).Take(4).Select(h => h.Evidence!));
         evidence.AddRange(waiters.Take(4).Select(context.ThreadRef));
 
-        var severity = waiting > 0 ? Severity.Critical : Severity.Warning;
-        var confidence = waiting > 0 ? Confidence.High : Confidence.Medium;
-        var title = waiting > 0
+        Severity severity = waiting > 0 ? Severity.Critical : Severity.Warning;
+        Confidence confidence = waiting > 0 ? Confidence.High : Confidence.Medium;
+        string title = waiting > 0
             ? $"Connection pool exhausted: all {max} connections to {where} are in use{waitingText}"
             : $"Connection pool for {where} is at its limit: all {max} connections are in use";
-        var holderSummary = holders.Count == 0 ? "" : " " + Sentence(JoinAnd(holders.Take(3).Select(h => h.Kind == HolderKind.Leaked
+        string holderSummary = holders.Count == 0 ? "" : " " + Sentence(JoinAnd(holders.Take(3).Select(h => h.Kind == HolderKind.Leaked
             ? $"{h.Count} {(h.Count == 1 ? "was" : "were")} leaked (never closed)"
             : $"{h.Count} {(h.Count == 1 ? "is" : "are")} held by {Code(h.Label)}").ToList())) + ".";
         return new AnalyzerResult(new Finding(
@@ -188,8 +188,8 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
     /// <summary>Who keeps a checked-out connection: the <c>SqlConnection</c> that owns it, and whatever keeps that alive.</summary>
     private static HolderInfo Holder(AnalysisContext context, ObjectExplorer explorer, ClrObject inner)
     {
-        var index = explorer.Index;
-        var innerIndex = index.IndexOf(inner.Address);
+        HeapIndex index = explorer.Index;
+        int innerIndex = index.IndexOf(inner.Address);
         if (innerIndex < 0)
         {
             return new HolderInfo(HolderKind.Unknown, "?", null, null);
@@ -198,11 +198,11 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
         // The owning connection is the referrer whose _innerConnection is this one. Referrers include
         // objects nothing roots any more, which is exactly what a leaked connection is.
         ClrObject owner = default;
-        foreach (var r in index.ReferrersOf(innerIndex))
+        foreach (int r in index.ReferrersOf(innerIndex))
         {
-            var candidate = context.Runtime.Heap.GetObject(index.Addresses[r], index.TypeOf(r));
+            ClrObject candidate = context.Runtime.Heap.GetObject(index.Addresses[r], index.TypeOf(r));
             if (candidate.Type?.GetFieldByName("_innerConnection") is not null
-                && candidate.TryReadObjectField("_innerConnection", out var pointsAt) && pointsAt.Address == inner.Address)
+                && candidate.TryReadObjectField("_innerConnection", out ClrObject pointsAt) && pointsAt.Address == inner.Address)
             {
                 owner = candidate;
                 break;
@@ -219,8 +219,8 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
             return new HolderInfo(HolderKind.Unknown, "no owner", null, EntityUri.ObjectRef(inner.Address, FrameClassifier.ShortTypeName(inner.Type?.Name)));
         }
 
-        var ownerName = FrameClassifier.ShortTypeName(owner.Type?.Name);
-        var thread = context.Threads.FirstOrDefault(t => t.Roots.Any(root => root.Address == owner.Address) && t.WhereIsApp);
+        string ownerName = FrameClassifier.ShortTypeName(owner.Type?.Name);
+        ThreadRecord? thread = context.Threads.FirstOrDefault(t => t.Roots.Any(root => root.Address == owner.Address) && t.WhereIsApp);
         if (thread is not null)
         {
             return new HolderInfo(HolderKind.Thread, thread.WhereName ?? thread.Where ?? "?", thread.StateLabel, context.ThreadRef(thread));
@@ -228,12 +228,12 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
 
         if (AsyncHolder(context, index, owner) is { } box)
         {
-            var method = AsyncStackWalker.MethodOf(box);
-            var awaiting = AsyncStackWalker.DescribeAwaited(box);
+            string method = AsyncStackWalker.MethodOf(box);
+            string awaiting = AsyncStackWalker.DescribeAwaited(box);
             return new HolderInfo(HolderKind.Async, method, $"it is suspended, awaiting {(awaiting.StartsWith("a ", StringComparison.Ordinal) ? awaiting : Code(awaiting))}", EntityUri.ObjectRef(box.Address, method, $"suspended, holds a {ownerName}"));
         }
 
-        var roots = explorer.FindRoots(new RootsQuery(owner.Address, RootPathMode.Shortest), CancellationToken.None);
+        RootPathsResult roots = explorer.FindRoots(new RootsQuery(owner.Address, RootPathMode.Shortest), CancellationToken.None);
         if (roots.Unrooted)
         {
             return new HolderInfo(HolderKind.Leaked, "leaked", LastCommand(context, explorer, owner), EntityUri.ObjectRef(owner.Address, ownerName, "leaked: open, unreferenced"));
@@ -254,17 +254,17 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
     private static bool OwnerWasCollected(ClrObject inner)
     {
         if (inner.Type?.GetFieldByName("_owningObject") is not { IsObjectReference: true }
-            || !inner.TryReadObjectField("_owningObject", out var weak) || weak.IsNull
-            || (inner.TryReadField<bool>("_isInStasis", out var waitingForTransaction) && waitingForTransaction))
+            || !inner.TryReadObjectField("_owningObject", out ClrObject weak) || weak.IsNull
+            || (inner.TryReadField<bool>("_isInStasis", out bool waitingForTransaction) && waitingForTransaction))
         {
             return false;
         }
 
         // .NET 8 and later keep flags in the handle's two low bits.
-        var known = weak.TryReadField<nuint>("_taggedHandle", out var handle) || weak.TryReadField("m_handle", out handle);
-        var slot = (ulong)handle & ~3UL;
+        bool known = weak.TryReadField<nuint>("_taggedHandle", out nuint handle) || weak.TryReadField("m_handle", out handle);
+        ulong slot = (ulong)handle & ~3UL;
         return known && slot != 0
-            && inner.Type.Heap.Runtime.DataTarget.DataReader.ReadPointer(slot, out var target) && target == 0;
+            && inner.Type.Heap.Runtime.DataTarget.DataReader.ReadPointer(slot, out ulong target) && target == 0;
     }
 
     /// <summary>
@@ -274,18 +274,18 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
     /// </summary>
     private static ClrObject? AsyncHolder(AnalysisContext context, HeapIndex index, ClrObject owner)
     {
-        var ownerIndex = index.IndexOf(owner.Address);
+        int ownerIndex = index.IndexOf(owner.Address);
         if (ownerIndex < 0)
         {
             return null;
         }
 
-        foreach (var r in index.ReferrersOf(ownerIndex))
+        foreach (int r in index.ReferrersOf(ownerIndex))
         {
-            var name = index.TypeOf(r).Name ?? "";
+            string name = index.TypeOf(r).Name ?? "";
             if (IsBox(name))
             {
-                var box = context.Runtime.Heap.GetObject(index.Addresses[r], index.TypeOf(r));
+                ClrObject box = context.Runtime.Heap.GetObject(index.Addresses[r], index.TypeOf(r));
                 if (AsyncStackWalker.IsApp(box) && AsyncStackWalker.IsPending(box))
                 {
                     return box;
@@ -293,11 +293,11 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
             }
             else if (name.Contains(">d__", StringComparison.Ordinal))
             {
-                foreach (var b in index.ReferrersOf(r))
+                foreach (int b in index.ReferrersOf(r))
                 {
                     if (IsBox(index.TypeOf(b).Name ?? ""))
                     {
-                        var box = context.Runtime.Heap.GetObject(index.Addresses[b], index.TypeOf(b));
+                        ClrObject box = context.Runtime.Heap.GetObject(index.Addresses[b], index.TypeOf(b));
                         if (AsyncStackWalker.IsApp(box) && AsyncStackWalker.IsPending(box))
                         {
                             return box;
@@ -315,16 +315,16 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
     /// <summary>The text of a command that used <paramref name="connection"/>: the best clue to the code that leaked it.</summary>
     private static string? LastCommand(AnalysisContext context, ObjectExplorer explorer, ClrObject connection)
     {
-        var index = explorer.Index;
-        var i = index.IndexOf(connection.Address);
+        HeapIndex index = explorer.Index;
+        int i = index.IndexOf(connection.Address);
         if (i < 0)
         {
             return null;
         }
 
-        foreach (var r in index.ReferrersOf(i))
+        foreach (int r in index.ReferrersOf(i))
         {
-            var command = context.Runtime.Heap.GetObject(index.Addresses[r], index.TypeOf(r));
+            ClrObject command = context.Runtime.Heap.GetObject(index.Addresses[r], index.TypeOf(r));
             if (command.Type?.GetFieldByName("_commandText") is not null && command.ReadStringField("_commandText") is { Length: > 0 } text)
             {
                 return Code(Clip(text, 80));
@@ -337,18 +337,18 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
     /// <summary>The connections the pool owns (checked out and idle), from its object list.</summary>
     private static List<ClrObject> Connections(ClrObject pool)
     {
-        var list = new List<ClrObject>();
-        if (!pool.TryReadObjectField("_objectList", out var objects) || objects.IsNull
-            || !objects.TryReadObjectField("_items", out var items) || items.IsNull
-            || !objects.TryReadField<int>("_size", out var size))
+        List<ClrObject> list = new();
+        if (!pool.TryReadObjectField("_objectList", out ClrObject objects) || objects.IsNull
+            || !objects.TryReadObjectField("_items", out ClrObject items) || items.IsNull
+            || !objects.TryReadField<int>("_size", out int size))
         {
             return list;
         }
 
-        var array = items.AsArray();
-        for (var i = 0; i < Math.Min(Math.Min(size, array.Length), MaxConnections); i++)
+        ClrArray array = items.AsArray();
+        for (int i = 0; i < Math.Min(Math.Min(size, array.Length), MaxConnections); i++)
         {
-            var item = array.GetObjectValue(i);
+            ClrObject item = array.GetObjectValue(i);
             if (!item.IsNull && item.IsValid)
             {
                 list.Add(item);
@@ -361,10 +361,10 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
     /// <summary>"Orders on sql01": the database and server, from a pooled connection or the pool's connection string. Never the password.</summary>
     private static string? Target(IReadOnlyList<ClrObject> connections, ClrObject pool)
     {
-        foreach (var c in connections)
+        foreach (ClrObject c in connections)
         {
-            var server = c.Type?.GetFieldByName("<CurrentDataSource>k__BackingField") is null ? null : c.ReadStringField("<CurrentDataSource>k__BackingField");
-            var database = c.Type?.GetFieldByName("<CurrentDatabase>k__BackingField") is null ? null : c.ReadStringField("<CurrentDatabase>k__BackingField");
+            string? server = c.Type?.GetFieldByName("<CurrentDataSource>k__BackingField") is null ? null : c.ReadStringField("<CurrentDataSource>k__BackingField");
+            string? database = c.Type?.GetFieldByName("<CurrentDatabase>k__BackingField") is null ? null : c.ReadStringField("<CurrentDatabase>k__BackingField");
             if (server is not null || database is not null)
             {
                 return Describe(server, database);
@@ -372,22 +372,22 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
         }
 
         // No connection to read: parse the pool key's connection string for the server and database only.
-        if (pool.TryReadObjectField("_connectionPoolGroup", out var group) && !group.IsNull
-            && group.TryReadObjectField("_poolKey", out var key) && !key.IsNull
+        if (pool.TryReadObjectField("_connectionPoolGroup", out ClrObject group) && !group.IsNull
+            && group.TryReadObjectField("_poolKey", out ClrObject key) && !key.IsNull
             && key.Type?.GetFieldByName("_connectionString") is not null
             && key.ReadStringField("_connectionString") is { } connectionString)
         {
             string? server = null, database = null;
-            foreach (var part in connectionString.Split(';'))
+            foreach (string part in connectionString.Split(';'))
             {
-                var eq = part.IndexOf('=');
+                int eq = part.IndexOf('=');
                 if (eq <= 0)
                 {
                     continue;
                 }
 
-                var name = part[..eq].Trim().ToLowerInvariant();
-                var value = part[(eq + 1)..].Trim();
+                string name = part[..eq].Trim().ToLowerInvariant();
+                string value = part[(eq + 1)..].Trim();
                 if (name is "server" or "data source" or "address" or "addr" or "network address")
                 {
                     server = value;
@@ -410,13 +410,13 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
         {
             // tcp:host,port → host: the port varies more than it informs.
             server = server.Trim();
-            var colon = server.IndexOf(':');
+            int colon = server.IndexOf(':');
             if (colon > 0 && server[..colon] is "tcp" or "np" or "lpc" or "admin")
             {
                 server = server[(colon + 1)..];
             }
 
-            var comma = server.IndexOf(',');
+            int comma = server.IndexOf(',');
             if (comma > 0)
             {
                 server = server[..comma];

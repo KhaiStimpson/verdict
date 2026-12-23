@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Reflection.PortableExecutable;
 using DumpDebugger.Core.Contracts;
 using DumpDebugger.Core.Dump;
 using DumpDebugger.Core.Rpc;
@@ -27,29 +29,29 @@ public class X86EndToEndTests
     [X86DumpFact]
     public async Task An_x86_dump_opens_in_a_large_address_aware_worker_and_finishes_analysis_offline()
     {
-        var dump = Environment.GetEnvironmentVariable("DUMPDEBUGGER_X86_DUMP")!;
-        using var appData = new TempDirectory();
-        var previousRoot = AppPaths.DataRoot;
+        string dump = Environment.GetEnvironmentVariable("DUMPDEBUGGER_X86_DUMP")!;
+        using TempDirectory appData = new();
+        string previousRoot = AppPaths.DataRoot;
         AppPaths.DataRoot = appData.Path; // recents for this probe stay out of the user's profile
         try
         {
-            await using var bridge = new BridgeHarness();
-            var opened = await bridge.CallAsync<DumpOpened>("dump.open", new { path = dump }, TimeSpan.FromMinutes(5));
+            await using BridgeHarness bridge = new();
+            DumpOpened opened = await bridge.CallAsync<DumpOpened>("dump.open", new { path = dump }, TimeSpan.FromMinutes(5));
 
             Assert.Equal(DumpArchitecture.X86, opened.Metadata.Architecture);
             Assert.Null(opened.AnalysisError);
-            var primary = opened.Metadata.PrimaryRuntime()!;
+            RuntimeInfo primary = opened.Metadata.PrimaryRuntime()!;
             Assert.True(primary.IsPrimary);
             Assert.True(primary.IsManagedAnalysisAvailable, primary.DacError);
             Assert.True(File.Exists(primary.DacPath), primary.DacPath);
             Assert.NotEqual(DacResolutionTier.None, primary.DacTier);
             Assert.Equal(primary.ManagedThreadCount, opened.Metadata.ThreadCount);
 
-            var worker = bridge.Notifications.Select(n => n.Method == "worker.status" ? ContractJson.FromElement<WorkerStatus>(n.Params) : null)
+            WorkerStatus worker = bridge.Notifications.Select(n => n.Method == "worker.status" ? ContractJson.FromElement<WorkerStatus>(n.Params) : null)
                 .Last(s => s is not null)!;
             Assert.Equal("X86", worker.Architecture);
-            using (var process = System.Diagnostics.Process.GetProcessById(worker.ProcessId!.Value))
-            using (var pe = new System.Reflection.PortableExecutable.PEReader(File.OpenRead(process.MainModule!.FileName)))
+            using (Process process = System.Diagnostics.Process.GetProcessById(worker.ProcessId!.Value))
+            using (PEReader pe = new(File.OpenRead(process.MainModule!.FileName)))
             {
                 if (Environment.GetEnvironmentVariable("DUMPDEBUGGER_WORKER_WIN_X86") is { } chosen)
                 {
@@ -60,7 +62,7 @@ public class X86EndToEndTests
             }
 
             // Analysis must reach a terminal state: complete, or a reported failure, never a silent stall.
-            var deadline = DateTime.UtcNow.AddMinutes(5);
+            DateTime deadline = DateTime.UtcNow.AddMinutes(5);
             AnalysisState state;
             do
             {
@@ -70,7 +72,7 @@ public class X86EndToEndTests
             }
             while (state.Diagnosis is not { Complete: true } && DateTime.UtcNow < deadline);
 
-            var diagnosis = Assert.IsType<Diagnosis>(state.Diagnosis);
+            Diagnosis diagnosis = Assert.IsType<Diagnosis>(state.Diagnosis);
             Assert.True(diagnosis.Complete);
             Assert.Equal(primary.ManagedThreadCount, diagnosis.Dump.ThreadCount);
             Assert.Contains(primary.ProductVersion, diagnosis.Dump.Runtime);

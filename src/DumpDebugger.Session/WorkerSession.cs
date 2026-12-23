@@ -50,15 +50,15 @@ public sealed class WorkerSession : IAsyncDisposable
         Action<string, JsonElement?> onNotification,
         CancellationToken ct = default)
     {
-        var architecture = MinidumpArchitectureSniffer.Sniff(dumpPath);
-        var pipeName = $"DumpDebugger-{Guid.NewGuid():N}";
-        var process = WorkerLauncher.Launch(architecture, pipeName);
+        DumpArchitecture architecture = MinidumpArchitectureSniffer.Sniff(dumpPath);
+        string pipeName = $"DumpDebugger-{Guid.NewGuid():N}";
+        Process process = WorkerLauncher.Launch(architecture, pipeName);
 
         try
         {
-            var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            NamedPipeClientStream pipe = new(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
             await pipe.ConnectAsync(15_000, ct).ConfigureAwait(false);
-            var connection = new RpcConnection(pipe);
+            RpcConnection connection = new(pipe);
             connection.NotificationReceived += onNotification;
             connection.Start();
             return new WorkerSession(process, connection, architecture, onNotification);

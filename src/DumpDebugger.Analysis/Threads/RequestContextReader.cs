@@ -20,10 +20,10 @@ public static partial class RequestContextReader
 
     public static RequestContext? Read(ClrThread thread, IReadOnlyList<StackRootObject> roots)
     {
-        var heap = thread.Runtime.Heap;
-        foreach (var root in roots)
+        ClrHeap heap = thread.Runtime.Heap;
+        foreach (StackRootObject root in roots)
         {
-            var type = root.TypeName;
+            string? type = root.TypeName;
             if (type is null || !type.Contains("Http", StringComparison.Ordinal))
             {
                 continue;
@@ -31,8 +31,8 @@ public static partial class RequestContextReader
 
             try
             {
-                var obj = heap.GetObject(root.Address);
-                var ctx = FromObject(obj, 0);
+                ClrObject obj = heap.GetObject(root.Address);
+                RequestContext? ctx = FromObject(obj, 0);
                 if (ctx is not null)
                 {
                     return ctx;
@@ -62,26 +62,26 @@ public static partial class RequestContextReader
 
         if (type == "Microsoft.AspNetCore.Http.DefaultHttpContext")
         {
-            var features = obj.Type.GetFieldByName("_features");
+            ClrInstanceField? features = obj.Type.GetFieldByName("_features");
             if (features is not null)
             {
-                var vt = features.ReadStruct(obj.Address, interior: false);
-                var collection = vt.ReadObjectField("<Collection>k__BackingField");
+                ClrValueType vt = features.ReadStruct(obj.Address, interior: false);
+                ClrObject collection = vt.ReadObjectField("<Collection>k__BackingField");
                 return FromObject(collection, depth + 1);
             }
         }
 
         if (type is "Microsoft.AspNetCore.Http.DefaultHttpRequest" or "Microsoft.AspNetCore.Http.DefaultHttpResponse")
         {
-            return obj.TryReadObjectField("_context", out var context) ? FromObject(context, depth + 1) : null;
+            return obj.TryReadObjectField("_context", out ClrObject context) ? FromObject(context, depth + 1) : null;
         }
 
         if (type == "System.Web.HttpContext")
         {
-            if (obj.TryReadObjectField("_request", out var request) && request.IsValid)
+            if (obj.TryReadObjectField("_request", out ClrObject request) && request.IsValid)
             {
-                var method = TryString(request, "_httpMethod") ?? "?";
-                var path = TryString(request, "_rawUrl") ?? TryString(request, "_filePath") ?? "?";
+                string method = TryString(request, "_httpMethod") ?? "?";
+                string path = TryString(request, "_rawUrl") ?? TryString(request, "_filePath") ?? "?";
                 return Make(method, path);
             }
         }
@@ -91,19 +91,19 @@ public static partial class RequestContextReader
 
     private static RequestContext? ReadKestrel(ClrObject connection)
     {
-        var path = TryString(connection, "<Path>k__BackingField") ?? TryString(connection, "_parsedPath");
+        string? path = TryString(connection, "<Path>k__BackingField") ?? TryString(connection, "_parsedPath");
         if (path is null)
         {
             return null;
         }
 
-        var pathBase = TryString(connection, "<PathBase>k__BackingField") ?? "";
+        string pathBase = TryString(connection, "<PathBase>k__BackingField") ?? "";
         string method;
-        var custom = TryString(connection, "_methodText");
-        var methodField = connection.Type!.GetFieldByName("<Method>k__BackingField");
+        string? custom = TryString(connection, "_methodText");
+        ClrInstanceField? methodField = connection.Type!.GetFieldByName("<Method>k__BackingField");
         if (methodField is not null)
         {
-            var value = methodField.Read<byte>(connection.Address, false);
+            byte value = methodField.Read<byte>(connection.Address, false);
             method = value < KestrelMethods.Length ? KestrelMethods[value] : custom ?? "?";
         }
         else
@@ -116,23 +116,23 @@ public static partial class RequestContextReader
 
     private static RequestContext Make(string method, string path)
     {
-        var route = NormalizePath(path);
+        string route = NormalizePath(path);
         return new RequestContext(method, path, $"{method} {route}");
     }
 
     /// <summary>Replaces id-like segments (digits, GUIDs, long tokens) with <c>{id}</c>.</summary>
     public static string NormalizePath(string path)
     {
-        var q = path.IndexOf('?');
+        int q = path.IndexOf('?');
         if (q >= 0)
         {
             path = path[..q];
         }
 
-        var segments = path.Split('/');
-        for (var i = 0; i < segments.Length; i++)
+        string[] segments = path.Split('/');
+        for (int i = 0; i < segments.Length; i++)
         {
-            var s = segments[i];
+            string s = segments[i];
             // "A-88200", "1234", GUIDs → {id}; short version-ish segments like "v2" stay.
             if (s.Length > 0 && ((IdLike().IsMatch(s) && (s.Length >= 3 || s.All(char.IsDigit))) || s.Length > 24))
             {
@@ -147,7 +147,7 @@ public static partial class RequestContextReader
     {
         try
         {
-            var f = obj.Type?.GetFieldByName(field);
+            ClrInstanceField? f = obj.Type?.GetFieldByName(field);
             return f is { ElementType: ClrElementType.String } ? f.ReadString(obj.Address, false) : null;
         }
         catch

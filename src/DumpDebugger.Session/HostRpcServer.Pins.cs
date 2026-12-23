@@ -12,11 +12,11 @@ public sealed partial class HostRpcServer
 
     private IReadOnlyList<Pin> UpsertPin(PinUpsert upsert)
     {
-        var workspace = RequireWorkspace();
-        var pins = ReadPins(workspace);
-        var i = pins.FindIndex(p => p.Uri == EntityUri.Canonical(upsert.Uri));
-        var now = _clock.GetUtcNow();
-        var pin = new Pin(EntityUri.Canonical(upsert.Uri), upsert.Kind, upsert.Label, upsert.Note ?? (i >= 0 ? pins[i].Note : ""), i >= 0 ? pins[i].CreatedAt : now, now);
+        Workspace workspace = RequireWorkspace();
+        List<Pin> pins = ReadPins(workspace);
+        int i = pins.FindIndex(p => p.Uri == EntityUri.Canonical(upsert.Uri));
+        DateTimeOffset now = _clock.GetUtcNow();
+        Pin pin = new(EntityUri.Canonical(upsert.Uri), upsert.Kind, upsert.Label, upsert.Note ?? (i >= 0 ? pins[i].Note : ""), i >= 0 ? pins[i].CreatedAt : now, now);
         if (i >= 0)
         {
             pins[i] = pin;
@@ -32,8 +32,8 @@ public sealed partial class HostRpcServer
 
     private IReadOnlyList<Pin> RemovePin(string uri)
     {
-        var workspace = RequireWorkspace();
-        var pins = ReadPins(workspace);
+        Workspace workspace = RequireWorkspace();
+        List<Pin> pins = ReadPins(workspace);
         pins.RemoveAll(p => p.Uri == EntityUri.Canonical(uri));
         workspace.Write(PinsFile, pins);
         return pins;

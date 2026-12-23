@@ -20,12 +20,12 @@ namespace Contoso.Invoicing
         public async Task<int> ExportAsync(string invoiceId)
         {
             // The bug: the connection stays open across a slow call that has nothing to do with the database.
-            await using var connection = new SqlConnection(Db.ConnectionString);
+            await using SqlConnection connection = new(Db.ConnectionString);
             await connection.OpenAsync();
-            await using var command = new SqlCommand("SELECT COUNT(*) FROM InvoiceLines WHERE InvoiceId = @id", connection);
+            await using SqlCommand command = new("SELECT COUNT(*) FROM InvoiceLines WHERE InvoiceId = @id", connection);
             command.Parameters.AddWithValue("@id", invoiceId);
-            var lines = (int)(await command.ExecuteScalarAsync() ?? 0);
-            var pdf = await PdfRenderer.RenderAsync(invoiceId, lines);
+            int lines = (int)(await command.ExecuteScalarAsync() ?? 0);
+            byte[] pdf = await PdfRenderer.RenderAsync(invoiceId, lines);
             return pdf.Length;
         }
     }
@@ -34,9 +34,9 @@ namespace Contoso.Invoicing
     {
         public int CountOrders(string customerId)
         {
-            using var connection = new SqlConnection(Db.ConnectionString);
+            using SqlConnection connection = new(Db.ConnectionString);
             connection.Open();
-            using var command = new SqlCommand("SELECT COUNT(*) FROM Orders WHERE CustomerId = @id", connection);
+            using SqlCommand command = new("SELECT COUNT(*) FROM Orders WHERE CustomerId = @id", connection);
             command.Parameters.AddWithValue("@id", customerId);
             return (int)command.ExecuteScalar();
         }
@@ -47,11 +47,11 @@ namespace Contoso.Invoicing
         /// <summary>The bug: the early return on a closed account skips Close, and nothing disposes the connection.</summary>
         public static int Balance(string customerId)
         {
-            var connection = new SqlConnection(Db.ConnectionString);
+            SqlConnection connection = new(Db.ConnectionString);
             connection.Open();
-            var command = new SqlCommand("SELECT Points FROM Loyalty WHERE CustomerId = @id", connection);
+            SqlCommand command = new("SELECT Points FROM Loyalty WHERE CustomerId = @id", connection);
             command.Parameters.AddWithValue("@id", customerId);
-            var points = (int)command.ExecuteScalar();
+            int points = (int)command.ExecuteScalar();
             if (customerId.StartsWith("CLOSED-", StringComparison.Ordinal))
             {
                 return 0;

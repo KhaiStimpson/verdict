@@ -32,7 +32,7 @@ public sealed class DumpRegistry : IAsyncDisposable
 
     public IReadOnlyList<DumpHandle> List()
     {
-        var list = new List<DumpHandle>();
+        List<DumpHandle> list = new();
         if (_appDump() is { } app)
         {
             list.Add(new DumpHandle(AppId, app, true));
@@ -43,7 +43,7 @@ public sealed class DumpRegistry : IAsyncDisposable
         {
             // A worker that crashed (out of memory on a huge heap, a ClrMD fault) leaves a session
             // nothing can query: drop it here so the id stops resolving and the path can be reopened.
-            for (var i = _agent.Count - 1; i >= 0; i--)
+            for (int i = _agent.Count - 1; i >= 0; i--)
             {
                 if (_agent[i].Session.Worker.HasExited)
                 {
@@ -65,7 +65,7 @@ public sealed class DumpRegistry : IAsyncDisposable
 
     private static async Task DisposeDeadAsync(List<DumpHandle> dead)
     {
-        foreach (var handle in dead)
+        foreach (DumpHandle handle in dead)
         {
             try
             {
@@ -81,7 +81,7 @@ public sealed class DumpRegistry : IAsyncDisposable
     /// <summary>Resolves a handle id or the path of an open dump. With no argument: the app's dump, else the only open one.</summary>
     public DumpHandle Resolve(string? dump)
     {
-        var open = List();
+        IReadOnlyList<DumpHandle> open = List();
         if (string.IsNullOrWhiteSpace(dump))
         {
             return open.FirstOrDefault(h => h.IsApp)
@@ -91,7 +91,7 @@ public sealed class DumpRegistry : IAsyncDisposable
                     : $"Several dumps are open and none is the app's; pass `dump` as one of: {string.Join(", ", open.Select(h => h.Id))}.");
         }
 
-        var id = dump.Trim();
+        string id = dump.Trim();
         return open.FirstOrDefault(h => string.Equals(h.Id, id, StringComparison.OrdinalIgnoreCase))
             ?? open.FirstOrDefault(h => IsPath(id) && h.Session.IsFor(id))
             ?? throw new McpException(open.Count == 0
@@ -138,7 +138,7 @@ public sealed class DumpRegistry : IAsyncDisposable
                 throw new McpException($"Could not open {path}: {ex.Message}");
             }
 
-            var handle = new DumpHandle($"d{++_next}", session, false);
+            DumpHandle handle = new($"d{++_next}", session, false);
             lock (_agent)
             {
                 if (closings == _closings)
@@ -160,7 +160,7 @@ public sealed class DumpRegistry : IAsyncDisposable
 
     public async Task CloseAsync(string dump)
     {
-        var handle = Resolve(dump);
+        DumpHandle handle = Resolve(dump);
         if (handle.IsApp)
         {
             throw new McpException("That dump is open in the Sagaro Verdict app and stays under the user's control; it can't be closed from here.");
@@ -184,7 +184,7 @@ public sealed class DumpRegistry : IAsyncDisposable
             _agent.Clear();
         }
 
-        foreach (var handle in all)
+        foreach (DumpHandle handle in all)
         {
             await handle.Session.DisposeAsync().ConfigureAwait(false);
         }

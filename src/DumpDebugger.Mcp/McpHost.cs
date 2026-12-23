@@ -44,7 +44,7 @@ public sealed class McpHost : IMcpControl, IAsyncDisposable
     {
         get
         {
-            var s = _settings;
+            McpSettings s = _settings;
             return new McpStatus(true, s.Enabled, _app is not null, s.Port, $"http://127.0.0.1:{s.Port}{EndpointPath}", s.Token, s.AllowDacDownload, _error);
         }
     }
@@ -79,13 +79,13 @@ public sealed class McpHost : IMcpControl, IAsyncDisposable
                 return Status;
             }
 
-            var next = _settings with
+            McpSettings next = _settings with
             {
                 Enabled = p.Enabled ?? _settings.Enabled,
                 Port = p.Port ?? _settings.Port,
                 AllowDacDownload = p.AllowDacDownload ?? _settings.AllowDacDownload,
             };
-            var restart = next.Port != _settings.Port || next.Enabled != (_app is not null);
+            bool restart = next.Port != _settings.Port || next.Enabled != (_app is not null);
             await SaveAsync(next).ConfigureAwait(false);
 
             if (restart)
@@ -142,8 +142,8 @@ public sealed class McpHost : IMcpControl, IAsyncDisposable
     private async Task StartCoreAsync()
     {
         _error = null;
-        var port = _settings.Port;
-        var builder = WebApplication.CreateSlimBuilder();
+        int port = _settings.Port;
+        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port));
         builder.Services.AddSingleton(_registry);
@@ -161,7 +161,7 @@ public sealed class McpHost : IMcpControl, IAsyncDisposable
             .WithHttpTransport()
             .WithTools<DumpTools>();
 
-        var app = builder.Build();
+        WebApplication app = builder.Build();
         app.Use(GuardAsync);
         app.MapMcp(EndpointPath);
         try
@@ -186,7 +186,7 @@ public sealed class McpHost : IMcpControl, IAsyncDisposable
             _app = null;
             try
             {
-                using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                using CancellationTokenSource patience = new(TimeSpan.FromSeconds(2));
                 await app.StopAsync(patience.Token).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
@@ -204,11 +204,11 @@ public sealed class McpHost : IMcpControl, IAsyncDisposable
 
     private async Task GuardAsync(HttpContext context, RequestDelegate next)
     {
-        var settings = _settings;
-        var request = context.Request;
+        McpSettings settings = _settings;
+        HttpRequest request = context.Request;
 
         // No browser is a legitimate client: a page that finds the port (DNS rebinding included) is turned away here.
-        var host = request.Host.Value;
+        string? host = request.Host.Value;
         if (request.Headers.ContainsKey("Origin")
             || (host != $"127.0.0.1:{settings.Port}" && host != $"localhost:{settings.Port}"))
         {
@@ -217,9 +217,9 @@ public sealed class McpHost : IMcpControl, IAsyncDisposable
             return;
         }
 
-        var header = request.Headers.Authorization.ToString();
+        string header = request.Headers.Authorization.ToString();
         const string Scheme = "Bearer ";
-        var presented = header.StartsWith(Scheme, StringComparison.OrdinalIgnoreCase) ? header[Scheme.Length..].Trim() : "";
+        string presented = header.StartsWith(Scheme, StringComparison.OrdinalIgnoreCase) ? header[Scheme.Length..].Trim() : "";
         if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(presented), Encoding.UTF8.GetBytes(settings.Token)))
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;

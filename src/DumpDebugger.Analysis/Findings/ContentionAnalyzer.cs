@@ -1,3 +1,5 @@
+using DumpDebugger.Analysis.Locks;
+using DumpDebugger.Analysis.Threads;
 using DumpDebugger.Core.Contracts;
 using static DumpDebugger.Analysis.Findings.Text;
 
@@ -17,21 +19,21 @@ public sealed class ContentionAnalyzer : IFindingAnalyzer
 
     public IEnumerable<AnalyzerResult> Analyze(AnalysisContext context)
     {
-        foreach (var l in context.Locks.Locks.Values.Where(l => !l.InCycle && l.Waiters.Count >= MinWaiters).OrderByDescending(l => l.Waiters.Count))
+        foreach (LockRecord l in context.Locks.Locks.Values.Where(l => !l.InCycle && l.Waiters.Count >= MinWaiters).OrderByDescending(l => l.Waiters.Count))
         {
-            if (l.Owner is not { } ownerId || !context.ThreadsById.TryGetValue(ownerId, out var owner) || owner.InDeadlock)
+            if (l.Owner is not { } ownerId || !context.ThreadsById.TryGetValue(ownerId, out ThreadRecord? owner) || owner.InDeadlock)
             {
                 continue; // the deadlock finding already explains this queue
             }
 
-            var severity = l.Waiters.Count >= 8 ? Severity.Warning : Severity.Info;
-            var doing = owner.WaitingOnLock is { } other && context.Locks.Locks.TryGetValue(other, out var otherLock)
+            Severity severity = l.Waiters.Count >= 8 ? Severity.Warning : Severity.Info;
+            string doing = owner.WaitingOnLock is { } other && context.Locks.Locks.TryGetValue(other, out LockRecord? otherLock)
                 ? $"is itself waiting for {Chip(otherLock.Ref.Uri)}"
                 : owner.State == ThreadState.Running
                     ? $"is running in {Code(owner.WhereName ?? owner.Where ?? "?")}"
                     : $"is {owner.StateLabel.ToLowerInvariant()} in {Code(owner.WhereName ?? owner.Where ?? "?")}";
 
-            var evidence = new List<EntityRef> { l.Ref, context.ThreadRef(owner) };
+            List<EntityRef> evidence = new() { l.Ref, context.ThreadRef(owner) };
             evidence.AddRange(l.Waiters.Take(6).Select(w => context.ThreadRef(context.ThreadsById[w])));
 
             yield return new AnalyzerResult(new Finding(

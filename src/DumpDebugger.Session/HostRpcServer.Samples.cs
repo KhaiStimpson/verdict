@@ -12,20 +12,20 @@ public sealed partial class HostRpcServer
     /// </summary>
     private async Task<GeneratedSample> GenerateSampleAsync(string scenario, CancellationToken ct)
     {
-        var exe = SampleGenerator.FindDumpGen()
+        string exe = SampleGenerator.FindDumpGen()
                   ?? throw new Core.Rpc.RpcException(new Core.Rpc.RpcError(Core.Rpc.RpcError.InternalError, "The sample generator (DumpGen) isn't bundled with this build."));
-        var output = Path.Combine(AppPaths.Ensure("Samples"), $"sample-{scenario}.dmp");
+        string output = Path.Combine(AppPaths.Ensure("Samples"), $"sample-{scenario}.dmp");
         await NotifyWebAsync("dump.progress", new ProgressNotification($"Generating '{scenario}' sample", 0.1, "Starting a sample app and waiting for it to reach the problem state")).ConfigureAwait(false);
 
-        var psi = new ProcessStartInfo(exe, $"\"{output}\" --scenario {scenario}")
+        ProcessStartInfo psi = new(exe, $"\"{output}\" --scenario {scenario}")
         {
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        using var process = Process.Start(psi)!;
-        var stderr = process.StandardError.ReadToEndAsync(ct);
+        using Process process = Process.Start(psi)!;
+        Task<string> stderr = process.StandardError.ReadToEndAsync(ct);
         _ = process.StandardOutput.ReadToEndAsync(ct);
         await process.WaitForExitAsync(ct).ConfigureAwait(false);
         if (process.ExitCode != 0 || !File.Exists(output))
@@ -66,17 +66,17 @@ public static class SampleGenerator
 
     public static string? FindDumpGen()
     {
-        var bundled = Path.Combine(AppContext.BaseDirectory, "Tools", "DumpGen", "DumpDebugger.DumpGen.exe");
+        string bundled = Path.Combine(AppContext.BaseDirectory, "Tools", "DumpGen", "DumpDebugger.DumpGen.exe");
         if (File.Exists(bundled))
         {
             return bundled;
         }
 
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        for (DirectoryInfo? dir = new(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
-            foreach (var config in new[] { "Debug", "Release" })
+            foreach (string config in new[] { "Debug", "Release" })
             {
-                var candidate = Path.Combine(dir.FullName, "src", "DumpDebugger.DumpGen", "bin", config, "net10.0", "DumpDebugger.DumpGen.exe");
+                string candidate = Path.Combine(dir.FullName, "src", "DumpDebugger.DumpGen", "bin", config, "net10.0", "DumpDebugger.DumpGen.exe");
                 if (File.Exists(candidate))
                 {
                     return candidate;

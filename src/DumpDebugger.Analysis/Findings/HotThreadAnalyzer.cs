@@ -37,21 +37,21 @@ public sealed class HotThreadAnalyzer : IFindingAnalyzer
     public IEnumerable<AnalyzerResult> Analyze(AnalysisContext context)
     {
         // The header's capture time is in whole seconds; a thread created after it proves the dump is later.
-        var times = context.ThreadTimes;
-        var created = times.Values.Where(t => t.Created is not null).Select(t => t.Created!.Value).ToList();
-        var capturedAt = context.Metadata.CapturedAt is { } c && created.Count > 0 ? (DateTimeOffset?)(created.Max() > c ? created.Max() : c) : context.Metadata.CapturedAt;
+        IReadOnlyDictionary<int, MinidumpHeader.ThreadTime> times = context.ThreadTimes;
+        List<DateTimeOffset> created = times.Values.Where(t => t.Created is not null).Select(t => t.Created!.Value).ToList();
+        DateTimeOffset? capturedAt = context.Metadata.CapturedAt is { } c && created.Count > 0 ? (DateTimeOffset?)(created.Max() > c ? created.Max() : c) : context.Metadata.CapturedAt;
 
-        var running = new List<Candidate>();
-        foreach (var t in context.Threads)
+        List<Candidate> running = new();
+        foreach (ThreadRecord t in context.Threads)
         {
             if (t.State != ThreadState.Running || t.Wait != WaitKind.None || t.Role is ThreadRole.Gc or ThreadRole.Finalizer || !t.Methods.Any(m => m is not null))
             {
                 continue;
             }
 
-            var cpu = TimeSpan.Zero;
-            var lifetime = TimeSpan.Zero;
-            if (times.TryGetValue(t.OsId, out var time))
+            TimeSpan cpu = TimeSpan.Zero;
+            TimeSpan lifetime = TimeSpan.Zero;
+            if (times.TryGetValue(t.OsId, out MinidumpHeader.ThreadTime? time))
             {
                 cpu = time.Cpu;
                 if (capturedAt is { } at && time.Created is { } start && at > start)
@@ -61,11 +61,11 @@ public sealed class HotThreadAnalyzer : IFindingAnalyzer
             }
 
             // Without a creation time the share is unknown; the CPU total alone has to do.
-            var share = lifetime > TimeSpan.Zero ? Math.Min(1, cpu / lifetime) : cpu > TimeSpan.Zero ? 1 : 0;
+            double share = lifetime > TimeSpan.Zero ? Math.Min(1, cpu / lifetime) : cpu > TimeSpan.Zero ? 1 : 0;
             running.Add(new Candidate(t, PatternOf(t), cpu, lifetime, cpu >= MinCpu && share >= MinCpuShare));
         }
 
-        var groups = running.GroupBy(x => (x.Pattern, Where: x.Thread.WhereName ?? x.Thread.Where ?? "?"))
+        IEnumerable<(HotPattern Pattern, string Where, List<Candidate> Threads)> groups = running.GroupBy(x => (x.Pattern, Where: x.Thread.WhereName ?? x.Thread.Where ?? "?"))
             .Select(g => (g.Key.Pattern, g.Key.Where, Threads: g.OrderByDescending(x => x.Cpu).ToList()))
             // One thread caught inside a regex or a dictionary proves nothing. Several at the same
             // place at the same instant, or one that has done little else, does.
@@ -73,7 +73,7 @@ public sealed class HotThreadAnalyzer : IFindingAnalyzer
             .OrderByDescending(g => g.Threads.Sum(x => x.Cpu.TotalSeconds))
             .Take(4);
 
-        foreach (var (pattern, where, threads) in groups)
+        foreach ((HotPattern pattern, string where, List<Candidate> threads) in groups)
         {
             yield return Describe(context, pattern, where, threads, times.Count > 0);
         }
@@ -81,33 +81,33 @@ public sealed class HotThreadAnalyzer : IFindingAnalyzer
 
     private AnalyzerResult Describe(AnalysisContext context, HotPattern pattern, string where, List<Candidate> threads, bool haveTimes)
     {
-        var n = threads.Count;
-        var first = threads[0].Thread;
-        var hot = threads.Any(x => x.Hot);
-        var cpu = TimeSpan.FromTicks(threads.Sum(x => x.Cpu.Ticks));
-        var lifetime = TimeSpan.FromTicks(threads.Sum(x => x.Lifetime.Ticks));
-        var used = !haveTimes || cpu < TimeSpan.FromMilliseconds(100)
+        int n = threads.Count;
+        ThreadRecord first = threads[0].Thread;
+        bool hot = threads.Any(x => x.Hot);
+        TimeSpan cpu = TimeSpan.FromTicks(threads.Sum(x => x.Cpu.Ticks));
+        TimeSpan lifetime = TimeSpan.FromTicks(threads.Sum(x => x.Lifetime.Ticks));
+        string? used = !haveTimes || cpu < TimeSpan.FromMilliseconds(100)
             ? null
             : $"{Cpu(cpu)} of CPU used" + (n > 1 ? " between them" : "")
               + (lifetime > TimeSpan.Zero ? $" ({Percent(Math.Min(1, cpu / lifetime))} of {(n > 1 ? "their lifetimes" : "its lifetime")})" : "");
-        var request = threads.Select(x => x.Thread.Request).FirstOrDefault(r => r is not null);
-        var evidence = new List<EntityRef>();
+        string? request = threads.Select(x => x.Thread.Request).FirstOrDefault(r => r is not null);
+        List<EntityRef> evidence = new();
         if (request is not null)
         {
             evidence.Add(EntityUri.RequestRef(request, Plural(n, "thread")));
         }
 
         evidence.AddRange(threads.Take(4).Select(x => context.ThreadRef(x.Thread)));
-        var are = n == 1 ? "is" : "are";
-        var magnitude = Math.Min(1, (cpu.TotalSeconds / 600) + (n / 50.0));
-        var chip = Chip(EntityUri.Thread(first.Id));
+        string are = n == 1 ? "is" : "are";
+        double magnitude = Math.Min(1, (cpu.TotalSeconds / 600) + (n / 50.0));
+        string chip = Chip(EntityUri.Thread(first.Id));
 
         switch (pattern)
         {
             case HotPattern.Regex:
                 {
-                    var (regex, input) = RegexOnStack(context.Runtime, first);
-                    var confidence = hot ? Confidence.High : Confidence.Medium;
+                    (string? regex, string? input) = RegexOnStack(context.Runtime, first);
+                    Confidence confidence = hot ? Confidence.High : Confidence.Medium;
                     return new AnalyzerResult(new Finding(
                         $"cpu.regex.{where}", Name, Severity.Warning, confidence,
                         $"{Plural(n, "thread")} {are} burning CPU in a regular expression called from {Code(where)}",
@@ -130,7 +130,7 @@ public sealed class HotThreadAnalyzer : IFindingAnalyzer
 
             case HotPattern.Dictionary:
                 {
-                    var legacy = context.Metadata.PrimaryRuntime()?.Family == RuntimeFamily.NetFramework;
+                    bool legacy = context.Metadata.PrimaryRuntime()?.Family == RuntimeFamily.NetFramework;
                     return new AnalyzerResult(new Finding(
                         $"cpu.dictionary.{where}", Name, Severity.Warning, Confidence.Medium,
                         $"{Plural(n, "thread")} {are} burning CPU inside a `Dictionary` or `HashSet` used by {Code(where)}",
@@ -151,7 +151,7 @@ public sealed class HotThreadAnalyzer : IFindingAnalyzer
 
             case HotPattern.Spin:
                 {
-                    var confidence = hot ? Confidence.High : Confidence.Medium;
+                    Confidence confidence = hot ? Confidence.High : Confidence.Medium;
                     return new AnalyzerResult(new Finding(
                         $"cpu.spin.{where}", Name, Severity.Warning, confidence,
                         $"{Plural(n, "thread")} {are} spin-waiting in {Code(where)}",
@@ -169,7 +169,7 @@ public sealed class HotThreadAnalyzer : IFindingAnalyzer
 
             default:
                 {
-                    var severity = threads[0].Cpu >= LongCpu ? Severity.Warning : Severity.Info;
+                    Severity severity = threads[0].Cpu >= LongCpu ? Severity.Warning : Severity.Info;
                     return new AnalyzerResult(new Finding(
                         $"cpu.busy.{where}", Name, severity, Confidence.Medium,
                         $"{Plural(n, "thread")} {(n == 1 ? "has" : "have")} been running {Code(where)} flat out",
@@ -191,13 +191,13 @@ public sealed class HotThreadAnalyzer : IFindingAnalyzer
     /// <summary>The pattern named by the framework frames above the thread's first application frame.</summary>
     private static HotPattern PatternOf(ThreadRecord t)
     {
-        var app = t.FirstAppFrameIndex;
+        int app = t.FirstAppFrameIndex;
         return Classify(t.Frames.Take(app >= 0 ? Math.Min(app, ScannedFrames) : ScannedFrames).Select(f => f.FullName));
     }
 
     internal static HotPattern Classify(IEnumerable<string?> frames)
     {
-        foreach (var frame in frames)
+        foreach (string? frame in frames)
         {
             if (frame is null)
             {
@@ -234,10 +234,10 @@ public sealed class HotThreadAnalyzer : IFindingAnalyzer
         string? input = null;
         try
         {
-            var app = t.FirstAppFrameIndex;
-            foreach (var root in t.Roots.Where(r => r.FrameIndex >= 0 && (app < 0 || r.FrameIndex < app)))
+            int app = t.FirstAppFrameIndex;
+            foreach (StackRootObject root in t.Roots.Where(r => r.FrameIndex >= 0 && (app < 0 || r.FrameIndex < app)))
             {
-                var obj = runtime.Heap.GetObject(root.Address);
+                ClrObject obj = runtime.Heap.GetObject(root.Address);
                 if (input is null && root.TypeName == "System.String")
                 {
                     input = obj.AsString(200);
@@ -258,7 +258,7 @@ public sealed class HotThreadAnalyzer : IFindingAnalyzer
 
     private static bool IsRegex(ClrType? type)
     {
-        for (var t = type; t is not null; t = t.BaseType)
+        for (ClrType? t = type; t is not null; t = t.BaseType)
         {
             if (t.Name == "System.Text.RegularExpressions.Regex")
             {

@@ -56,7 +56,7 @@ public sealed class SettingsStore
 
     public AppSettings Load()
     {
-        var root = ReadRoot();
+        JsonObject root = ReadRoot();
         return new AppSettings(
             Enum<ThemePreference>(root["Theme"], ThemePreference.System),
             Enum<ReducedMotionPreference>(root["ReducedMotion"], ReducedMotionPreference.System),
@@ -109,7 +109,7 @@ public sealed class SettingsStore
 
     public Task WriteSectionAsync<T>(string name, T value)
     {
-        var section = JsonSerializer.SerializeToNode(value, Json);
+        JsonNode? section = JsonSerializer.SerializeToNode(value, Json);
         return ChangeAsync(root => root[name] = section);
     }
 
@@ -119,7 +119,7 @@ public sealed class SettingsStore
     /// </summary>
     public void WriteSection<T>(string name, T value)
     {
-        var section = JsonSerializer.SerializeToNode(value, Json);
+        JsonNode? section = JsonSerializer.SerializeToNode(value, Json);
         TryChange(root => root[name] = section, lastAttempt: true);
     }
 
@@ -129,7 +129,7 @@ public sealed class SettingsStore
         await Changes.WaitAsync().ConfigureAwait(false);
         try
         {
-            for (var attempt = 1; !TryChange(change, lastAttempt: attempt == ReadAttempts); attempt++)
+            for (int attempt = 1; !TryChange(change, lastAttempt: attempt == ReadAttempts); attempt++)
             {
                 await Task.Delay(RetryDelay).ConfigureAwait(false);
             }
@@ -163,7 +163,7 @@ public sealed class SettingsStore
 
     /// <summary>Any JSON number will do: people edit this file, and 360.5 must not stop the app starting.</summary>
     private static int Width(JsonNode? node) =>
-        node?.GetValueKind() == JsonValueKind.Number && double.TryParse(node.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture, out var width)
+        node?.GetValueKind() == JsonValueKind.Number && double.TryParse(node.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture, out double width)
             ? ClampWidth((int)Math.Clamp(width, 0, int.MaxValue))
             : DefaultInspectorWidth;
 
@@ -171,7 +171,7 @@ public sealed class SettingsStore
 
     private static T Enum<T>(JsonNode? node, T fallback)
         where T : struct, System.Enum =>
-        node?.GetValueKind() == JsonValueKind.String && System.Enum.TryParse<T>(node.GetValue<string>(), ignoreCase: true, out var value)
+        node?.GetValueKind() == JsonValueKind.String && System.Enum.TryParse<T>(node.GetValue<string>(), ignoreCase: true, out T value)
             ? value
             : fallback;
 
@@ -185,7 +185,7 @@ public sealed class SettingsStore
         {
             if (!File.Exists(_path))
             {
-                var fresh = Migrate();
+                JsonObject fresh = Migrate();
                 WriteRoot(fresh);
                 return fresh;
             }
@@ -218,7 +218,7 @@ public sealed class SettingsStore
     /// <summary>First run: the defaults plus whatever the pre-Sagaro mcp.json and symbols.json held.</summary>
     private JsonObject Migrate()
     {
-        var root = Defaults();
+        JsonObject root = Defaults();
         if (_legacyRoot is null)
         {
             return root;
@@ -253,10 +253,10 @@ public sealed class SettingsStore
 
     private static JsonObject Pascal(JsonObject source)
     {
-        var result = new JsonObject();
-        foreach (var (key, value) in source)
+        JsonObject result = new();
+        foreach ((string key, JsonNode? value) in source)
         {
-            var name = key.Length == 0 ? key : char.ToUpperInvariant(key[0]) + key[1..];
+            string name = key.Length == 0 ? key : char.ToUpperInvariant(key[0]) + key[1..];
             result[name] = value is JsonObject inner ? Pascal(inner) : value?.DeepClone();
         }
 

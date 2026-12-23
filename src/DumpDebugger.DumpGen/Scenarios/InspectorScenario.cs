@@ -51,7 +51,7 @@ namespace Contoso.Inspector
 
         public static void HoldInterior(ManualResetEventSlim ready)
         {
-            ref var payload = ref PointInside();
+            ref long payload = ref PointInside();
             ready.Set();
             Thread.Sleep(Timeout.Infinite);
             payload++;
@@ -68,7 +68,7 @@ namespace Contoso.Scenarios
         public static Task RunAsync()
         {
             Inspector.Keeper.Attach();
-            using var ready = new ManualResetEventSlim();
+            using ManualResetEventSlim ready = new();
             new Thread(() => Inspector.Keeper.HoldInterior(ready)) { IsBackground = true, Name = "InteriorHolder" }.Start();
             ready.Wait();
             return ScenarioCatalog.ReadyAndParkAsync();

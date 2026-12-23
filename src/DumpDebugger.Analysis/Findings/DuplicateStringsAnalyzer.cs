@@ -30,24 +30,24 @@ public sealed class DuplicateStringsAnalyzer : IFindingAnalyzer
         }
 
         // Cheap exit: strings can't waste more than they occupy.
-        var strings = heap.Types.FirstOrDefault(t => t.Name == "System.String");
+        TypeAggregate? strings = heap.Types.FirstOrDefault(t => t.Name == "System.String");
         if (strings is null || (strings.LiveSize ?? strings.Size) < MinWastedBytes)
         {
             yield break;
         }
 
-        var index = explorer.Index;
-        var stringType = index.Types.FindIndex(t => t.IsString);
+        HeapIndex index = explorer.Index;
+        int stringType = index.Types.FindIndex(t => t.IsString);
         if (stringType < 0)
         {
             yield break;
         }
 
-        var clr = context.Runtime.Heap;
-        var stride = (int)Math.Max(1, strings.Live / MaxSampled);
-        var groups = new Dictionary<(long Size, ulong Hash), (int Count, ulong Sample)>();
-        var seen = 0L;
-        for (var i = 0; i < index.Count; i++)
+        ClrHeap clr = context.Runtime.Heap;
+        int stride = (int)Math.Max(1, strings.Live / MaxSampled);
+        Dictionary<(long Size, ulong Hash), (int Count, ulong Sample)> groups = new();
+        long seen = 0L;
+        for (int i = 0; i < index.Count; i++)
         {
             // Garbage strings (formatted log lines, request headers) cost nothing once collected.
             if (index.TypeIds[i] != stringType || !index.IsLive(i) || seen++ % stride != 0)
@@ -55,7 +55,7 @@ public sealed class DuplicateStringsAnalyzer : IFindingAnalyzer
                 continue;
             }
 
-            var text = clr.GetObject(index.Addresses[i], index.Types[stringType]).AsString(CompareChars);
+            string? text = clr.GetObject(index.Addresses[i], index.Types[stringType]).AsString(CompareChars);
             if (text is null)
             {
                 continue;
@@ -63,17 +63,17 @@ public sealed class DuplicateStringsAnalyzer : IFindingAnalyzer
 
             // The sample moves on at each power of two, so it ends up a typical copy from deep in
             // the run rather than the first one, which is often the original (a literal or a constant).
-            var key = (index.Sizes[i], Fnv(text + Ending(context.Runtime.DataTarget.DataReader, index.Addresses[i], text.Length)));
-            groups[key] = groups.TryGetValue(key, out var g)
+            (long, ulong) key = (index.Sizes[i], Fnv(text + Ending(context.Runtime.DataTarget.DataReader, index.Addresses[i], text.Length)));
+            groups[key] = groups.TryGetValue(key, out (int Count, ulong Sample) g)
                 ? (g.Count + 1, System.Numerics.BitOperations.IsPow2(g.Count + 1) ? index.Addresses[i] : g.Sample)
                 : (1, index.Addresses[i]);
         }
 
         long wasted = 0;
-        var repeated = 0;
+        int repeated = 0;
         ((long Size, ulong Hash) Key, (int Count, ulong Sample) Value)? top = null;
         long topWaste = 0;
-        foreach (var (key, value) in groups)
+        foreach (((long Size, ulong Hash) key, (int Count, ulong Sample) value) in groups)
         {
             if (value.Count < 2)
             {
@@ -81,7 +81,7 @@ public sealed class DuplicateStringsAnalyzer : IFindingAnalyzer
             }
 
             // One copy is needed; the rest are waste. A sampled count stands for `stride` times as many.
-            var waste = (((long)value.Count * stride) - 1) * key.Size;
+            long waste = (((long)value.Count * stride) - 1) * key.Size;
             wasted += waste;
             repeated++;
             if (waste > topWaste)
@@ -91,19 +91,19 @@ public sealed class DuplicateStringsAnalyzer : IFindingAnalyzer
             }
         }
 
-        var heapBytes = heap.LiveBytes ?? heap.Overview.TotalBytes;
-        var share = heapBytes == 0 ? 0 : (double)wasted / heapBytes;
+        long heapBytes = heap.LiveBytes ?? heap.Overview.TotalBytes;
+        double share = heapBytes == 0 ? 0 : (double)wasted / heapBytes;
         if (top is not { } worst || wasted < MinWastedBytes || share < MinShare)
         {
             yield break;
         }
 
-        var copies = (long)worst.Value.Count * stride;
-        var sample = clr.GetObject(worst.Value.Sample).AsString(CompareChars) ?? "";
-        var holder = HeapOwner.FieldHolding(explorer, worst.Value.Sample);
-        var severity = share >= 0.25 || wasted >= 256L * 1024 * 1024 ? Severity.Warning : Severity.Info;
-        var confidence = stride > 1 ? Confidence.Medium : Confidence.High;
-        var approx = stride > 1 ? "about " : "";
+        long copies = (long)worst.Value.Count * stride;
+        string sample = clr.GetObject(worst.Value.Sample).AsString(CompareChars) ?? "";
+        string? holder = HeapOwner.FieldHolding(explorer, worst.Value.Sample);
+        Severity severity = share >= 0.25 || wasted >= 256L * 1024 * 1024 ? Severity.Warning : Severity.Info;
+        Confidence confidence = stride > 1 ? Confidence.Medium : Confidence.High;
+        string approx = stride > 1 ? "about " : "";
         yield return new AnalyzerResult(new Finding(
             "strings.duplicates", Name, severity, confidence,
             $"{approx}{Bytes(wasted)} of duplicate strings ({Percent(share)} of the heap)" + (holder is null ? "" : $", mostly in {Code(holder)}"),
@@ -130,22 +130,22 @@ public sealed class DuplicateStringsAnalyzer : IFindingAnalyzer
     private static string Ending(IDataReader reader, ulong address, int alreadyRead)
     {
         // A string is its method table, an int length, then the characters.
-        var lengthAt = address + (ulong)reader.PointerSize;
-        var length = alreadyRead < CompareChars ? 0 : reader.Read<int>(lengthAt);
+        ulong lengthAt = address + (ulong)reader.PointerSize;
+        int length = alreadyRead < CompareChars ? 0 : reader.Read<int>(lengthAt);
         if (length <= CompareChars)
         {
             return "";
         }
 
-        var chars = new char[Math.Min(CompareChars, length - CompareChars)];
+        char[] chars = new char[Math.Min(CompareChars, length - CompareChars)];
         reader.Read(lengthAt + sizeof(int) + ((ulong)(length - chars.Length) * sizeof(char)), System.Runtime.InteropServices.MemoryMarshal.AsBytes(chars.AsSpan()));
         return new string(chars);
     }
 
     private static ulong Fnv(string s)
     {
-        var hash = 14695981039346656037UL;
-        foreach (var c in s)
+        ulong hash = 14695981039346656037UL;
+        foreach (char c in s)
         {
             hash = (hash ^ c) * 1099511628211UL;
         }

@@ -12,9 +12,9 @@ public sealed record HostOptions(string? StartupDumpPath, int? CdpPort, string? 
     {
         string? dump = null;
         int? cdp = null;
-        for (var i = 1; i < args.Length; i++)
+        for (int i = 1; i < args.Length; i++)
         {
-            if (args[i] == "--cdp" && i + 1 < args.Length && int.TryParse(args[i + 1], out var port))
+            if (args[i] == "--cdp" && i + 1 < args.Length && int.TryParse(args[i + 1], out int port))
             {
                 cdp = port;
                 i++;

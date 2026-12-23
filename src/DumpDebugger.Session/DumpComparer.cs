@@ -19,8 +19,8 @@ public static class DumpComparer
         SymbolSettings? symbols,
         CancellationToken ct)
     {
-        var a = await LoadOrBuildSnapshotAsync(baselinePath, open, onAnalyzing, symbols, ct).ConfigureAwait(false);
-        var b = await LoadOrBuildSnapshotAsync(currentPath, open, onAnalyzing, symbols, ct).ConfigureAwait(false);
+        HeapSnapshot a = await LoadOrBuildSnapshotAsync(baselinePath, open, onAnalyzing, symbols, ct).ConfigureAwait(false);
+        HeapSnapshot b = await LoadOrBuildSnapshotAsync(currentPath, open, onAnalyzing, symbols, ct).ConfigureAwait(false);
         return CompareEngine.Compare(a, b, bIsOpen: open.Any(s => s.IsFor(currentPath)), aIsOpen: open.Any(s => s.IsFor(baselinePath)));
     }
 
@@ -37,7 +37,7 @@ public static class DumpComparer
         }
 
         MinidumpArchitectureSniffer.Sniff(path); // throws for anything but a dump, before a sidecar folder appears beside it
-        var workspace = Workspace.For(path);
+        Workspace workspace = Workspace.For(path);
         if (workspace.TryLoadSnapshot() is { } cached)
         {
             return cached;
@@ -49,13 +49,13 @@ public static class DumpComparer
             await onAnalyzing(path).ConfigureAwait(false);
         }
 
-        await using var temp = await WorkerSession.StartAsync(path, (_, _) => { }, ct).ConfigureAwait(false);
-        var identity = (await temp.OpenDumpAsync(path, ct, symbols: symbols).ConfigureAwait(false)).RuntimeIdentity();
-        var diag = workspace.TryLoadDiagnosis(identity)
+        await using WorkerSession temp = await WorkerSession.StartAsync(path, (_, _) => { }, ct).ConfigureAwait(false);
+        string identity = (await temp.OpenDumpAsync(path, ct, symbols: symbols).ConfigureAwait(false)).RuntimeIdentity();
+        Diagnosis diag = workspace.TryLoadDiagnosis(identity)
                    ?? await temp.Connection.CallAsync<Diagnosis>("analysis.run", new AnalysisRunParams(), ct).ConfigureAwait(false)
                    ?? throw new RpcException(new RpcError(RpcError.InternalError, "Analysis returned nothing."));
         TryCache(() => workspace.SaveDiagnosis(diag, identity));
-        var snapshot = await temp.Connection.CallAsync<HeapSnapshot>("snapshot.build", new SnapshotParams(diag), ct).ConfigureAwait(false)
+        HeapSnapshot snapshot = await temp.Connection.CallAsync<HeapSnapshot>("snapshot.build", new SnapshotParams(diag), ct).ConfigureAwait(false)
                        ?? throw new RpcException(new RpcError(RpcError.InternalError, "Snapshot returned nothing."));
         TryCache(() => workspace.SaveSnapshot(snapshot, identity));
         return snapshot;

@@ -39,7 +39,7 @@ public sealed class AnalysisPipeline
     public async Task<Diagnosis> RunAsync(bool includeHeap, CancellationToken ct)
     {
         _clock.Start();
-        var dacTier = _index.Loaded.Metadata.PrimaryRuntime()?.DacTier;
+        DacResolutionTier? dacTier = _index.Loaded.Metadata.PrimaryRuntime()?.DacTier;
         SetStage("runtime", "Matched runtime & resolved DAC", StageStatus.Done, _index.OpenSeconds, DacLabel(dacTier));
         SetStage("threads", "Reading threads & stacks", StageStatus.Running);
         SetStage("locks", "Locks & wait-for graph", StageStatus.Pending);
@@ -53,18 +53,18 @@ public sealed class AnalysisPipeline
         await PublishAsync(false).ConfigureAwait(false);
 
         // Threads & locks.
-        var t0 = _clock.Elapsed.TotalSeconds;
-        var (threads, locks) = await _index.EnsureThreadsAsync(ct).ConfigureAwait(false);
+        double t0 = _clock.Elapsed.TotalSeconds;
+        (IReadOnlyList<ThreadRecord> threads, LockModel locks) = await _index.EnsureThreadsAsync(ct).ConfigureAwait(false);
         SetStage("threads", $"Read {Plural(threads.Count, "thread")} & stacks", StageStatus.Done, _clock.Elapsed.TotalSeconds - t0);
-        var cycles = locks.Cycles.Count;
-        var contended = locks.Locks.Values.Count(l => l.Waiters.Count > 0);
+        int cycles = locks.Cycles.Count;
+        int contended = locks.Locks.Values.Count(l => l.Waiters.Count > 0);
         SetStage("locks", "Locks & wait-for graph", StageStatus.Done, 0,
             cycles > 0 ? $"{Plural(cycles, "cycle")} found" : contended > 0 ? $"{Plural(contended, "contended lock")}" : "no contention",
             tone: cycles > 0 ? Tone.Critical : Tone.Neutral);
 
         _overview = await _index.WithClrAsync(() => HeapWalker.QuickOverview(_index.Runtime.Heap), ct).ConfigureAwait(false);
         _pool = await _index.WithClrAsync(() => ThreadPoolInspector.Read(_index.Runtime), ct).ConfigureAwait(false);
-        var threadTimes = MinidumpHeader.ReadThreadTimes(_index.Loaded.Metadata.DumpPath);
+        IReadOnlyDictionary<int, MinidumpHeader.ThreadTime> threadTimes = MinidumpHeader.ReadThreadTimes(_index.Loaded.Metadata.DumpPath);
         _context = new AnalysisContext { Runtime = _index.Runtime, Threads = threads, Locks = locks, Metadata = _index.Loaded.Metadata, Pool = _pool, ThreadTimes = threadTimes };
         await _index.WithClrAsync(() =>
         {
@@ -75,7 +75,7 @@ public sealed class AnalysisPipeline
 
         if (includeHeap)
         {
-            var heap = await WalkHeapAsync(locks, ct).ConfigureAwait(false);
+            HeapModel heap = await WalkHeapAsync(locks, ct).ConfigureAwait(false);
             _overview = heap.Overview;
             await IdentifyLargeObjectsAsync(ct).ConfigureAwait(false);
             _context = new AnalysisContext
@@ -93,7 +93,7 @@ public sealed class AnalysisPipeline
                 ThreadTimes = threadTimes,
             };
 
-            var ta = _clock.Elapsed.TotalSeconds;
+            double ta = _clock.Elapsed.TotalSeconds;
             SetStage("analyzers", "Thread-pool, async & exception analyzers", StageStatus.Running);
             await PublishAsync(false).ConfigureAwait(false);
             await _index.WithClrAsync(() =>
@@ -111,14 +111,14 @@ public sealed class AnalysisPipeline
 
     private async Task<HeapModel> WalkHeapAsync(LockModel locks, CancellationToken ct)
     {
-        var th = _clock.Elapsed.TotalSeconds;
+        double th = _clock.Elapsed.TotalSeconds;
         SetStage("heap", "Walking the heap", StageStatus.Running, null, null, 0);
         await PublishAsync(false).ConfigureAwait(false);
 
-        var unnamed = locks.Locks.Values.Where(l => !l.Named).Select(l => l.Address).ToHashSet();
-        var lastPublish = Stopwatch.StartNew();
+        HashSet<ulong> unnamed = locks.Locks.Values.Where(l => !l.Named).Select(l => l.Address).ToHashSet();
+        Stopwatch lastPublish = Stopwatch.StartNew();
         Dictionary<ulong, string> names = [];
-        var heap = await _index.WalkHeapAsync(() => HeapWalker.Walk(_index.Runtime, unnamed, (done, total) =>
+        HeapModel heap = await _index.WalkHeapAsync(() => HeapWalker.Walk(_index.Runtime, unnamed, (done, total) =>
         {
             SetStage("heap", "Walking the heap", StageStatus.Running, _clock.Elapsed.TotalSeconds - th,
                 $"{Bytes(done)} / {Bytes(total)}", total == 0 ? 1 : (double)done / total);
@@ -141,11 +141,11 @@ public sealed class AnalysisPipeline
     /// </summary>
     private async Task IdentifyLargeObjectsAsync(CancellationToken ct)
     {
-        var t0 = _clock.Elapsed.TotalSeconds;
+        double t0 = _clock.Elapsed.TotalSeconds;
         SetStage("objects", "Large-object identification", StageStatus.Running, 0, null, 0);
         await PublishAsync(false).ConfigureAwait(false);
-        var lastPublish = Stopwatch.StartNew();
-        var explorer = await _index.EnsureExplorerAsync((label, fraction) =>
+        Stopwatch lastPublish = Stopwatch.StartNew();
+        ObjectExplorer explorer = await _index.EnsureExplorerAsync((label, fraction) =>
         {
             SetStage("objects", "Large-object identification", StageStatus.Running, _clock.Elapsed.TotalSeconds - t0, label.ToLowerInvariant(), fraction);
             if (lastPublish.ElapsedMilliseconds > 300)
@@ -158,7 +158,7 @@ public sealed class AnalysisPipeline
         {
             // Warm the root and static-field maps now, so the first "why is it alive?" is instant.
             explorer.Roots();
-            var statics = explorer.Statics();
+            Dictionary<ulong, string> statics = explorer.Statics();
 
             // Locks held through a static field (common for app-wide gates) get named here.
             LockModelBuilder.ApplyHeapNames(_index.Locks!, _index.Locks!.Locks.Keys.Where(statics.ContainsKey).ToDictionary(a => a, a => statics[a]));
@@ -172,11 +172,11 @@ public sealed class AnalysisPipeline
 
     private void RunAnalyzers(AnalyzerStage stage)
     {
-        foreach (var analyzer in _analyzers.Where(a => a.Stage == stage))
+        foreach (IFindingAnalyzer analyzer in _analyzers.Where(a => a.Stage == stage))
         {
             try
             {
-                foreach (var result in analyzer.Analyze(_context!))
+                foreach (AnalyzerResult result in analyzer.Analyze(_context!))
                 {
                     _results.Add(result with { Finding = result.Finding with { Id = UniqueId(result.Finding.Id, _results.Select(r => r.Finding.Id).ToHashSet()) } });
                 }
@@ -198,8 +198,8 @@ public sealed class AnalysisPipeline
     /// <summary>Pins, links and compare look findings up by id, so a repeat gets a number; the first keeps the plain id.</summary>
     public static string UniqueId(string id, IReadOnlySet<string> taken)
     {
-        var unique = id;
-        for (var n = 2; taken.Contains(unique); n++)
+        string unique = id;
+        for (int n = 2; taken.Contains(unique); n++)
         {
             unique = $"{id}.{n}";
         }
@@ -211,10 +211,10 @@ public sealed class AnalysisPipeline
 
     private async Task<Diagnosis> PublishCoreAsync(bool complete)
     {
-        var ranked = _results.OrderByDescending(r => r.Finding.Score).ToList();
-        var md = _index.Loaded.Metadata;
-        var rt = md.PrimaryRuntime();
-        var summary = new DumpSummary(
+        List<AnalyzerResult> ranked = _results.OrderByDescending(r => r.Finding.Score).ToList();
+        DumpMetadata md = _index.Loaded.Metadata;
+        RuntimeInfo? rt = md.PrimaryRuntime();
+        DumpSummary summary = new(
             md.DumpPath,
             Path.GetFileName(md.DumpPath),
             md.FileSizeBytes,
@@ -229,7 +229,7 @@ public sealed class AnalysisPipeline
         IReadOnlyList<RequestCount> busiest;
         if (_context is not null && _overview is not null)
         {
-            var capture = CaptureState.Build(_context, ranked);
+            CaptureState capture = CaptureState.Build(_context, ranked);
             Capture = capture;
             verdict = VerdictSynthesizer.Synthesize(ranked, _context, complete, capture);
             vitals = VitalsBuilder.Build(_context, _overview, _pool);
@@ -244,7 +244,7 @@ public sealed class AnalysisPipeline
             busiest = [];
         }
 
-        var diagnosis = new Diagnosis(
+        Diagnosis diagnosis = new(
             Diagnosis.CurrentSchemaVersion,
             summary,
             verdict,

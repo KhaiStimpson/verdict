@@ -8,9 +8,9 @@ public class RpcConnectionTests
 {
     private static async Task<(NamedPipeServerStream Server, NamedPipeClientStream Client)> PipesAsync()
     {
-        var name = $"verdict-rpc-{Guid.NewGuid():N}";
-        var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-        var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+        string name = $"verdict-rpc-{Guid.NewGuid():N}";
+        NamedPipeServerStream server = new(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        NamedPipeClientStream client = new(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
         await Task.WhenAll(server.WaitForConnectionAsync(), client.ConnectAsync());
         return (server, client);
     }
@@ -20,17 +20,17 @@ public class RpcConnectionTests
     {
         // Both frames of every pair are readable at once, so the cancel is dispatched right behind its request.
         const int requests = 200;
-        var frames = new MemoryStream();
-        for (var i = 0; i < requests; i++)
+        MemoryStream frames = new();
+        for (int i = 0; i < requests; i++)
         {
             frames.Write(RpcFrame.Encode(RpcMessage.Request($"r{i}", "wait", null)));
             frames.Write(RpcFrame.Encode(RpcMessage.Notification(RpcConnection.CancelMethod, ContractJson.ToElement(new CancelParams($"r{i}")))));
         }
 
         frames.Position = 0;
-        var cancelled = 0;
-        var all = new TaskCompletionSource();
-        await using var connection = new RpcConnection(new ReadThenHang(frames), async (_, _, context) =>
+        int cancelled = 0;
+        TaskCompletionSource all = new();
+        await using RpcConnection connection = new(new ReadThenHang(frames), async (_, _, context) =>
         {
             try
             {
@@ -63,7 +63,7 @@ public class RpcConnectionTests
 
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
-            var read = input.Read(buffer.Span);
+            int read = input.Read(buffer.Span);
             if (read == 0)
             {
                 await Task.Delay(Timeout.Infinite, cancellationToken);
@@ -84,14 +84,14 @@ public class RpcConnectionTests
     [Fact]
     public async Task A_call_that_is_already_cancelled_is_never_sent()
     {
-        var (server, client) = await PipesAsync();
-        var handled = 0;
-        await using var worker = new RpcConnection(server, (_, _, _) =>
+        (NamedPipeServerStream server, NamedPipeClientStream client) = await PipesAsync();
+        int handled = 0;
+        await using RpcConnection worker = new(server, (_, _, _) =>
         {
             Interlocked.Increment(ref handled);
             return Task.FromResult<JsonElement?>(null);
         });
-        await using var caller = new RpcConnection(client);
+        await using RpcConnection caller = new(client);
         worker.Start();
         caller.Start();
 
@@ -104,8 +104,8 @@ public class RpcConnectionTests
     [Fact]
     public async Task A_call_after_the_connection_closed_fails_instead_of_waiting_forever()
     {
-        var (server, client) = await PipesAsync();
-        await using var caller = new RpcConnection(client);
+        (NamedPipeServerStream server, NamedPipeClientStream client) = await PipesAsync();
+        await using RpcConnection caller = new(client);
         caller.Start();
         await server.WriteAsync(new byte[] { 0xFF, 0xFF, 0xFF, 0x7F }); // a frame length no reader accepts
         await caller.Completion.WaitAsync(TimeSpan.FromSeconds(10));

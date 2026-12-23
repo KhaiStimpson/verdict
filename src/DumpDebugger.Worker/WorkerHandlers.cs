@@ -20,13 +20,13 @@ public sealed class WorkerHandlers : IDisposable
 
     public async Task<JsonElement?> HandleAsync(string method, JsonElement? @params, RpcCallContext context)
     {
-        var ct = context.Cancellation;
+        CancellationToken ct = context.Cancellation;
         switch (method)
         {
             case "dump.open":
                 {
-                    var request = Params<WorkerOpenParams>(@params);
-                    var assemblyPath = typeof(DumpIndex).Assembly.Location;
+                    WorkerOpenParams request = Params<WorkerOpenParams>(@params);
+                    string assemblyPath = typeof(DumpIndex).Assembly.Location;
                     await context.NotifyAsync("debug.event", new DebugNotification("worker", "build",
                         $"{System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}; Analysis DLL: {assemblyPath}; modified {File.GetLastWriteTimeUtc(assemblyPath):O}"));
                     // The online retry keeps the host's "Downloading" stage rather than regressing to "Loading dump".
@@ -37,7 +37,7 @@ public sealed class WorkerHandlers : IDisposable
                     // Release the previous DataTarget first: an x86 worker can't afford two views of a multi-GB dump.
                     _index?.Dispose();
                     _index = null;
-                    var index = await Task.Run(() => DumpIndex.OpenAsync(request.Path, request.AllowSymbolServer, async (stage, detail) =>
+                    DumpIndex index = await Task.Run(() => DumpIndex.OpenAsync(request.Path, request.AllowSymbolServer, async (stage, detail) =>
                     {
                         if (stage == "Downloading DAC")
                             await context.NotifyAsync("dump.progress", new ProgressNotification("Downloading matching DACs", 0.12, detail));
@@ -50,56 +50,56 @@ public sealed class WorkerHandlers : IDisposable
 
             case "analysis.run":
                 {
-                    var p = ContractJson.FromElement<AnalysisRunParams>(@params) ?? new AnalysisRunParams();
-                    var index = RequireRuntime();
+                    AnalysisRunParams p = ContractJson.FromElement<AnalysisRunParams>(@params) ?? new AnalysisRunParams();
+                    DumpIndex index = RequireRuntime();
                     await context.NotifyAsync("debug.event", new DebugNotification("worker", "analysis runtime",
                         $"{index.Runtime.ClrInfo.Flavor} {index.Runtime.ClrInfo.Version} (primary of {index.Loaded.Runtimes.Count} loaded); managed threads: {index.Loaded.Metadata.PrimaryRuntime()?.ManagedThreadCount}"));
-                    var pipeline = new AnalysisPipeline(index, d => context.NotifyAsync("analysis.updated", d));
+                    AnalysisPipeline pipeline = new(index, d => context.NotifyAsync("analysis.updated", d));
                     return ContractJson.ToElement(await pipeline.RunAsync(p.IncludeHeap, ct));
                 }
 
             case "threads.groups":
                 {
-                    var q = Params<ThreadGroupsQuery>(@params);
-                    var (threads, _) = await RequireRuntime().EnsureThreadsAsync(ct);
+                    ThreadGroupsQuery q = Params<ThreadGroupsQuery>(@params);
+                    (IReadOnlyList<ThreadRecord> threads, _) = await RequireRuntime().EnsureThreadsAsync(ct);
                     return ContractJson.ToElement(ThreadQueries.Groups(threads, q));
                 }
 
             case "threads.get":
                 {
-                    var q = Params<ThreadQuery>(@params);
-                    var (threads, locks) = await RequireRuntime().EnsureThreadsAsync(ct);
-                    var thread = threads.FirstOrDefault(t => t.Id == q.Id)
+                    ThreadQuery q = Params<ThreadQuery>(@params);
+                    (IReadOnlyList<ThreadRecord> threads, LockModel locks) = await RequireRuntime().EnsureThreadsAsync(ct);
+                    ThreadRecord thread = threads.FirstOrDefault(t => t.Id == q.Id)
                         ?? throw new RpcException(new RpcError(RpcError.InvalidParams, $"No thread #{q.Id} in this dump."));
                     return ContractJson.ToElement(ThreadQueries.Detail(thread, threads, locks));
                 }
 
             case "locks.graph":
                 {
-                    var q = ContractJson.FromElement<WaitGraphQuery>(@params) ?? new WaitGraphQuery(false);
-                    var (threads, locks) = await RequireRuntime().EnsureThreadsAsync(ct);
+                    WaitGraphQuery q = ContractJson.FromElement<WaitGraphQuery>(@params) ?? new WaitGraphQuery(false);
+                    (IReadOnlyList<ThreadRecord> threads, LockModel locks) = await RequireRuntime().EnsureThreadsAsync(ct);
                     return ContractJson.ToElement(LockModelBuilder.ToGraph(locks, threads, q.CyclesOnly));
                 }
 
             case "heap.summary":
                 {
-                    var heap = await RequireRuntime().EnsureHeapAsync(ct);
+                    HeapModel heap = await RequireRuntime().EnsureHeapAsync(ct);
                     return ContractJson.ToElement(HeapQueries.Summary(heap));
                 }
 
             case "heap.types":
                 {
-                    var q = Params<HeapTypesQuery>(@params);
-                    var heap = await RequireRuntime().EnsureHeapAsync(ct);
+                    HeapTypesQuery q = Params<HeapTypesQuery>(@params);
+                    HeapModel heap = await RequireRuntime().EnsureHeapAsync(ct);
                     return ContractJson.ToElement(HeapQueries.Types(heap, q));
                 }
 
             case "heap.largeObjects":
                 {
-                    var index = RequireRuntime();
+                    DumpIndex index = RequireRuntime();
                     if (index.LargeObjects is null)
                     {
-                        var explorer = await index.EnsureExplorerAsync(null, ct);
+                        ObjectExplorer explorer = await index.EnsureExplorerAsync(null, ct);
                         index.LargeObjects = await index.WithClrAsync(() => explorer.LargeObjects(), ct);
                     }
 
@@ -108,38 +108,38 @@ public sealed class WorkerHandlers : IDisposable
 
             case "heap.instances":
                 {
-                    var q = Params<InstancesQuery>(@params);
-                    var explorer = await RequireRuntime().EnsureExplorerAsync(null, ct);
+                    InstancesQuery q = Params<InstancesQuery>(@params);
+                    ObjectExplorer explorer = await RequireRuntime().EnsureExplorerAsync(null, ct);
                     return ContractJson.ToElement(await RequireRuntime().WithClrAsync(() => explorer.Instances(q), ct));
                 }
 
             case "objects.inspect":
                 {
-                    var q = Params<ObjectQuery>(@params);
-                    var explorer = await RequireRuntime().EnsureExplorerAsync(null, ct);
+                    ObjectQuery q = Params<ObjectQuery>(@params);
+                    ObjectExplorer explorer = await RequireRuntime().EnsureExplorerAsync(null, ct);
                     return ContractJson.ToElement(await RequireRuntime().WithClrAsync(() => explorer.Inspect(q), ct));
                 }
 
             case "objects.referrers":
                 {
-                    var q = Params<ReferrersQuery>(@params);
-                    var explorer = await RequireRuntime().EnsureExplorerAsync(null, ct);
+                    ReferrersQuery q = Params<ReferrersQuery>(@params);
+                    ObjectExplorer explorer = await RequireRuntime().EnsureExplorerAsync(null, ct);
                     return ContractJson.ToElement(await RequireRuntime().WithClrAsync(() => explorer.Referrers(q), ct));
                 }
 
             case "objects.roots":
                 {
-                    var q = Params<RootsQuery>(@params);
-                    var explorer = await RequireRuntime().EnsureExplorerAsync(null, ct);
+                    RootsQuery q = Params<RootsQuery>(@params);
+                    ObjectExplorer explorer = await RequireRuntime().EnsureExplorerAsync(null, ct);
                     return ContractJson.ToElement(await RequireRuntime().WithClrAsync(() => explorer.FindRoots(q, ct), ct));
                 }
 
             case "async.stacks":
                 {
-                    var index = RequireRuntime();
+                    DumpIndex index = RequireRuntime();
                     if (index.AsyncStacks is null)
                     {
-                        var explorer = await index.EnsureExplorerAsync(null, ct);
+                        ObjectExplorer explorer = await index.EnsureExplorerAsync(null, ct);
                         index.AsyncStacks = await index.WithClrAsync(() => AsyncStackWalker.Walk(index.Runtime, explorer.Index, ct), ct);
                     }
 
@@ -148,17 +148,17 @@ public sealed class WorkerHandlers : IDisposable
 
             case "snapshot.build":
                 {
-                    var p = Params<SnapshotParams>(@params);
-                    var index = RequireRuntime();
+                    SnapshotParams p = Params<SnapshotParams>(@params);
+                    DumpIndex index = RequireRuntime();
                     await index.EnsureThreadsAsync(ct);
                     await index.EnsureHeapAsync(ct);
-                    var explorer = await index.EnsureExplorerAsync(null, ct);
+                    ObjectExplorer explorer = await index.EnsureExplorerAsync(null, ct);
                     return ContractJson.ToElement(await index.WithClrAsync(() => SnapshotBuilder.Build(index, p.Diagnosis, explorer, ct), ct));
                 }
 
             case "symbols.configure":
                 {
-                    var p = Params<SymbolSettings>(@params);
+                    SymbolSettings p = Params<SymbolSettings>(@params);
                     if (_index is { HasRuntime: true } index)
                     {
                         await index.ConfigureSymbolsAsync(p, ct);
@@ -172,8 +172,8 @@ public sealed class WorkerHandlers : IDisposable
 
             case "source.snippet":
                 {
-                    var q = Params<SourceQuery>(@params);
-                    var index = RequireRuntime();
+                    SourceQuery q = Params<SourceQuery>(@params);
+                    DumpIndex index = RequireRuntime();
                     return ContractJson.ToElement(await Task.Run(() => index.Sources.Snippet(q), ct));
                 }
 

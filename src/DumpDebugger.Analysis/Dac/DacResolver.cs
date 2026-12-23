@@ -41,8 +41,8 @@ public static class DacResolver
     internal static async Task<ResolutionResult> TryCreateRuntimeAsync(ClrInfo clrInfo, DacLookup lookup, Func<DebugLibraryInfo, bool> include, CancellationToken ct)
     {
         Exception? firstError = null;
-        var label = $"{clrInfo.Flavor} {clrInfo.Version}";
-        foreach (var candidate in Candidates(clrInfo).Where(include))
+        string label = $"{clrInfo.Flavor} {clrInfo.Version}";
+        foreach (DebugLibraryInfo candidate in Candidates(clrInfo).Where(include))
         {
             ct.ThrowIfCancellationRequested();
             string? path;
@@ -97,7 +97,7 @@ public static class DacResolver
             return (null, DacResolutionTier.None);
         }
 
-        var ownIdentity = candidate.ArchivedUnder == SymbolProperties.Self;
+        bool ownIdentity = candidate.ArchivedUnder == SymbolProperties.Self;
         if (DacCache.TryGet(lookup.CacheDirectory, candidate.FileName, candidate.IndexTimeStamp, candidate.IndexFileSize, ownIdentity, candidate.TargetArchitecture) is { } cached)
         {
             return (cached, DacResolutionTier.AppCache);
@@ -114,7 +114,7 @@ public static class DacResolver
         }
 
         await lookup.ReportAsync("Downloading DAC", $"{candidate.FileName} for {label} from {downloader.Server.Host}").ConfigureAwait(false);
-        var downloaded = await downloader.DownloadAsync(lookup.CacheDirectory, candidate.FileName, candidate.IndexTimeStamp, candidate.IndexFileSize,
+        string? downloaded = await downloader.DownloadAsync(lookup.CacheDirectory, candidate.FileName, candidate.IndexTimeStamp, candidate.IndexFileSize,
                 ownIdentity, candidate.TargetArchitecture,
                 (done, total) => lookup.ReportAsync("Downloading DAC",
                     $"{candidate.FileName} for {label}: {Megabytes(done)}{(total is { } t ? $" of {Megabytes(t)}" : "")}"), ct)
@@ -140,8 +140,8 @@ public static class RuntimeSelection
     /// <returns>The index of the primary runtime, or -1 when none loaded (thread count null).</returns>
     public static int ChoosePrimary(IReadOnlyList<(RuntimeFamily Family, int? ManagedThreads)> runtimes)
     {
-        var best = -1;
-        for (var i = 0; i < runtimes.Count; i++)
+        int best = -1;
+        for (int i = 0; i < runtimes.Count; i++)
         {
             if (runtimes[i].ManagedThreads is not { } threads)
             {

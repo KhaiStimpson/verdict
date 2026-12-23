@@ -1,3 +1,4 @@
+using DumpDebugger.Analysis.Threads;
 using DumpDebugger.Core.Contracts;
 using static DumpDebugger.Analysis.Findings.Text;
 
@@ -18,14 +19,14 @@ public sealed class ThreadCountAnalyzer : IFindingAnalyzer
 
     public IEnumerable<AnalyzerResult> Analyze(AnalysisContext context)
     {
-        var dedicated = context.Threads.Where(t => t.Role == ThreadRole.Background && t.WhereIsApp).ToList();
-        foreach (var group in dedicated.GroupBy(t => t.WhereName ?? t.Where ?? "?").Where(g => g.Count() >= MinThreads).OrderByDescending(g => g.Count()).Take(2))
+        List<ThreadRecord> dedicated = context.Threads.Where(t => t.Role == ThreadRole.Background && t.WhereIsApp).ToList();
+        foreach (IGrouping<string, ThreadRecord> group in dedicated.GroupBy(t => t.WhereName ?? t.Where ?? "?").Where(g => g.Count() >= MinThreads).OrderByDescending(g => g.Count()).Take(2))
         {
-            var n = group.Count();
-            var where = group.Key;
-            var state = group.GroupBy(t => t.StateLabel).OrderByDescending(g => g.Count()).First().Key;
-            var parked = group.Count(t => t.State is ThreadState.Blocked or ThreadState.Waiting);
-            var severity = n >= WarnThreads ? Severity.Warning : Severity.Info;
+            int n = group.Count();
+            string where = group.Key;
+            string state = group.GroupBy(t => t.StateLabel).OrderByDescending(g => g.Count()).First().Key;
+            int parked = group.Count(t => t.State is ThreadState.Blocked or ThreadState.Waiting);
+            Severity severity = n >= WarnThreads ? Severity.Warning : Severity.Info;
             yield return new AnalyzerResult(new Finding(
                 $"threads.dedicated.{where}", Name, severity, Confidence.High,
                 $"{Plural(n, "dedicated thread")} are in {Code(where)}" + (parked >= n * 0.75 ? $", almost all waiting ({state})" : ""),

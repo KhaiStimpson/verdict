@@ -5,8 +5,12 @@ using Microsoft.UI;
 using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
 using Windows.Graphics;
+using Windows.Storage;
+using Windows.Storage.Pickers;
+using Windows.UI;
 
 namespace DumpDebugger.Host;
 
@@ -51,7 +55,7 @@ public sealed partial class MainWindow : Window, IHostPlatform
         // follows Windows, so the window never opens in the wrong theme.
         _settings = SettingsStore.Default.Load();
         ApplyTheme(ResolveTheme(_settings.Theme));
-        var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
+        string icon = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
         if (File.Exists(icon))
         {
             AppWindow.SetIcon(icon);
@@ -85,19 +89,19 @@ public sealed partial class MainWindow : Window, IHostPlatform
 
     private async Task InitializeWebViewAsync()
     {
-        var envOptions = new CoreWebView2EnvironmentOptions();
+        CoreWebView2EnvironmentOptions envOptions = new();
         if (_options.CdpPort is { } port)
         {
             envOptions.AdditionalBrowserArguments = $"--remote-debugging-port={port}";
         }
 
-        var environment = await CoreWebView2Environment.CreateWithOptionsAsync(
+        CoreWebView2Environment environment = await CoreWebView2Environment.CreateWithOptionsAsync(
             browserExecutableFolder: null,
             userDataFolder: AppPaths.Ensure("WebView2"),
             options: envOptions);
         await Web.EnsureCoreWebView2Async(environment);
 
-        var core = Web.CoreWebView2;
+        CoreWebView2 core = Web.CoreWebView2;
         core.Settings.AreDefaultContextMenusEnabled = false;
         core.Settings.AreDevToolsEnabled = true;
         core.Settings.IsStatusBarEnabled = false;
@@ -120,7 +124,7 @@ public sealed partial class MainWindow : Window, IHostPlatform
         }
         else
         {
-            var webRoot = Path.Combine(AppContext.BaseDirectory, "web");
+            string webRoot = Path.Combine(AppContext.BaseDirectory, "web");
             core.SetVirtualHostNameToFolderMapping(VirtualHost, webRoot, CoreWebView2HostResourceAccessKind.DenyCors);
             core.Navigate($"https://{VirtualHost}/index.html");
         }
@@ -128,8 +132,8 @@ public sealed partial class MainWindow : Window, IHostPlatform
 
     /// <summary>The bridge opens files and hands out the MCP token, so only the app's own page may use it.</summary>
     private bool IsAppPage(string uri) =>
-        Uri.TryCreate(uri, UriKind.Absolute, out var page)
-        && Uri.TryCreate(_options.DevServerUrl ?? $"https://{VirtualHost}", UriKind.Absolute, out var app)
+        Uri.TryCreate(uri, UriKind.Absolute, out Uri? page)
+        && Uri.TryCreate(_options.DevServerUrl ?? $"https://{VirtualHost}", UriKind.Absolute, out Uri? app)
         && Uri.Compare(page, app, UriComponents.SchemeAndServer, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0;
 
     private void OnWebMessageReceived(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args)
@@ -149,10 +153,10 @@ public sealed partial class MainWindow : Window, IHostPlatform
             json = args.WebMessageAsJson;
         }
 
-        var files = new List<string>();
+        List<string> files = new();
         if (args.AdditionalObjects is { } objects)
         {
-            foreach (var item in objects)
+            foreach (object item in objects)
             {
                 if (item is CoreWebView2File file)
                 {
@@ -166,8 +170,8 @@ public sealed partial class MainWindow : Window, IHostPlatform
 
     private Task SendToWebAsync(string json)
     {
-        var tcs = new TaskCompletionSource();
-        var queued = DispatcherQueue.TryEnqueue(() =>
+        TaskCompletionSource tcs = new();
+        bool queued = DispatcherQueue.TryEnqueue(() =>
         {
             try
             {
@@ -190,7 +194,7 @@ public sealed partial class MainWindow : Window, IHostPlatform
 
     public Task<string?> PickDumpFileAsync() => OnUiThreadAsync(async () =>
     {
-        var picker = new Windows.Storage.Pickers.FileOpenPicker
+        FileOpenPicker picker = new()
         {
             SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.Downloads,
             ViewMode = Windows.Storage.Pickers.PickerViewMode.List,
@@ -198,42 +202,42 @@ public sealed partial class MainWindow : Window, IHostPlatform
         picker.FileTypeFilter.Add(".dmp");
         picker.FileTypeFilter.Add("*");
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
-        var file = await picker.PickSingleFileAsync();
+        StorageFile file = await picker.PickSingleFileAsync();
         return file?.Path;
     });
 
     public Task<string?> PickFolderAsync() => OnUiThreadAsync(async () =>
     {
-        var picker = new Windows.Storage.Pickers.FolderPicker
+        FolderPicker picker = new()
         {
             SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.ComputerFolder,
             ViewMode = Windows.Storage.Pickers.PickerViewMode.List,
         };
         picker.FileTypeFilter.Add("*");
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
-        var folder = await picker.PickSingleFolderAsync();
+        StorageFolder folder = await picker.PickSingleFolderAsync();
         return folder?.Path;
     });
 
     public Task<string?> PickSaveFileAsync(string suggestedName, string extension) => OnUiThreadAsync(async () =>
     {
-        var picker = new Windows.Storage.Pickers.FileSavePicker
+        FileSavePicker picker = new()
         {
             SuggestedFileName = Path.GetFileNameWithoutExtension(suggestedName),
             SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.DocumentsLibrary,
         };
         picker.FileTypeChoices.Add(extension.TrimStart('.').ToUpperInvariant(), [extension]);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
-        var file = await picker.PickSaveFileAsync();
+        StorageFile file = await picker.PickSaveFileAsync();
         return file?.Path;
     });
 
     public Task<bool> RequestDacDownloadAsync(Core.Dump.DumpMetadata metadata, CancellationToken ct) => OnUiThreadAsync(async () =>
     {
         ct.ThrowIfCancellationRequested();
-        var missing = metadata.Runtimes.Where(r => !r.IsManagedAnalysisAvailable)
+        IEnumerable<string> missing = metadata.Runtimes.Where(r => !r.IsManagedAnalysisAvailable)
             .Select(r => $"{r.Family} {r.ProductVersion} (build {r.Version})");
-        var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog
+        ContentDialog dialog = new()
         {
             XamlRoot = Content.XamlRoot,
             RequestedTheme = _theme,
@@ -244,8 +248,8 @@ public sealed partial class MainWindow : Window, IHostPlatform
             CloseButtonText = "Stay offline",
             DefaultButton = Microsoft.UI.Xaml.Controls.ContentDialogButton.Close,
         };
-        using var registration = ct.Register(() => DispatcherQueue.TryEnqueue(() => dialog.Hide()));
-        var result = await dialog.ShowAsync();
+        using CancellationTokenRegistration registration = ct.Register(() => DispatcherQueue.TryEnqueue(() => dialog.Hide()));
+        ContentDialogResult result = await dialog.ShowAsync();
         ct.ThrowIfCancellationRequested();
         return result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary;
     });
@@ -254,8 +258,8 @@ public sealed partial class MainWindow : Window, IHostPlatform
     {
         DispatcherQueue.TryEnqueue(() =>
         {
-            var scale = Content?.XamlRoot?.RasterizationScale ?? 1.0;
-            var source = InputNonClientPointerSource.GetForWindowId(AppWindow.Id);
+            double scale = Content?.XamlRoot?.RasterizationScale ?? 1.0;
+            InputNonClientPointerSource source = InputNonClientPointerSource.GetForWindowId(AppWindow.Id);
             source.SetRegionRects(NonClientRegionKind.Passthrough, rects.Select(r => new RectInt32(
                 (int)Math.Round(r.X * scale),
                 (int)Math.Round(r.Y * scale),
@@ -274,14 +278,14 @@ public sealed partial class MainWindow : Window, IHostPlatform
     private void ApplyTheme(AppTheme theme)
     {
         _appTheme = theme;
-        var light = theme == AppTheme.Light;
+        bool light = theme == AppTheme.Light;
         _theme = light ? ElementTheme.Light : ElementTheme.Dark;
         Root.RequestedTheme = _theme;
-        var bar = AppWindow.TitleBar;
+        AppWindowTitleBar bar = AppWindow.TitleBar;
 
         if (NativeMethods.IsHighContrastOn())
         {
-            var window = _uiSettings.UIElementColor(Windows.UI.ViewManagement.UIElementType.Window);
+            Color window = _uiSettings.UIElementColor(Windows.UI.ViewManagement.UIElementType.Window);
             Root.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(window);
             Web.DefaultBackgroundColor = window;
             bar.ButtonForegroundColor = null;
@@ -293,7 +297,7 @@ public sealed partial class MainWindow : Window, IHostPlatform
             return;
         }
 
-        var bg0 = light ? GaugeColors.Light.Bg0 : GaugeColors.Dark.Bg0;
+        Color bg0 = light ? GaugeColors.Light.Bg0 : GaugeColors.Dark.Bg0;
         Root.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(bg0);
         Web.DefaultBackgroundColor = bg0;
 
@@ -315,7 +319,7 @@ public sealed partial class MainWindow : Window, IHostPlatform
     {
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
-            var scale = Root.XamlRoot?.RasterizationScale ?? 1.0;
+            double scale = Root.XamlRoot?.RasterizationScale ?? 1.0;
             presenter.PreferredMinimumWidth = (int)Math.Ceiling(MinWidth * scale);
             presenter.PreferredMinimumHeight = (int)Math.Ceiling(MinHeight * scale);
         }
@@ -324,12 +328,12 @@ public sealed partial class MainWindow : Window, IHostPlatform
     /// <summary>A saved settings change: re-apply the theme (chrome and injected script) and motion.</summary>
     private async Task ApplySettingsAsync(AppSettings settings)
     {
-        var themeChanged = settings.Theme != _settings.Theme;
-        var motionChanged = settings.ReducedMotion != _settings.ReducedMotion;
+        bool themeChanged = settings.Theme != _settings.Theme;
+        bool motionChanged = settings.ReducedMotion != _settings.ReducedMotion;
         _settings = settings;
         if (themeChanged)
         {
-            var theme = ResolveTheme(settings.Theme);
+            AppTheme theme = ResolveTheme(settings.Theme);
             ApplyTheme(theme);
             await SetThemeScriptAsync(theme);
         }
@@ -366,7 +370,7 @@ public sealed partial class MainWindow : Window, IHostPlatform
 
         // The script runs before the document is parsed, when <html> may not exist yet: set the
         // attribute as soon as the root element appears.
-        var name = theme == AppTheme.Light ? "light" : "dark";
+        string name = theme == AppTheme.Light ? "light" : "dark";
         _themeScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(
             "(function (t) {" +
             "  var set = function () { var r = document.documentElement; if (r) { r.dataset.theme = t; return true; } return false; };" +
@@ -385,7 +389,7 @@ public sealed partial class MainWindow : Window, IHostPlatform
             return;
         }
 
-        var features = preference switch
+        string features = preference switch
         {
             ReducedMotionPreference.On => "[{\"name\":\"prefers-reduced-motion\",\"value\":\"reduce\"}]",
             ReducedMotionPreference.Off => "[{\"name\":\"prefers-reduced-motion\",\"value\":\"no-preference\"}]",
@@ -416,7 +420,7 @@ public sealed partial class MainWindow : Window, IHostPlatform
 
     private Task<T> OnUiThreadAsync<T>(Func<Task<T>> work)
     {
-        var tcs = new TaskCompletionSource<T>();
+        TaskCompletionSource<T> tcs = new();
         DispatcherQueue.TryEnqueue(async () =>
         {
             try

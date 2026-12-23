@@ -31,15 +31,15 @@ public sealed class CrashCauseAnalyzer : IFindingAnalyzer
 
     public IEnumerable<AnalyzerResult> Analyze(AnalysisContext context)
     {
-        var md = context.Metadata;
-        var crashThread = md.CrashThreadOsId is { } os ? context.Threads.FirstOrDefault(t => t.OsId == os) : null;
-        var explained = false;
+        DumpMetadata md = context.Metadata;
+        ThreadRecord? crashThread = md.CrashThreadOsId is { } os ? context.Threads.FirstOrDefault(t => t.OsId == os) : null;
+        bool explained = false;
 
-        foreach (var t in context.Threads)
+        foreach (ThreadRecord t in context.Threads)
         {
-            var overflowed = t.Exception == StackOverflowType || (t == crashThread && md.CrashExceptionCode == StackOverflowCode);
-            var names = t.Frames.Select((f, i) => i < t.Methods.Count && t.Methods[i] is { } m ? FrameClassifier.DisplayName(m) : f.Display).ToList();
-            var loop = LoopOf(names);
+            bool overflowed = t.Exception == StackOverflowType || (t == crashThread && md.CrashExceptionCode == StackOverflowCode);
+            List<string> names = t.Frames.Select((f, i) => i < t.Methods.Count && t.Methods[i] is { } m ? FrameClassifier.DisplayName(m) : f.Display).ToList();
+            IReadOnlyList<string>? loop = LoopOf(names);
 
             // The runtime can't walk a stack that has overflowed, so the frames are usually
             // missing: read the methods straight from the thread's stack memory instead.
@@ -59,9 +59,9 @@ public sealed class CrashCauseAnalyzer : IFindingAnalyzer
             }
         }
 
-        foreach (var t in context.Threads)
+        foreach (ThreadRecord t in context.Threads)
         {
-            var failFast = t.Frames.Take(16).ToList().FindLastIndex(f => f.FullName == "System.Environment.FailFast");
+            int failFast = t.Frames.Take(16).ToList().FindLastIndex(f => f.FullName == "System.Environment.FailFast");
             if (failFast >= 0)
             {
                 explained = true;
@@ -78,11 +78,11 @@ public sealed class CrashCauseAnalyzer : IFindingAnalyzer
 
     private AnalyzerResult StackOverflow(AnalysisContext context, ThreadRecord t, IReadOnlyList<string>? loop)
     {
-        var stack = t.StackCommittedBytes is { } bytes ? $"{Bytes(bytes)} of stack used up" : "its stack used up";
-        var title = loop is null ? "Stack overflow: a thread ran out of stack" : $"Stack overflow: {DescribeLoop(loop)}";
-        var why = $"Thread #{t.Id} · {stack}"
+        string stack = t.StackCommittedBytes is { } bytes ? $"{Bytes(bytes)} of stack used up" : "its stack used up";
+        string title = loop is null ? "Stack overflow: a thread ran out of stack" : $"Stack overflow: {DescribeLoop(loop)}";
+        string why = $"Thread #{t.Id} · {stack}"
                   + (loop is null ? "" : loop.Count == 1 ? " · the same frame repeats all the way down" : $" · the same {loop.Count} frames repeat all the way down");
-        var headline = loop is null
+        string headline = loop is null
             ? "The process crashed with a stack overflow."
             : loop.Count == 1
                 ? $"The process crashed with a stack overflow: {loop[0]} called itself until the thread ran out of stack."
@@ -121,7 +121,7 @@ public sealed class CrashCauseAnalyzer : IFindingAnalyzer
 
     private AnalyzerResult FailFast(AnalysisContext context, ThreadRecord t, int failFastFrame)
     {
-        var caller = failFastFrame + 1 < t.Frames.Count
+        string? caller = failFastFrame + 1 < t.Frames.Count
             ? t.Methods[failFastFrame + 1] is { } m ? FrameClassifier.DisplayName(m) : t.Frames[failFastFrame + 1].Display
             : null;
         string? message = null;
@@ -158,9 +158,9 @@ public sealed class CrashCauseAnalyzer : IFindingAnalyzer
 
     private AnalyzerResult NativeCrash(AnalysisContext context, ThreadRecord? t, uint code, string what)
     {
-        var where = t is { WhereIsApp: true, WhereName: { } w } ? w : null;
-        var hex = $"0x{code:X8}";
-        var meaning = code switch
+        string? where = t is { WhereIsApp: true, WhereName: { } w } ? w : null;
+        string hex = $"0x{code:X8}";
+        string meaning = code switch
         {
             0xC0000005 => "The code read or wrote memory it doesn't own. In a .NET process that almost always comes from native or unsafe code: a P/Invoke with the wrong signature, a buffer that was freed or moved while native code still used it, pointer arithmetic in an `unsafe` block, or a bug in a native library. The managed heap may also have been corrupted earlier by one of those, in which case the crash site is a victim rather than the cause.",
             0xC0000374 => "The Windows heap found its own bookkeeping damaged. Something wrote past the end of a native allocation, or freed one twice, some time before this point: the thread that crashed is usually the one that noticed, not the one that did it.",
@@ -207,11 +207,11 @@ public sealed class CrashCauseAnalyzer : IFindingAnalyzer
     /// </summary>
     internal static (int Start, int Period)? FindRecursion(IReadOnlyList<string> frames)
     {
-        for (var start = 0; start < Math.Min(24, frames.Count); start++)
+        for (int start = 0; start < Math.Min(24, frames.Count); start++)
         {
-            for (var period = 1; period <= MaxPeriod; period++)
+            for (int period = 1; period <= MaxPeriod; period++)
             {
-                var run = 0;
+                int run = 0;
                 while (start + run + period < frames.Count && frames[start + run] == frames[start + run + period])
                 {
                     run++;
@@ -234,35 +234,35 @@ public sealed class CrashCauseAnalyzer : IFindingAnalyzer
     /// </summary>
     private static List<string> ScanStack(ClrRuntime runtime, ThreadRecord t, DumpArchitecture architecture)
     {
-        var names = new List<string>();
+        List<string> names = new();
         try
         {
-            var thread = runtime.Threads.FirstOrDefault(x => x.OSThreadId == (uint)t.OsId);
+            ClrThread? thread = runtime.Threads.FirstOrDefault(x => x.OSThreadId == (uint)t.OsId);
             if (thread is null || thread.StackBase <= thread.StackLimit || thread.StackLimit == 0)
             {
                 return names;
             }
 
-            var reader = runtime.DataTarget.DataReader;
-            var pointerSize = reader.PointerSize;
-            var (low, high) = (thread.StackLimit, thread.StackBase);
-            var end = Math.Min(high, low + ScanBytes);
-            var resolved = new Dictionary<ulong, string?>();
-            var page = new byte[4096];
-            var lookups = 0;
-            for (var address = low; address < end; address += (ulong)page.Length)
+            IDataReader reader = runtime.DataTarget.DataReader;
+            int pointerSize = reader.PointerSize;
+            (ulong low, ulong high) = (thread.StackLimit, thread.StackBase);
+            ulong end = Math.Min(high, low + ScanBytes);
+            Dictionary<ulong, string?> resolved = new();
+            byte[] page = new byte[4096];
+            int lookups = 0;
+            for (ulong address = low; address < end; address += (ulong)page.Length)
             {
                 // Read a page at a time: the guard pages at the very bottom may not be in the dump.
-                var read = reader.Read(address, page);
-                for (var offset = 0; offset + pointerSize <= read; offset += pointerSize)
+                int read = reader.Read(address, page);
+                for (int offset = 0; offset + pointerSize <= read; offset += pointerSize)
                 {
-                    var value = pointerSize == 8 ? BitConverter.ToUInt64(page, offset) : BitConverter.ToUInt32(page, offset);
+                    ulong value = pointerSize == 8 ? BitConverter.ToUInt64(page, offset) : BitConverter.ToUInt32(page, offset);
                     if (value < 0x10000 || (value >= low && value < high))
                     {
                         continue;
                     }
 
-                    if (!resolved.TryGetValue(value, out var name))
+                    if (!resolved.TryGetValue(value, out string? name))
                     {
                         if (++lookups > MaxLookups)
                         {
@@ -308,7 +308,7 @@ public sealed class CrashCauseAnalyzer : IFindingAnalyzer
 
         if (architecture == DumpArchitecture.Arm64)
         {
-            var instruction = BitConverter.ToUInt32(before[^4..]);
+            uint instruction = BitConverter.ToUInt32(before[^4..]);
             return (instruction & 0xFC000000) == 0x94000000      // BL
                    || (instruction & 0xFFFFFC1F) == 0xD63F0000;  // BLR
         }

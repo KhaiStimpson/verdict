@@ -25,14 +25,14 @@ public sealed class DynamicAssemblyAnalyzer : IFindingAnalyzer
 
     public IEnumerable<AnalyzerResult> Analyze(AnalysisContext context)
     {
-        var modules = context.Runtime.EnumerateModules().ToList();
-        var dynamic = modules.Where(m => m.IsDynamic).ToList();
+        List<ClrModule> modules = context.Runtime.EnumerateModules().ToList();
+        List<ClrModule> dynamic = modules.Where(m => m.IsDynamic).ToList();
         if (dynamic.Count >= MinDynamic)
         {
             yield return Generated(context.Runtime, modules.Count, dynamic);
         }
 
-        var copies = modules.Where(m => !m.IsDynamic && !string.IsNullOrEmpty(m.Name))
+        List<IGrouping<string, ClrModule>> copies = modules.Where(m => !m.IsDynamic && !string.IsNullOrEmpty(m.Name))
             .GroupBy(m => Path.GetFileName(m.Name!), StringComparer.OrdinalIgnoreCase)
             .Where(g => g.Count() >= MinCopies)
             .OrderByDescending(g => g.Count())
@@ -46,19 +46,19 @@ public sealed class DynamicAssemblyAnalyzer : IFindingAnalyzer
     private AnalyzerResult Generated(ClrRuntime runtime, int total, List<ClrModule> dynamic)
     {
         // What a generated assembly is for shows in the types it defines.
-        var firstTypes = new Dictionary<string, int>();
-        var serialized = new Dictionary<string, int>();
-        var sampled = 0;
-        var xml = 0;
-        foreach (var module in dynamic.Take(SampledModules))
+        Dictionary<string, int> firstTypes = new();
+        Dictionary<string, int> serialized = new();
+        int sampled = 0;
+        int xml = 0;
+        foreach (ClrModule module in dynamic.Take(SampledModules))
         {
             sampled++;
-            var names = TypeNames(runtime, module);
-            var writer = names.FirstOrDefault(n => n.StartsWith(XmlSerializerNamespace + "XmlSerializationWriter", StringComparison.Ordinal));
+            List<string> names = TypeNames(runtime, module);
+            string? writer = names.FirstOrDefault(n => n.StartsWith(XmlSerializerNamespace + "XmlSerializationWriter", StringComparison.Ordinal));
             if (writer is not null)
             {
                 xml++;
-                var target = writer[(XmlSerializerNamespace.Length + "XmlSerializationWriter".Length)..];
+                string target = writer[(XmlSerializerNamespace.Length + "XmlSerializationWriter".Length)..];
                 serialized[target] = serialized.GetValueOrDefault(target) + 1;
             }
             else if (names.FirstOrDefault() is { } first)
@@ -67,15 +67,15 @@ public sealed class DynamicAssemblyAnalyzer : IFindingAnalyzer
             }
         }
 
-        var n = dynamic.Count;
-        var severity = n >= WarnDynamic ? Severity.Warning : Severity.Info;
-        var share = $"{Count(n)} of the {Count(total)} loaded modules were generated at run time";
-        var score = Scores.For(severity, Confidence.High, Math.Min(1, n / 1000.0));
+        int n = dynamic.Count;
+        Severity severity = n >= WarnDynamic ? Severity.Warning : Severity.Info;
+        string share = $"{Count(n)} of the {Count(total)} loaded modules were generated at run time";
+        double score = Scores.For(severity, Confidence.High, Math.Min(1, n / 1000.0));
         const string Unloadable = "Code generated at run time lives in a dynamic assembly, and an ordinary dynamic assembly is never unloaded: its types, metadata and compiled code stay for the life of the process. That memory is outside the managed heap, so the heap looks healthy while the process keeps growing.";
 
         if (xml >= sampled / 2 && serialized.Count > 0)
         {
-            var top = serialized.OrderByDescending(kv => kv.Value).First();
+            KeyValuePair<string, int> top = serialized.OrderByDescending(kv => kv.Value).First();
             return new AnalyzerResult(new Finding(
                 "assemblies.dynamic", Name, severity, Confidence.High,
                 $"{Count(n)} assemblies were generated at run time, mostly by `XmlSerializer` for {Code(top.Key)}",
@@ -93,8 +93,8 @@ public sealed class DynamicAssemblyAnalyzer : IFindingAnalyzer
                 VerdictBody: $"An `XmlSerializer` for {Code(top.Key)} is being created per call through a constructor that doesn't cache, and each one generates an assembly that is never unloaded. That memory is outside the managed heap, so the heap looks healthy while the process keeps growing.");
         }
 
-        var sample = firstTypes.OrderByDescending(kv => kv.Value).Select(kv => kv.Key).FirstOrDefault();
-        var proxies = sample?.StartsWith("Castle.Proxies.", StringComparison.Ordinal) == true;
+        string? sample = firstTypes.OrderByDescending(kv => kv.Value).Select(kv => kv.Key).FirstOrDefault();
+        bool proxies = sample?.StartsWith("Castle.Proxies.", StringComparison.Ordinal) == true;
         return new AnalyzerResult(new Finding(
             "assemblies.dynamic", Name, severity, Confidence.High,
             $"{Count(n)} assemblies were generated at run time" + (sample is null ? "" : $", most of them defining {Code(FrameClassifier.ShortTypeName(sample))}"),
@@ -118,8 +118,8 @@ public sealed class DynamicAssemblyAnalyzer : IFindingAnalyzer
 
     private AnalyzerResult Duplicated(string file, int copies, long bytes, int others)
     {
-        var severity = copies >= WarnCopies ? Severity.Warning : Severity.Info;
-        var name = Path.GetFileNameWithoutExtension(file);
+        Severity severity = copies >= WarnCopies ? Severity.Warning : Severity.Info;
+        string name = Path.GetFileNameWithoutExtension(file);
         return new AnalyzerResult(new Finding(
             $"assemblies.copies.{name}", Name, severity, Confidence.High,
             $"{Code(file)} is loaded {Count(copies)} times",
@@ -140,10 +140,10 @@ public sealed class DynamicAssemblyAnalyzer : IFindingAnalyzer
 
     private static List<string> TypeNames(ClrRuntime runtime, ClrModule module)
     {
-        var names = new List<string>();
+        List<string> names = new();
         try
         {
-            foreach (var (methodTable, _) in module.EnumerateTypeDefToMethodTableMap())
+            foreach ((ulong methodTable, _) in module.EnumerateTypeDefToMethodTableMap())
             {
                 if (runtime.Heap.GetTypeByMethodTable(methodTable)?.Name is { Length: > 0 } name && name != "<Module>")
                 {

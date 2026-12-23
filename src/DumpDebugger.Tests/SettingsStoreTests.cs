@@ -9,20 +9,20 @@ public class SettingsStoreTests
 {
     private static (string Settings, string Legacy) Paths(TempDirectory dir)
     {
-        var legacy = Directory.CreateDirectory(Path.Combine(dir.Path, "DumpDebugger")).FullName;
+        string legacy = Directory.CreateDirectory(Path.Combine(dir.Path, "DumpDebugger")).FullName;
         return (Path.Combine(dir.Path, "Sagaro", "Verdict", "settings.json"), legacy);
     }
 
     [Fact]
     public void A_fresh_install_gets_the_standard_defaults_in_PascalCase()
     {
-        using var dir = new TempDirectory();
-        var (file, legacy) = Paths(dir);
+        using TempDirectory dir = new();
+        (string file, string legacy) = Paths(dir);
 
-        var settings = new SettingsStore(file, legacy).Load();
+        AppSettings settings = new SettingsStore(file, legacy).Load();
 
         Assert.Equal(new AppSettings(ThemePreference.System, ReducedMotionPreference.System, 360, ThemeMigrated: false), settings);
-        var json = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+        JsonObject json = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
         Assert.Equal("System", (string?)json["Theme"]);
         Assert.Equal("System", (string?)json["ReducedMotion"]);
         Assert.Equal(360, (int?)json["InspectorWidth"]);
@@ -32,13 +32,13 @@ public class SettingsStoreTests
     [Fact]
     public async Task The_old_mcp_and_symbol_settings_carry_over_and_the_old_files_stay()
     {
-        using var dir = new TempDirectory();
-        var (file, legacy) = Paths(dir);
+        using TempDirectory dir = new();
+        (string file, string legacy) = Paths(dir);
 
         // What the pre-Sagaro build wrote: a port, a token and two folders.
-        var old = new McpSettingsStore(Path.Combine(dir.Path, "old-settings.json"));
+        McpSettingsStore old = new(Path.Combine(dir.Path, "old-settings.json"));
         await old.SaveAsync(new McpSettings(true, 48123, true, "tok_carried_over_0123456789abcdefghijklmn"));
-        var oldMcp = JsonNode.Parse(File.ReadAllText(Path.Combine(dir.Path, "old-settings.json")))!["Mcp"]!.AsObject();
+        JsonObject oldMcp = JsonNode.Parse(File.ReadAllText(Path.Combine(dir.Path, "old-settings.json")))!["Mcp"]!.AsObject();
         File.WriteAllText(Path.Combine(legacy, "mcp.json"), new JsonObject
         {
             ["enabled"] = true,
@@ -50,12 +50,12 @@ public class SettingsStoreTests
 
         new SettingsStore(file, legacy).Load();
 
-        var mcp = new McpSettingsStore(file).Load();
+        McpSettings mcp = new McpSettingsStore(file).Load();
         Assert.Equal(48123, mcp.Port);
         Assert.True(mcp.Enabled);
         Assert.True(mcp.AllowDacDownload);
         Assert.Equal("tok_carried_over_0123456789abcdefghijklmn", mcp.Token);
-        var symbols = new SymbolSettingsStore(file).Load();
+        SymbolSettings symbols = new SymbolSettingsStore(file).Load();
         Assert.Equal(["C:\\pdbs"], symbols.SymbolPaths);
         Assert.Equal(["C:\\src"], symbols.SourcePaths);
         Assert.True(File.Exists(Path.Combine(legacy, "mcp.json")));
@@ -65,8 +65,8 @@ public class SettingsStoreTests
     [Fact]
     public void Recents_and_other_data_do_not_carry_over()
     {
-        using var dir = new TempDirectory();
-        var (file, legacy) = Paths(dir);
+        using TempDirectory dir = new();
+        (string file, string legacy) = Paths(dir);
         File.WriteAllText(Path.Combine(legacy, "recents.json"), "[]");
 
         new SettingsStore(file, legacy).Load();
@@ -77,13 +77,13 @@ public class SettingsStoreTests
     [Fact]
     public async Task A_second_run_does_not_migrate_again()
     {
-        using var dir = new TempDirectory();
-        var (file, legacy) = Paths(dir);
+        using TempDirectory dir = new();
+        (string file, string legacy) = Paths(dir);
         await new SettingsStore(file, legacy).UpdateAsync(new SettingsPatch(Theme: ThemePreference.Light));
 
         // An old file that appears later must not overwrite what the user has chosen since.
         File.WriteAllText(Path.Combine(legacy, "symbols.json"), """{"symbolPaths":["C:\\late"],"sourcePaths":[]}""");
-        var again = new SettingsStore(file, legacy);
+        SettingsStore again = new(file, legacy);
 
         Assert.Equal(ThemePreference.Light, again.Load().Theme);
         Assert.Empty(new SymbolSettingsStore(file).Load().SymbolPaths);
@@ -92,12 +92,12 @@ public class SettingsStoreTests
     [Fact]
     public async Task A_patch_changes_only_its_fields_and_keeps_the_sections()
     {
-        using var dir = new TempDirectory();
-        var (file, _) = Paths(dir);
-        var store = new SettingsStore(file);
+        using TempDirectory dir = new();
+        (string file, _) = Paths(dir);
+        SettingsStore store = new(file);
         await new SymbolSettingsStore(file).SaveAsync(new SymbolSettings(["C:\\pdbs"], []));
 
-        var saved = await store.UpdateAsync(new SettingsPatch(ReducedMotion: ReducedMotionPreference.On, InspectorWidth: 120, ThemeMigrated: true));
+        AppSettings saved = await store.UpdateAsync(new SettingsPatch(ReducedMotion: ReducedMotionPreference.On, InspectorWidth: 120, ThemeMigrated: true));
 
         Assert.Equal(ThemePreference.System, saved.Theme);
         Assert.Equal(ReducedMotionPreference.On, saved.ReducedMotion);
@@ -109,10 +109,10 @@ public class SettingsStoreTests
     [Fact]
     public async Task A_file_that_cannot_be_read_right_now_is_not_replaced_with_defaults()
     {
-        using var dir = new TempDirectory();
-        var (file, _) = Paths(dir);
+        using TempDirectory dir = new();
+        (string file, _) = Paths(dir);
         await new SymbolSettingsStore(file).SaveAsync(new SymbolSettings(["C:\\pdbs"], []));
-        var before = File.ReadAllText(file);
+        string before = File.ReadAllText(file);
 
         // Another program holds it: reading fails, though replacing it would work.
         using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Delete))
@@ -127,8 +127,8 @@ public class SettingsStoreTests
     [Fact]
     public async Task Changes_wait_for_a_busy_file_without_blocking_and_apply_in_order()
     {
-        using var dir = new TempDirectory();
-        var (file, _) = Paths(dir);
+        using TempDirectory dir = new();
+        (string file, _) = Paths(dir);
         new SettingsStore(file).Load();
 
         Task<AppSettings> first, second;
@@ -141,7 +141,7 @@ public class SettingsStoreTests
         }
 
         await first;
-        var saved = await second;
+        AppSettings saved = await second;
         Assert.Equal(ThemePreference.Light, saved.Theme);
         Assert.Equal(420, saved.InspectorWidth);
     }
@@ -152,8 +152,8 @@ public class SettingsStoreTests
     [InlineData("\"wide\"", 360)]
     public void An_odd_inspector_width_does_not_stop_the_app_starting(string width, int expected)
     {
-        using var dir = new TempDirectory();
-        var (file, _) = Paths(dir);
+        using TempDirectory dir = new();
+        (string file, _) = Paths(dir);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllText(file, $$"""{"InspectorWidth":{{width}}}""");
 
@@ -163,8 +163,8 @@ public class SettingsStoreTests
     [Fact]
     public void An_unreadable_file_falls_back_to_the_defaults()
     {
-        using var dir = new TempDirectory();
-        var (file, _) = Paths(dir);
+        using TempDirectory dir = new();
+        (string file, _) = Paths(dir);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllText(file, "{ not json");
 

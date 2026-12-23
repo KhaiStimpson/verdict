@@ -46,20 +46,20 @@ public static class LockModelBuilder
 
     public static LockModel Build(ClrRuntime runtime, IReadOnlyList<ThreadRecord> threads, CancellationToken ct)
     {
-        var heap = runtime.Heap;
-        var byClrAddress = threads.ToDictionary(t => t.ClrAddress);
-        var byId = threads.ToDictionary(t => t.Id);
-        var locks = new Dictionary<ulong, LockRecord>();
+        ClrHeap heap = runtime.Heap;
+        Dictionary<ulong, ThreadRecord> byClrAddress = threads.ToDictionary(t => t.ClrAddress);
+        Dictionary<int, ThreadRecord> byId = threads.ToDictionary(t => t.Id);
+        Dictionary<ulong, LockRecord> locks = new();
 
-        foreach (var sb in heap.EnumerateSyncBlocks())
+        foreach (SyncBlock sb in heap.EnumerateSyncBlocks())
         {
             ct.ThrowIfCancellationRequested();
-            if (!sb.IsMonitorHeld || sb.HoldingThreadAddress == 0 || !byClrAddress.TryGetValue(sb.HoldingThreadAddress, out var owner))
+            if (!sb.IsMonitorHeld || sb.HoldingThreadAddress == 0 || !byClrAddress.TryGetValue(sb.HoldingThreadAddress, out ThreadRecord? owner))
             {
                 continue;
             }
 
-            var obj = heap.GetObject(sb.Object);
+            ClrObject obj = heap.GetObject(sb.Object);
             locks[sb.Object] = new LockRecord
             {
                 Address = sb.Object,
@@ -71,15 +71,15 @@ public static class LockModelBuilder
         }
 
         // Which held lock is each blocked thread waiting for?
-        foreach (var t in threads.Where(t => t.Wait == WaitKind.Lock))
+        foreach (ThreadRecord t in threads.Where(t => t.Wait == WaitKind.Lock))
         {
-            var enterFrames = t.Methods.Select((m, i) => (m, i))
+            HashSet<int> enterFrames = t.Methods.Select((m, i) => (m, i))
                 .Where(x => x.m?.Type?.Name is "System.Threading.Monitor" or "System.Threading.Lock" && EnterMethods.Contains(x.m.Name ?? ""))
                 .Select(x => x.i).ToHashSet();
-            var maxEnter = enterFrames.Count > 0 ? enterFrames.Max() : 0;
+            int maxEnter = enterFrames.Count > 0 ? enterFrames.Max() : 0;
 
-            var candidates = t.Roots
-                .Where(r => locks.TryGetValue(r.Address, out var l) && l.Owner != t.Id)
+            List<StackRootObject> candidates = t.Roots
+                .Where(r => locks.TryGetValue(r.Address, out LockRecord? l) && l.Owner != t.Id)
                 .OrderBy(r => enterFrames.Contains(r.FrameIndex) ? 0 : r.FrameIndex <= maxEnter + 1 ? 1 : 2)
                 .ThenBy(r => r.FrameIndex)
                 .ToList();
@@ -88,7 +88,7 @@ public static class LockModelBuilder
                 continue;
             }
 
-            var wanted = locks[candidates[0].Address];
+            LockRecord wanted = locks[candidates[0].Address];
             t.WaitingOnLock = wanted.Address;
             t.WaitingOnThread = wanted.Owner;
             wanted.Waiters.Add(t.Id);
@@ -96,9 +96,9 @@ public static class LockModelBuilder
 
         LocateAcquisitions(threads, locks);
         NameLocks(runtime, threads, locks);
-        var cycles = FindCycles(threads, locks);
+        List<CycleRecord> cycles = FindCycles(threads, locks);
 
-        foreach (var t in threads.Where(t => t.Wait == WaitKind.Lock))
+        foreach (ThreadRecord t in threads.Where(t => t.Wait == WaitKind.Lock))
         {
             if (t.InDeadlock)
             {
@@ -119,19 +119,19 @@ public static class LockModelBuilder
     /// </summary>
     public static void LocateAcquisitions(IReadOnlyList<ThreadRecord> threads, IReadOnlyDictionary<ulong, LockRecord> locks)
     {
-        var byId = threads.ToDictionary(t => t.Id);
-        foreach (var l in locks.Values)
+        Dictionary<int, ThreadRecord> byId = threads.ToDictionary(t => t.Id);
+        foreach (LockRecord l in locks.Values)
         {
-            if (l.Owner is not { } ownerId || !byId.TryGetValue(ownerId, out var owner))
+            if (l.Owner is not { } ownerId || !byId.TryGetValue(ownerId, out ThreadRecord? owner))
             {
                 continue;
             }
 
-            var frame = owner.Roots.Where(r => r.Address == l.Address && r.FrameIndex >= 0 && owner.Frames[r.FrameIndex].Kind == FrameKind.App)
+            int frame = owner.Roots.Where(r => r.Address == l.Address && r.FrameIndex >= 0 && owner.Frames[r.FrameIndex].Kind == FrameKind.App)
                 .Select(r => r.FrameIndex).DefaultIfEmpty(-1).Max();
             if (frame >= 0)
             {
-                var f = owner.Frames[frame];
+                StackFrame f = owner.Frames[frame];
                 l.AcquiredAt = f.SourceFile is not null ? $"{f.Display} · {f.SourceFile}:{f.Line}" : f.Display;
                 l.AcquiredIn = owner.Methods[frame] is { } m ? FrameClassifier.DisplayName(m) : f.Display;
             }
@@ -140,31 +140,31 @@ public static class LockModelBuilder
 
     private static List<CycleRecord> FindCycles(IReadOnlyList<ThreadRecord> threads, Dictionary<ulong, LockRecord> locks)
     {
-        var byId = threads.ToDictionary(t => t.Id);
-        var cycles = new List<CycleRecord>();
-        var done = new HashSet<int>();
-        foreach (var start in threads)
+        Dictionary<int, ThreadRecord> byId = threads.ToDictionary(t => t.Id);
+        List<CycleRecord> cycles = new();
+        HashSet<int> done = new();
+        foreach (ThreadRecord start in threads)
         {
-            var path = new List<int>();
-            var onPath = new Dictionary<int, int>();
-            var current = start;
+            List<int> path = new();
+            Dictionary<int, int> onPath = new();
+            ThreadRecord? current = start;
             while (current is not null && !done.Contains(current.Id))
             {
-                if (onPath.TryGetValue(current.Id, out var at))
+                if (onPath.TryGetValue(current.Id, out int at))
                 {
-                    var members = path.Skip(at).ToList();
+                    List<int> members = path.Skip(at).ToList();
 
                     // Start the cycle at a canonical member so its explanation reads the same on every capture.
-                    var first = members.IndexOf(members.OrderBy(id => byId[id].WhereName ?? "", StringComparer.Ordinal).ThenBy(id => id).First());
+                    int first = members.IndexOf(members.OrderBy(id => byId[id].WhereName ?? "", StringComparer.Ordinal).ThenBy(id => id).First());
                     members = members.Skip(first).Concat(members.Take(first)).ToList();
-                    var cycleLocks = members.Select(id => byId[id].WaitingOnLock!.Value).ToList();
+                    List<ulong> cycleLocks = members.Select(id => byId[id].WaitingOnLock!.Value).ToList();
                     cycles.Add(new CycleRecord(members, cycleLocks));
-                    foreach (var id in members)
+                    foreach (int id in members)
                     {
                         byId[id].InDeadlock = true;
                     }
 
-                    foreach (var a in cycleLocks)
+                    foreach (ulong a in cycleLocks)
                     {
                         locks[a].InCycle = true;
                     }
@@ -174,10 +174,10 @@ public static class LockModelBuilder
 
                 onPath[current.Id] = path.Count;
                 path.Add(current.Id);
-                current = current.WaitingOnThread is { } next && byId.TryGetValue(next, out var n) ? n : null;
+                current = current.WaitingOnThread is { } next && byId.TryGetValue(next, out ThreadRecord? n) ? n : null;
             }
 
-            foreach (var id in path)
+            foreach (int id in path)
             {
                 done.Add(id);
             }
@@ -189,22 +189,22 @@ public static class LockModelBuilder
     /// <summary>Names locks after a field that points at them: an instance field on an object on an involved thread's stack, or a static field of an involved type.</summary>
     private static void NameLocks(ClrRuntime runtime, IReadOnlyList<ThreadRecord> threads, Dictionary<ulong, LockRecord> locks)
     {
-        var heap = runtime.Heap;
-        var byId = threads.ToDictionary(t => t.Id);
-        foreach (var l in locks.Values)
+        ClrHeap heap = runtime.Heap;
+        Dictionary<int, ThreadRecord> byId = threads.ToDictionary(t => t.Id);
+        foreach (LockRecord l in locks.Values)
         {
-            var involved = new List<ThreadRecord>();
-            if (l.Owner is { } o && byId.TryGetValue(o, out var ot))
+            List<ThreadRecord> involved = new();
+            if (l.Owner is { } o && byId.TryGetValue(o, out ThreadRecord? ot))
             {
                 involved.Add(ot);
             }
 
             involved.AddRange(l.Waiters.Select(w => byId[w]));
 
-            foreach (var root in involved.SelectMany(t => t.Roots).Where(r => r.IsAppType).DistinctBy(r => r.Address))
+            foreach (StackRootObject root in involved.SelectMany(t => t.Roots).Where(r => r.IsAppType).DistinctBy(r => r.Address))
             {
-                var obj = heap.GetObject(root.Address);
-                var field = obj.Type?.Fields.FirstOrDefault(f => f.IsObjectReference && SafeRead(f, obj.Address) == l.Address);
+                ClrObject obj = heap.GetObject(root.Address);
+                ClrInstanceField? field = obj.Type?.Fields.FirstOrDefault(f => f.IsObjectReference && SafeRead(f, obj.Address) == l.Address);
                 if (field is not null)
                 {
                     l.Name = $"{FrameClassifier.ShortTypeName(obj.Type!.Name)}.{CleanFieldName(field.Name)}";
@@ -215,11 +215,11 @@ public static class LockModelBuilder
 
             if (!l.Named)
             {
-                foreach (var type in involved.SelectMany(t => t.Methods).Where(m => m?.Type is not null).Select(m => m!.Type!).Distinct())
+                foreach (ClrType type in involved.SelectMany(t => t.Methods).Where(m => m?.Type is not null).Select(m => m!.Type!).Distinct())
                 {
-                    foreach (var sf in type.StaticFields.Where(f => f.IsObjectReference))
+                    foreach (ClrStaticField sf in type.StaticFields.Where(f => f.IsObjectReference))
                     {
-                        foreach (var domain in runtime.AppDomains)
+                        foreach (ClrAppDomain domain in runtime.AppDomains)
                         {
                             try
                             {
@@ -247,9 +247,9 @@ public static class LockModelBuilder
     /// <summary>Called by the heap walk with the referrers it found for still-unnamed locks.</summary>
     public static void ApplyHeapNames(LockModel model, IReadOnlyDictionary<ulong, string> names)
     {
-        foreach (var (address, name) in names)
+        foreach ((ulong address, string name) in names)
         {
-            if (model.Locks.TryGetValue(address, out var l) && !l.Named)
+            if (model.Locks.TryGetValue(address, out LockRecord? l) && !l.Named)
             {
                 l.Name = name;
                 l.Named = true;
@@ -282,14 +282,14 @@ public static class LockModelBuilder
 
     public static WaitGraph ToGraph(LockModel model, IReadOnlyList<ThreadRecord> threads, bool cyclesOnly)
     {
-        var byId = threads.ToDictionary(t => t.Id);
-        var nodes = new List<WaitGraphNode>();
-        var edges = new List<WaitGraphEdge>();
-        var lockSet = cyclesOnly ? model.Locks.Values.Where(l => l.InCycle).ToList() : model.Locks.Values.Where(l => l.Waiters.Count > 0 || l.InCycle).ToList();
-        var lockIds = lockSet.Select(l => l.Address).ToHashSet();
-        var shownThreads = new HashSet<int>();
+        Dictionary<int, ThreadRecord> byId = threads.ToDictionary(t => t.Id);
+        List<WaitGraphNode> nodes = new();
+        List<WaitGraphEdge> edges = new();
+        List<LockRecord> lockSet = cyclesOnly ? model.Locks.Values.Where(l => l.InCycle).ToList() : model.Locks.Values.Where(l => l.Waiters.Count > 0 || l.InCycle).ToList();
+        HashSet<ulong> lockIds = lockSet.Select(l => l.Address).ToHashSet();
+        HashSet<int> shownThreads = new();
 
-        foreach (var l in lockSet)
+        foreach (LockRecord l in lockSet)
         {
             nodes.Add(new WaitGraphNode(EntityUri.Lock(l.Address), EntityKind.Lock, l.Name, $"0x{l.Address:x} · {l.Waiters.Count} waiter{(l.Waiters.Count == 1 ? "" : "s")}", l.AcquiredAt, l.InCycle, 1, []));
         }
@@ -305,39 +305,39 @@ public static class LockModelBuilder
         }
 
         // Owners and cycle members as individual nodes.
-        foreach (var l in lockSet)
+        foreach (LockRecord l in lockSet)
         {
-            if (l.Owner is { } o && byId.TryGetValue(o, out var owner))
+            if (l.Owner is { } o && byId.TryGetValue(o, out ThreadRecord? owner))
             {
                 AddThread(owner);
                 edges.Add(new WaitGraphEdge(EntityUri.Thread(o), EntityUri.Lock(l.Address), WaitEdgeKind.Owns, l.InCycle && owner.InDeadlock));
             }
         }
 
-        foreach (var t in threads.Where(t => t.WaitingOnLock is { } w && lockIds.Contains(w) && (t.InDeadlock || shownThreads.Contains(t.Id))))
+        foreach (ThreadRecord t in threads.Where(t => t.WaitingOnLock is { } w && lockIds.Contains(w) && (t.InDeadlock || shownThreads.Contains(t.Id))))
         {
             AddThread(t);
             edges.Add(new WaitGraphEdge(EntityUri.Thread(t.Id), EntityUri.Lock(t.WaitingOnLock!.Value), WaitEdgeKind.WaitsFor, t.InDeadlock));
         }
 
         // Everyone else waiting on a shown lock collapses into "N threads · where" clusters.
-        foreach (var group in threads.Where(t => t.WaitingOnLock is { } w && lockIds.Contains(w) && !shownThreads.Contains(t.Id))
+        foreach (IGrouping<(ulong Value, string?), ThreadRecord> group in threads.Where(t => t.WaitingOnLock is { } w && lockIds.Contains(w) && !shownThreads.Contains(t.Id))
                      .GroupBy(t => (t.WaitingOnLock!.Value, t.WhereName ?? t.Where)))
         {
-            var ids = group.Select(t => t.Id).ToList();
-            var id = $"cluster/{group.Key.Value:x}/{ids.Min()}";
+            List<int> ids = group.Select(t => t.Id).ToList();
+            string id = $"cluster/{group.Key.Value:x}/{ids.Min()}";
             nodes.Add(new WaitGraphNode(id, EntityKind.Thread, $"{ids.Count} thread{(ids.Count == 1 ? "" : "s")}", group.Key.Item2, group.First().Request, false, ids.Count, ids));
             edges.Add(new WaitGraphEdge(id, EntityUri.Lock(group.Key.Value), WaitEdgeKind.QueuedBehind, false));
         }
 
-        var cycles = model.Cycles.Select((c, i) => new LockCycle(
+        List<LockCycle> cycles = model.Cycles.Select((c, i) => new LockCycle(
             $"cycle/{i + 1}",
             c.Threads,
             c.Locks.Select(EntityUri.Lock).ToList(),
             ExplainCycle(c, model, byId),
             c.Locks.Select(a => model.Locks[a].AcquiredAt ?? "").ToList())).ToList();
 
-        var lockInfos = model.Locks.Values
+        List<LockInfo> lockInfos = model.Locks.Values
             .OrderByDescending(l => l.InCycle).ThenByDescending(l => l.Waiters.Count)
             .Select(l => new LockInfo(EntityUri.Lock(l.Address), l.Address, l.Name, l.TypeName, l.Owner, l.AcquiredAt, l.Waiters, l.Recursion, l.InCycle))
             .ToList();
@@ -348,12 +348,12 @@ public static class LockModelBuilder
     /// <summary>"#6 took _gate → _sync. #7 took _sync → _gate." Plain text with {{uri}} chips.</summary>
     public static string ExplainCycle(CycleRecord cycle, LockModel model, IReadOnlyDictionary<int, ThreadRecord> byId)
     {
-        var parts = new List<string>();
-        foreach (var id in cycle.Threads)
+        List<string> parts = new();
+        foreach (int id in cycle.Threads)
         {
-            var t = byId[id];
-            var held = t.Holds.Where(h => model.Locks.TryGetValue(h, out var l) && l.InCycle).Select(h => model.Locks[h]).FirstOrDefault();
-            var wanted = t.WaitingOnLock is { } w ? model.Locks[w] : null;
+            ThreadRecord t = byId[id];
+            LockRecord? held = t.Holds.Where(h => model.Locks.TryGetValue(h, out LockRecord? l) && l.InCycle).Select(h => model.Locks[h]).FirstOrDefault();
+            LockRecord? wanted = t.WaitingOnLock is { } w ? model.Locks[w] : null;
             if (held is not null && wanted is not null)
             {
                 parts.Add($"{{{{{EntityUri.Thread(id)}}}}} holds {{{{{EntityUri.Lock(held.Address)}}}}} and wants {{{{{EntityUri.Lock(wanted.Address)}}}}}.");

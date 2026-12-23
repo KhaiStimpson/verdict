@@ -14,8 +14,8 @@ public sealed class AsyncStacksAnalyzer : IFindingAnalyzer
 
     public IEnumerable<AnalyzerResult> Analyze(AnalysisContext context)
     {
-        var groups = context.AsyncStacks?.Groups ?? [];
-        foreach (var g in groups.Where(g => g.FirstAppFrame is not null && g.Count >= MinCount).Take(3))
+        IReadOnlyList<AsyncStackGroup> groups = context.AsyncStacks?.Groups ?? [];
+        foreach (AsyncStackGroup g in groups.Where(g => g.FirstAppFrame is not null && g.Count >= MinCount).Take(3))
         {
             yield return new AnalyzerResult(new Finding(
                 $"async.suspended.{g.FirstAppFrame}",

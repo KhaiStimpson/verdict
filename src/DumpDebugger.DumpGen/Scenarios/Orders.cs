@@ -17,7 +17,7 @@ public sealed class PricingClient(HttpClient http)
     /// <summary>The bug: a synchronous API over an async call, blocking a pool thread on .Result.</summary>
     public Quote GetQuote(Cart cart)
     {
-        var rates = http.GetStringAsync($"/downstream/rates?cart={cart.Id}").Result;
+        string rates = http.GetStringAsync($"/downstream/rates?cart={cart.Id}").Result;
         return new Quote(cart.Id, rates.Length);
     }
 }
@@ -85,7 +85,7 @@ public sealed class InventoryCache
 
     internal bool ReserveUnlocked(Sku sku, int quantity)
     {
-        if (!_items.TryGetValue(sku, out var item) || item.OnHand < quantity)
+        if (!_items.TryGetValue(sku, out StockItem? item) || item.OnHand < quantity)
         {
             return false;
         }
@@ -116,7 +116,7 @@ public sealed class InventoryService(OrderLedger ledger, InventoryCache inventor
     {
         lock (inventory.Sync)
         {
-            var ok = inventory.ReserveUnlocked(sku, quantity);
+            bool ok = inventory.ReserveUnlocked(sku, quantity);
             Rendezvous.Arrive();
             ledger.Append(new LedgerEntry(sku.Code, "reserve"));
             return ok;

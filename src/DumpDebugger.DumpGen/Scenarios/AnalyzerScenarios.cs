@@ -2,11 +2,11 @@ using Contoso.Catalog;
 using Contoso.Data;
 using Contoso.Devices;
 using Contoso.Imaging;
-using Contoso.Notifications;
-using Contoso.Products;
 using Contoso.Media;
-using Contoso.Rates;
+using Contoso.Notifications;
 using Contoso.Payments;
+using Contoso.Products;
+using Contoso.Rates;
 using Contoso.Sessions;
 using Microsoft.AspNetCore.Builder;
 
@@ -22,13 +22,13 @@ public static class ThreadPoolScenario
         // A pool that can't grow past 24 workers stands in for one that can't grow fast enough.
         ThreadPool.SetMinThreads(Workers, Workers);
         ThreadPool.SetMaxThreads(Workers, Workers);
-        var catalog = new CatalogService();
-        var (_, client) = await WebHost.StartAsync(app =>
+        CatalogService catalog = new();
+        (_, HttpClient client) = await WebHost.StartAsync(app =>
         {
             app.MapGet("/api/catalog/search", () => catalog.Search("boots"));
         });
 
-        for (var i = 0; i < 120; i++)
+        for (int i = 0; i < 120; i++)
         {
             WebHost.Fire(client, HttpMethod.Get, "/api/catalog/search");
         }
@@ -37,9 +37,9 @@ public static class ThreadPoolScenario
         Thread.Sleep(2000);
 
         // Background work (cache refresh, telemetry flush) queued from a non-pool thread: it can't start.
-        var producer = new Thread(() =>
+        Thread producer = new(() =>
         {
-            for (var i = 0; i < 200; i++)
+            for (int i = 0; i < 200; i++)
             {
                 ThreadPool.QueueUserWorkItem(_ => CatalogService.RefreshIndex());
             }
@@ -57,13 +57,13 @@ public static class ExceptionsScenario
     public static async Task RunAsync()
     {
         ThreadPool.SetMinThreads(64, 64);
-        var payments = new PaymentService(new PaymentGateway());
-        var (_, client) = await WebHost.StartAsync(app =>
+        PaymentService payments = new(new PaymentGateway());
+        (_, HttpClient client) = await WebHost.StartAsync(app =>
         {
             app.MapPost("/api/payments/charge", () => payments.Charge("C-1", 42.50m));
         });
 
-        for (var i = 0; i < 2_000; i++)
+        for (int i = 0; i < 2_000; i++)
         {
             try
             {
@@ -75,7 +75,7 @@ public static class ExceptionsScenario
             }
         }
 
-        for (var i = 0; i < 5; i++)
+        for (int i = 0; i < 5; i++)
         {
             WebHost.Fire(client, HttpMethod.Post, "/api/payments/charge");
         }
@@ -90,7 +90,7 @@ public static class FinalizerScenario
 {
     public static Task RunAsync()
     {
-        var holder = new Thread(() =>
+        Thread holder = new(() =>
         {
             lock (LegacyConnectionPool.Gate)
             {
@@ -101,7 +101,7 @@ public static class FinalizerScenario
         holder.Start();
         Thread.Sleep(200);
 
-        for (var i = 0; i < 50_000; i++)
+        for (int i = 0; i < 50_000; i++)
         {
             _ = new LegacyConnection(i);
         }
@@ -119,15 +119,15 @@ public static class LohScenario
     {
         // Allocate everything first (so the GC can't recycle holes as we go), then let every
         // other buffer go: 200 one-megabyte holes between live buffers.
-        var all = new List<byte[]>();
-        for (var i = 0; i < 400; i++)
+        List<byte[]> all = new();
+        for (int i = 0; i < 400; i++)
         {
-            var buffer = new byte[1024 * 1024];
+            byte[] buffer = new byte[1024 * 1024];
             buffer[0] = (byte)i;
             all.Add(buffer);
         }
 
-        for (var i = 0; i < all.Count; i += 2)
+        for (int i = 0; i < all.Count; i += 2)
         {
             ThumbnailCache.Keep($"thumb-{i}", all[i]);
         }
@@ -145,7 +145,7 @@ public static class HttpClientScenario
     {
         ThreadPool.SetMinThreads(64, 64);
         Uri? baseAddress = null;
-        var (_, client) = await WebHost.StartAsync(app =>
+        (_, HttpClient client) = await WebHost.StartAsync(app =>
         {
             app.MapGet("/api/quote", async () => await new RatesClient(baseAddress!).GetRateAsync("EUR"));
             app.MapGet("/downstream/rates/{ccy}", async (string ccy) =>
@@ -157,7 +157,7 @@ public static class HttpClientScenario
         });
         baseAddress = client.BaseAddress;
 
-        for (var i = 0; i < 200; i++)
+        for (int i = 0; i < 200; i++)
         {
             WebHost.Fire(client, HttpMethod.Get, "/api/quote");
         }
@@ -172,8 +172,8 @@ public static class TimersScenario
 {
     public static Task RunAsync()
     {
-        var sessions = new SessionCache();
-        for (var i = 0; i < 5_000; i++)
+        SessionCache sessions = new();
+        for (int i = 0; i < 5_000; i++)
         {
             sessions.Touch($"S-{i:D6}");
         }
@@ -187,7 +187,7 @@ public static class CrashScenario
 {
     public static Task RunAsync()
     {
-        var worker = new Thread(() => Contoso.Billing.InvoiceExporter.ExportAll()) { IsBackground = true, Name = "InvoiceExport" };
+        Thread worker = new(() => Contoso.Billing.InvoiceExporter.ExportAll()) { IsBackground = true, Name = "InvoiceExport" };
         worker.Start();
         worker.Join();
         return Task.CompletedTask;
@@ -210,7 +210,7 @@ public static class EventLeakScenario
 {
     public static Task RunAsync()
     {
-        for (var i = 0; i < 5_000; i++)
+        for (int i = 0; i < 5_000; i++)
         {
             _ = new PriceTicker($"SKU-{i:D5}");
         }
@@ -226,7 +226,7 @@ public static class PinnedScenario
 {
     public static Task RunAsync()
     {
-        for (var i = 0; i < 4_000; i++)
+        for (int i = 0; i < 4_000; i++)
         {
             FrameBufferPool.Rent(8 * 1024);
             _ = new byte[2 * 1024];

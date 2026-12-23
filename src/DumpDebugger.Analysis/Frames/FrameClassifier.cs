@@ -39,23 +39,23 @@ public static partial class FrameClassifier
     {
         if (frame.Kind != ClrStackFrameKind.ManagedMethod || frame.Method is null)
         {
-            var name = (frame.FrameName ?? "runtime frame").TrimStart('.');
+            string name = (frame.FrameName ?? "runtime frame").TrimStart('.');
             return new StackFrame($"[{name}]", null, FrameKind.Runtime, null, null, null, null, false);
         }
 
-        var method = frame.Method;
-        var typeName = method.Type?.Name ?? "";
-        var module = ModuleName(method.Type?.Module);
-        var kind = KindOf(typeName, module, method.Signature);
-        var display = Display(method);
+        ClrMethod method = frame.Method;
+        string typeName = method.Type?.Name ?? "";
+        string? module = ModuleName(method.Type?.Module);
+        FrameKind kind = KindOf(typeName, module, method.Signature);
+        string display = Display(method);
 
         int? il = null;
-        var source = default(SourceLocation);
+        SourceLocation source = default;
         try
         {
             // Below the top frame the IP is a return address; step back into the call instruction.
-            var ip = isTop || frame.InstructionPointer == 0 ? frame.InstructionPointer : frame.InstructionPointer - 1;
-            var offset = method.GetILOffset(ip);
+            ulong ip = isTop || frame.InstructionPointer == 0 ? frame.InstructionPointer : frame.InstructionPointer - 1;
+            int offset = method.GetILOffset(ip);
             if (offset >= 0)
             {
                 il = offset;
@@ -116,22 +116,22 @@ public static partial class FrameClassifier
     /// <summary>Short, human display for a method: last namespace segment, compiler-generated names unwrapped, C# keyword param types.</summary>
     public static string Display(ClrMethod method)
     {
-        var (typePart, methodPart) = Unwrap(method.Type?.Name ?? "", method.Name ?? "?");
-        var parameters = ShortParameters(method.Signature);
+        (string typePart, string methodPart) = Unwrap(method.Type?.Name ?? "", method.Name ?? "?");
+        string parameters = ShortParameters(method.Signature);
         return $"{typePart}.{methodPart}({parameters})";
     }
 
     /// <summary>An async state machine type (<c>Contoso.RatesClient+&lt;GetRateAsync&gt;d__1</c>) as its method: <c>RatesClient.GetRateAsync</c>.</summary>
     public static string AsyncMethodName(string stateMachineType)
     {
-        var (typePart, methodPart) = Unwrap(stateMachineType, "MoveNext");
+        (string typePart, string methodPart) = Unwrap(stateMachineType, "MoveNext");
         return $"{typePart}.{methodPart.Replace(" (async)", "")}";
     }
 
     /// <summary>Display without parameters, for titles: <c>CheckoutService.Commit</c>.</summary>
     public static string DisplayName(ClrMethod method)
     {
-        var (typePart, methodPart) = Unwrap(method.Type?.Name ?? "", method.Name ?? "?");
+        (string typePart, string methodPart) = Unwrap(method.Type?.Name ?? "", method.Name ?? "?");
         return $"{typePart}.{methodPart}";
     }
 
@@ -142,27 +142,27 @@ public static partial class FrameClassifier
             return "?";
         }
 
-        var (typePart, _) = Unwrap(fullName, "");
+        (string typePart, _) = Unwrap(fullName, "");
 
         // Generic args belong to the outer type; ignore those of a compiler-generated nested type.
-        var cg = fullName.IndexOf("+<", StringComparison.Ordinal);
-        var generic = GenericSuffix(cg > 0 ? fullName[..cg] : fullName);
+        int cg = fullName.IndexOf("+<", StringComparison.Ordinal);
+        string generic = GenericSuffix(cg > 0 ? fullName[..cg] : fullName);
         return Alias(typePart) + generic;
     }
 
     private static (string Type, string Method) Unwrap(string typeName, string methodName)
     {
-        var nested = SplitNested(StripGenerics(typeName));
-        var kept = new List<string>();
-        var suffix = "";
-        foreach (var (part, index) in nested.Select((p, i) => (p, i)))
+        List<string> nested = SplitNested(StripGenerics(typeName));
+        List<string> kept = new();
+        string suffix = "";
+        foreach ((string part, int index) in nested.Select((p, i) => (p, i)))
         {
-            var name = index == 0 ? LastSegment(part) : part;
-            var asyncMatch = AsyncStateMachine().Match(name);
+            string name = index == 0 ? LastSegment(part) : part;
+            Match asyncMatch = AsyncStateMachine().Match(name);
             if (asyncMatch.Success)
             {
                 // <ProcessRequests>d__236.MoveNext → ProcessRequests (async)
-                var inner = LocalFunction().Match(asyncMatch.Groups[1].Value);
+                Match inner = LocalFunction().Match(asyncMatch.Groups[1].Value);
                 methodName = inner.Success ? inner.Groups[1].Value : asyncMatch.Groups[1].Value;
                 suffix = " (async)";
                 continue;
@@ -176,14 +176,14 @@ public static partial class FrameClassifier
             kept.Add(name);
         }
 
-        var lambda = Lambda().Match(methodName);
+        Match lambda = Lambda().Match(methodName);
         if (lambda.Success)
         {
             methodName = $"{lambda.Groups[1].Value} lambda";
         }
         else
         {
-            var local = LocalFunction().Match(methodName);
+            Match local = LocalFunction().Match(methodName);
             if (local.Success)
             {
                 methodName = local.Groups[1].Value;
@@ -210,40 +210,40 @@ public static partial class FrameClassifier
             return "";
         }
 
-        var open = signature.LastIndexOf('(');
-        var close = signature.LastIndexOf(')');
+        int open = signature.LastIndexOf('(');
+        int close = signature.LastIndexOf(')');
         if (open < 0 || close <= open + 1)
         {
             return "";
         }
 
-        var inner = signature[(open + 1)..close];
+        string inner = signature[(open + 1)..close];
         return string.Join(", ", SplitTopLevel(inner).Select(ShortParameter));
     }
 
     private static string ShortParameter(string p)
     {
         p = p.Trim();
-        var byRef = p.EndsWith(" ByRef", StringComparison.Ordinal);
+        bool byRef = p.EndsWith(" ByRef", StringComparison.Ordinal);
         if (byRef)
         {
             p = p[..^6];
         }
 
-        var name = Alias(LastSegment(StripGenerics(p)).Replace('+', '.'));
-        var generic = GenericSuffix(p);
+        string name = Alias(LastSegment(StripGenerics(p)).Replace('+', '.'));
+        string generic = GenericSuffix(p);
         return (byRef ? "ref " : "") + name + generic;
     }
 
     private static string GenericSuffix(string typeName)
     {
-        var lt = typeName.IndexOf('<');
+        int lt = typeName.IndexOf('<');
         if (lt < 0 || !typeName.EndsWith('>'))
         {
             return "";
         }
 
-        var args = SplitTopLevel(typeName[(lt + 1)..^1]).Select(a => Alias(LastSegment(StripGenerics(a.Trim())).Replace('+', '.')) + GenericSuffix(a.Trim()));
+        IEnumerable<string> args = SplitTopLevel(typeName[(lt + 1)..^1]).Select(a => Alias(LastSegment(StripGenerics(a.Trim())).Replace('+', '.')) + GenericSuffix(a.Trim()));
         return "<" + string.Join(",", args) + ">";
     }
 
@@ -274,11 +274,11 @@ public static partial class FrameClassifier
     /// </summary>
     private static string StripGenerics(string name)
     {
-        var sb = new StringBuilder(name.Length);
-        var i = 0;
+        StringBuilder sb = new(name.Length);
+        int i = 0;
         while (i < name.Length)
         {
-            var c = name[i];
+            char c = name[i];
             if (c == '`')
             {
                 i++;
@@ -297,8 +297,8 @@ public static partial class FrameClassifier
 
             if (c == '<')
             {
-                var end = SkipBalanced(name, i, '<', '>');
-                var atPartStart = sb.Length == 0 || sb[^1] is '+' or '.' or '<';
+                int end = SkipBalanced(name, i, '<', '>');
+                bool atPartStart = sb.Length == 0 || sb[^1] is '+' or '.' or '<';
                 if (atPartStart)
                 {
                     sb.Append(name, i, end - i);
@@ -317,8 +317,8 @@ public static partial class FrameClassifier
 
     private static int SkipBalanced(string s, int start, char open, char close)
     {
-        var depth = 0;
-        for (var i = start; i < s.Length; i++)
+        int depth = 0;
+        for (int i = start; i < s.Length; i++)
         {
             if (s[i] == open)
             {
@@ -335,10 +335,10 @@ public static partial class FrameClassifier
 
     private static List<string> SplitNested(string typeName)
     {
-        var parts = new List<string>();
-        var depth = 0;
-        var start = 0;
-        for (var i = 0; i < typeName.Length; i++)
+        List<string> parts = new();
+        int depth = 0;
+        int start = 0;
+        for (int i = 0; i < typeName.Length; i++)
         {
             switch (typeName[i])
             {
@@ -361,9 +361,9 @@ public static partial class FrameClassifier
 
     private static IEnumerable<string> SplitTopLevel(string s)
     {
-        var depth = 0;
-        var start = 0;
-        for (var i = 0; i < s.Length; i++)
+        int depth = 0;
+        int start = 0;
+        for (int i = 0; i < s.Length; i++)
         {
             switch (s[i])
             {
@@ -389,9 +389,9 @@ public static partial class FrameClassifier
     private static string LastSegment(string name)
     {
         // Don't split inside compiler-generated names like <Main>d__0 or <<Invoke>g__X|1_0>d.
-        var depth = 0;
-        var cut = -1;
-        for (var i = 0; i < name.Length; i++)
+        int depth = 0;
+        int cut = -1;
+        for (int i = 0; i < name.Length; i++)
         {
             switch (name[i])
             {

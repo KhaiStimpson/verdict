@@ -14,8 +14,8 @@ public static class RpcFrame
 
     public static byte[] Encode(RpcMessage message)
     {
-        var json = JsonSerializer.SerializeToUtf8Bytes(message, ContractJson.Options);
-        var frame = new byte[4 + json.Length];
+        byte[] json = JsonSerializer.SerializeToUtf8Bytes(message, ContractJson.Options);
+        byte[] frame = new byte[4 + json.Length];
         BinaryPrimitives.WriteInt32LittleEndian(frame, json.Length);
         json.CopyTo(frame, 4);
         return frame;
@@ -23,19 +23,19 @@ public static class RpcFrame
 
     public static async Task<RpcMessage?> ReadAsync(Stream stream, CancellationToken ct = default)
     {
-        var prefix = new byte[4];
+        byte[] prefix = new byte[4];
         if (!await ReadExactAsync(stream, prefix, ct).ConfigureAwait(false))
         {
             return null;
         }
 
-        var length = BinaryPrimitives.ReadInt32LittleEndian(prefix);
+        int length = BinaryPrimitives.ReadInt32LittleEndian(prefix);
         if (length is < 0 or > MaxFrameBytes)
         {
             throw new InvalidDataException($"RPC frame length {length} is out of range.");
         }
 
-        var payload = new byte[length];
+        byte[] payload = new byte[length];
         if (!await ReadExactAsync(stream, payload, ct).ConfigureAwait(false))
         {
             return null;
@@ -46,10 +46,10 @@ public static class RpcFrame
 
     private static async Task<bool> ReadExactAsync(Stream stream, byte[] buffer, CancellationToken ct)
     {
-        var total = 0;
+        int total = 0;
         while (total < buffer.Length)
         {
-            var read = await stream.ReadAsync(buffer.AsMemory(total), ct).ConfigureAwait(false);
+            int read = await stream.ReadAsync(buffer.AsMemory(total), ct).ConfigureAwait(false);
             if (read == 0)
             {
                 return false;

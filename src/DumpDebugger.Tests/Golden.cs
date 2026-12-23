@@ -17,7 +17,7 @@ internal static partial class Golden
 {
     public static void Assert(string name, string actual)
     {
-        var path = Repo.Path("src", "DumpDebugger.Tests", "Golden", name + ".txt");
+        string path = Repo.Path("src", "DumpDebugger.Tests", "Golden", name + ".txt");
         actual = actual.Replace("\r\n", "\n");
         if (Environment.GetEnvironmentVariable("UPDATE_GOLDEN") == "1")
         {
@@ -27,33 +27,33 @@ internal static partial class Golden
         }
 
         Xunit.Assert.True(File.Exists(path), $"Golden '{name}' is missing. Run with UPDATE_GOLDEN=1 to write it, then review and commit it.");
-        var expected = File.ReadAllText(path).Replace("\r\n", "\n");
+        string expected = File.ReadAllText(path).Replace("\r\n", "\n");
         Xunit.Assert.True(expected == actual, $"Golden '{name}' differs. Re-run with UPDATE_GOLDEN=1 if the change is intended.\n--- expected\n{expected}\n--- actual\n{actual}");
     }
 
     public static async Task<(Diagnosis Diagnosis, ThreadGroupsResult Groups)> AnalyzeAsync(string scenario)
     {
-        var dump = await FixtureDumps.GetAsync(scenario);
-        using var index = await DumpIndex.OpenAsync(dump);
-        var pipeline = new AnalysisPipeline(index, _ => Task.CompletedTask);
-        var diagnosis = await pipeline.RunAsync(includeHeap: true, CancellationToken.None);
+        string dump = await FixtureDumps.GetAsync(scenario);
+        using DumpIndex index = await DumpIndex.OpenAsync(dump);
+        AnalysisPipeline pipeline = new(index, _ => Task.CompletedTask);
+        Diagnosis diagnosis = await pipeline.RunAsync(includeHeap: true, CancellationToken.None);
         if (pipeline.Capture is { } capture)
         {
             Captures.AddOrUpdate(diagnosis, capture);
         }
 
-        var (threads, _) = await index.EnsureThreadsAsync(CancellationToken.None);
-        var groups = ThreadQueries.Groups(threads, new ThreadGroupsQuery(ThreadGrouping.Stack, ThreadStateFilter.All, null));
+        (IReadOnlyList<ThreadRecord> threads, _) = await index.EnsureThreadsAsync(CancellationToken.None);
+        ThreadGroupsResult groups = ThreadQueries.Groups(threads, new ThreadGroupsQuery(ThreadGrouping.Stack, ThreadStateFilter.All, null));
         return (diagnosis, groups);
     }
 
     /// <summary>The user-visible content of a diagnosis, normalized for comparison.</summary>
     public static string Render(Diagnosis d, ThreadGroupsResult? groups = null, Func<Finding, bool>? include = null)
     {
-        var labels = d.Verdict.Entities.Concat(d.Findings.SelectMany(f => f.Evidence))
+        Dictionary<string, string> labels = d.Verdict.Entities.Concat(d.Findings.SelectMany(f => f.Evidence))
             .GroupBy(e => e.Uri).ToDictionary(g => g.Key, g => g.First().Label);
-        var text = RenderCore(d, groups, include);
-        text = Chip().Replace(text, m => labels.TryGetValue(m.Groups[1].Value, out var label) ? $"[{label}]" : m.Value);
+        string text = RenderCore(d, groups, include);
+        text = Chip().Replace(text, m => labels.TryGetValue(m.Groups[1].Value, out string? label) ? $"[{label}]" : m.Value);
         return Normalize(text);
     }
 
@@ -62,29 +62,29 @@ internal static partial class Golden
 
     private static string RenderCore(Diagnosis d, ThreadGroupsResult? groups, Func<Finding, bool>? include)
     {
-        var sb = new StringBuilder();
+        StringBuilder sb = new();
         sb.AppendLine($"verdict: {d.Verdict.Severity}/{d.Verdict.Confidence}");
         sb.AppendLine($"  {d.Verdict.Headline}");
         sb.AppendLine($"  {d.Verdict.Body}");
-        if (Captures.TryGetValue(d, out var c))
+        if (Captures.TryGetValue(d, out CaptureState? c))
         {
             // Only what a capture decides: exact counts depend on timing and the pool's size on the core count.
-            var inFlight = c.RequestsInFlight is null ? "unknown" : Math.Max(c.RequestsOnThreads, c.RequestsInFlight.Value) > 0 ? "some" : "none";
+            string inFlight = c.RequestsInFlight is null ? "unknown" : Math.Max(c.RequestsOnThreads, c.RequestsInFlight.Value) > 0 ? "some" : "none";
             sb.AppendLine($"capture: {c.Activity}/{c.Confidence} server={c.IsServer} requests={inFlight} pool-busy={c.PoolBusy}");
         }
 
-        foreach (var f in d.Findings.Where(include ?? (_ => true)))
+        foreach (Finding f in d.Findings.Where(include ?? (_ => true)))
         {
             sb.AppendLine($"finding {f.Id} {f.Severity}/{f.Confidence} [{string.Join(",", f.Symptoms)}]");
             sb.AppendLine($"  title: {f.Title}");
             sb.AppendLine($"  why: {f.Why}");
             sb.AppendLine($"  means: {f.WhatItMeans}");
-            foreach (var step in f.NextSteps)
+            foreach (string step in f.NextSteps)
             {
                 sb.AppendLine($"  next: {step}");
             }
 
-            foreach (var e in f.Evidence.OrderBy(e => e.Kind).ThenBy(e => e.Label, StringComparer.Ordinal))
+            foreach (EntityRef e in f.Evidence.OrderBy(e => e.Kind).ThenBy(e => e.Label, StringComparer.Ordinal))
             {
                 sb.AppendLine($"  evidence: {e.Kind} {e.Label}");
             }
@@ -92,7 +92,7 @@ internal static partial class Golden
 
         if (groups is not null)
         {
-            foreach (var line in groups.Groups.Where(g => g.WhereIsApp)
+            foreach (string line in groups.Groups.Where(g => g.WhereIsApp)
                          .Select(g => $"group: {g.Count} × {g.Where} | {g.Request} | {g.StateLabel}{(g.InDeadlock ? " (deadlock)" : "")}")
                          .Select(Normalize)
                          .OrderBy(l => l, StringComparer.Ordinal))

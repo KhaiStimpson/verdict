@@ -27,20 +27,20 @@ public static class MinidumpHeader
     /// </summary>
     public static IReadOnlyDictionary<int, ThreadTime> ReadThreadTimes(string dumpPath)
     {
-        var result = new Dictionary<int, ThreadTime>();
+        Dictionary<int, ThreadTime> result = new();
         try
         {
-            using var stream = File.OpenRead(dumpPath);
-            using var reader = new BinaryReader(stream);
+            using FileStream stream = File.OpenRead(dumpPath);
+            using BinaryReader reader = new(stream);
             if (reader.ReadUInt32() != MinidumpSignature)
             {
                 return result;
             }
 
             reader.ReadUInt32(); // Version
-            var streamCount = reader.ReadUInt32();
-            var directoryRva = reader.ReadUInt32();
-            for (var i = 0; i < streamCount; i++)
+            uint streamCount = reader.ReadUInt32();
+            uint directoryRva = reader.ReadUInt32();
+            for (int i = 0; i < streamCount; i++)
             {
                 stream.Position = directoryRva + (i * 12);
                 if (reader.ReadUInt32() != ThreadInfoListStream)
@@ -49,28 +49,28 @@ public static class MinidumpHeader
                 }
 
                 reader.ReadUInt32(); // DataSize
-                var rva = reader.ReadUInt32();
+                uint rva = reader.ReadUInt32();
                 stream.Position = rva;
-                var headerSize = reader.ReadUInt32();
-                var entrySize = reader.ReadUInt32();
-                var count = reader.ReadUInt32();
+                uint headerSize = reader.ReadUInt32();
+                uint entrySize = reader.ReadUInt32();
+                uint count = reader.ReadUInt32();
                 if (entrySize < 48 || count > 1_000_000)
                 {
                     break;
                 }
 
-                for (var n = 0; n < count; n++)
+                for (int n = 0; n < count; n++)
                 {
                     // MINIDUMP_THREAD_INFO: ThreadId, DumpFlags, DumpError, ExitStatus, then four 100 ns FILETIME values.
                     stream.Position = rva + headerSize + ((long)n * entrySize);
-                    var threadId = (int)reader.ReadUInt32();
+                    int threadId = (int)reader.ReadUInt32();
                     reader.ReadUInt32();
                     reader.ReadUInt32();
                     reader.ReadUInt32();
-                    var created = reader.ReadInt64();
+                    long created = reader.ReadInt64();
                     reader.ReadInt64(); // ExitTime
-                    var kernel = reader.ReadInt64();
-                    var user = reader.ReadInt64();
+                    long kernel = reader.ReadInt64();
+                    long user = reader.ReadInt64();
                     if (kernel < 0 || user < 0)
                     {
                         continue;
@@ -101,8 +101,8 @@ public static class MinidumpHeader
 
     public static Info Read(string dumpPath)
     {
-        using var stream = File.OpenRead(dumpPath);
-        using var reader = new BinaryReader(stream);
+        using FileStream stream = File.OpenRead(dumpPath);
+        using BinaryReader reader = new(stream);
 
         if (reader.ReadUInt32() != MinidumpSignature)
         {
@@ -110,22 +110,22 @@ public static class MinidumpHeader
         }
 
         reader.ReadUInt32(); // Version
-        var streamCount = reader.ReadUInt32();
-        var directoryRva = reader.ReadUInt32();
+        uint streamCount = reader.ReadUInt32();
+        uint directoryRva = reader.ReadUInt32();
         reader.ReadUInt32(); // CheckSum
-        var timestamp = reader.ReadUInt32();
-        var flags = reader.ReadUInt64();
+        uint timestamp = reader.ReadUInt32();
+        ulong flags = reader.ReadUInt64();
 
-        var hasException = false;
+        bool hasException = false;
         int? crashThread = null;
         uint? code = null;
-        for (var i = 0; i < streamCount; i++)
+        for (int i = 0; i < streamCount; i++)
         {
             stream.Position = directoryRva + (i * 12);
             if (reader.ReadUInt32() == ExceptionStream)
             {
                 reader.ReadUInt32(); // DataSize
-                var rva = reader.ReadUInt32();
+                uint rva = reader.ReadUInt32();
                 stream.Position = rva;
                 crashThread = (int)reader.ReadUInt32(); // MINIDUMP_EXCEPTION_STREAM.ThreadId
                 reader.ReadUInt32();                    // alignment

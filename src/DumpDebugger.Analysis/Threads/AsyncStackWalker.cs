@@ -22,9 +22,9 @@ public static class AsyncStackWalker
 
     public static AsyncStacksResult Walk(ClrRuntime runtime, HeapIndex index, CancellationToken ct)
     {
-        var heap = runtime.Heap;
-        var boxTypes = new HashSet<int>();
-        for (var t = 0; t < index.Types.Count; t++)
+        ClrHeap heap = runtime.Heap;
+        HashSet<int> boxTypes = new();
+        for (int t = 0; t < index.Types.Count; t++)
         {
             if (index.Types[t].Name?.Contains("StateMachineBox<", StringComparison.Ordinal) == true)
             {
@@ -32,8 +32,8 @@ public static class AsyncStackWalker
             }
         }
 
-        var pending = new Dictionary<ulong, ClrObject>();
-        for (var i = 0; i < index.Count; i++)
+        Dictionary<ulong, ClrObject> pending = new();
+        for (int i = 0; i < index.Count; i++)
         {
             if (!boxTypes.Contains(index.TypeIds[i]))
             {
@@ -45,17 +45,17 @@ public static class AsyncStackWalker
                 ct.ThrowIfCancellationRequested();
             }
 
-            var box = heap.GetObject(index.Addresses[i]);
-            if (box.TryReadField<int>("m_stateFlags", out var flags) && (flags & CompletedMask) == 0)
+            ClrObject box = heap.GetObject(index.Addresses[i]);
+            if (box.TryReadField<int>("m_stateFlags", out int flags) && (flags & CompletedMask) == 0)
             {
                 pending[box.Address] = box;
             }
         }
 
-        var parent = new Dictionary<ulong, ulong>();
-        foreach (var box in pending.Values)
+        Dictionary<ulong, ulong> parent = new();
+        foreach (ClrObject box in pending.Values)
         {
-            foreach (var p in Continuations(box))
+            foreach (ulong p in Continuations(box))
             {
                 if (pending.ContainsKey(p) && p != box.Address)
                 {
@@ -65,16 +65,16 @@ public static class AsyncStackWalker
             }
         }
 
-        var awaited = parent.Values.ToHashSet();
-        var groups = new Dictionary<string, (List<string> Frames, string? FirstApp, string Awaiting, List<ulong> Samples, int Count)>();
-        foreach (var leaf in pending.Keys.Where(b => !awaited.Contains(b)))
+        HashSet<ulong> awaited = parent.Values.ToHashSet();
+        Dictionary<string, (List<string> Frames, string? FirstApp, string Awaiting, List<ulong> Samples, int Count)> groups = new();
+        foreach (ulong leaf in pending.Keys.Where(b => !awaited.Contains(b)))
         {
-            var frames = new List<string>();
+            List<string> frames = new();
             string? firstApp = null;
-            var seen = new HashSet<ulong>();
-            for (var cur = leaf; seen.Add(cur) && frames.Count < MaxDepth;)
+            HashSet<ulong> seen = new();
+            for (ulong cur = leaf; seen.Add(cur) && frames.Count < MaxDepth;)
             {
-                var method = MethodOf(pending[cur]);
+                string method = MethodOf(pending[cur]);
                 frames.Add(method);
                 if (firstApp is null && IsApp(pending[cur]))
                 {
@@ -86,9 +86,9 @@ public static class AsyncStackWalker
                 }
             }
 
-            var awaiting = Awaiting(pending[leaf]);
-            var key = string.Join('|', frames) + "#" + awaiting;
-            if (!groups.TryGetValue(key, out var g))
+            string awaiting = Awaiting(pending[leaf]);
+            string key = string.Join('|', frames) + "#" + awaiting;
+            if (!groups.TryGetValue(key, out (List<string> Frames, string? FirstApp, string Awaiting, List<ulong> Samples, int Count) g))
             {
                 g = (frames, firstApp, awaiting, [], 0);
             }
@@ -101,7 +101,7 @@ public static class AsyncStackWalker
             groups[key] = (g.Frames, g.FirstApp, g.Awaiting, g.Samples, g.Count + 1);
         }
 
-        var result = groups.Values
+        List<AsyncStackGroup> result = groups.Values
             .Select(g => new AsyncStackGroup(
                 g.Count,
                 g.Frames,
@@ -116,12 +116,12 @@ public static class AsyncStackWalker
 
     private static IEnumerable<ulong> Continuations(ClrObject box)
     {
-        if (!box.TryReadObjectField("m_continuationObject", out var cont) || cont.IsNull || !cont.IsValid)
+        if (!box.TryReadObjectField("m_continuationObject", out ClrObject cont) || cont.IsNull || !cont.IsValid)
         {
             yield break;
         }
 
-        foreach (var target in Resolve(cont, 0))
+        foreach (ulong target in Resolve(cont, 0))
         {
             yield return target;
         }
@@ -134,7 +134,7 @@ public static class AsyncStackWalker
             yield break;
         }
 
-        var name = cont.Type.Name ?? "";
+        string name = cont.Type.Name ?? "";
         if (name.Contains("StateMachineBox<", StringComparison.Ordinal))
         {
             yield return cont.Address;
@@ -143,10 +143,10 @@ public static class AsyncStackWalker
 
         if (cont.IsDelegate)
         {
-            var target = cont.AsDelegate().GetDelegateTarget()?.TargetObject;
+            ClrObject? target = cont.AsDelegate().GetDelegateTarget()?.TargetObject;
             if (target is { IsNull: false } t)
             {
-                foreach (var r in Resolve(t, depth + 1))
+                foreach (ulong r in Resolve(t, depth + 1))
                 {
                     yield return r;
                 }
@@ -157,11 +157,11 @@ public static class AsyncStackWalker
 
         if (name.Contains("Continuation", StringComparison.Ordinal))
         {
-            foreach (var field in new[] { "m_action", "m_task", "_stateMachine" })
+            foreach (string field in new[] { "m_action", "m_task", "_stateMachine" })
             {
-                if (cont.TryReadObjectField(field, out var inner) && !inner.IsNull)
+                if (cont.TryReadObjectField(field, out ClrObject inner) && !inner.IsNull)
                 {
-                    foreach (var r in Resolve(inner, depth + 1))
+                    foreach (ulong r in Resolve(inner, depth + 1))
                     {
                         yield return r;
                     }
@@ -171,11 +171,11 @@ public static class AsyncStackWalker
             yield break;
         }
 
-        if (name.StartsWith("System.Collections.Generic.List<", StringComparison.Ordinal) && cont.TryReadObjectField("_items", out var items) && items.IsArray)
+        if (name.StartsWith("System.Collections.Generic.List<", StringComparison.Ordinal) && cont.TryReadObjectField("_items", out ClrObject items) && items.IsArray)
         {
-            foreach (var item in items.EnumerateReferences(carefully: false, considerDependantHandles: false))
+            foreach (ClrObject item in items.EnumerateReferences(carefully: false, considerDependantHandles: false))
             {
-                foreach (var r in Resolve(item, depth + 1))
+                foreach (ulong r in Resolve(item, depth + 1))
                 {
                     yield return r;
                 }
@@ -186,13 +186,13 @@ public static class AsyncStackWalker
     /// <summary>The async state-machine boxes that resume when <paramref name="task"/> completes: the methods awaiting it.</summary>
     public static IEnumerable<ClrObject> Awaiters(ClrObject task)
     {
-        var heap = task.Type?.Heap;
+        ClrHeap? heap = task.Type?.Heap;
         if (heap is null)
         {
             yield break;
         }
 
-        foreach (var address in Continuations(task))
+        foreach (ulong address in Continuations(task))
         {
             if (address != task.Address)
             {
@@ -203,11 +203,11 @@ public static class AsyncStackWalker
 
     /// <summary>A task that hasn't completed, faulted or been canceled.</summary>
     public static bool IsPending(ClrObject task) =>
-        task.TryReadField<int>("m_stateFlags", out var flags) && (flags & CompletedMask) == 0;
+        task.TryReadField<int>("m_stateFlags", out int flags) && (flags & CompletedMask) == 0;
 
     public static bool IsApp(ClrObject box)
     {
-        var smType = StateMachineType(box);
+        ClrType? smType = StateMachineType(box);
         return smType is not null && FrameClassifier.IsAppType(smType.Name, smType.Module);
     }
 
@@ -220,7 +220,7 @@ public static class AsyncStackWalker
     /// </summary>
     public static ClrType? StateMachineType(ClrObject box)
     {
-        var field = box.Type?.GetFieldByName("StateMachine");
+        ClrInstanceField? field = box.Type?.GetFieldByName("StateMachine");
         if (field is null)
         {
             return null;
@@ -231,7 +231,7 @@ public static class AsyncStackWalker
             return field.Type;
         }
 
-        var sm = field.ReadObject(box.Address, false);
+        ClrObject sm = field.ReadObject(box.Address, false);
         return sm.IsNull ? field.Type : sm.Type;
     }
 
@@ -246,14 +246,14 @@ public static class AsyncStackWalker
     {
         try
         {
-            var smField = box.Type?.GetFieldByName("StateMachine");
-            var smType = StateMachineType(box);
+            ClrInstanceField? smField = box.Type?.GetFieldByName("StateMachine");
+            ClrType? smType = StateMachineType(box);
             if (smField is null || smType is null)
             {
                 return null;
             }
 
-            var isStruct = smField.ElementType == ClrElementType.Struct;
+            bool isStruct = smField.ElementType == ClrElementType.Struct;
             ulong smAddress;
             bool interior;
             if (isStruct)
@@ -267,9 +267,9 @@ public static class AsyncStackWalker
                 interior = false;
             }
 
-            foreach (var f in smType.Fields.Where(f => f.Name?.StartsWith("<>u__", StringComparison.Ordinal) == true))
+            foreach (ClrInstanceField f in smType.Fields.Where(f => f.Name?.StartsWith("<>u__", StringComparison.Ordinal) == true))
             {
-                var task = FindObject(box.Type!.Heap, f, smAddress, interior, 0);
+                ClrObject? task = FindObject(box.Type!.Heap, f, smAddress, interior, 0);
                 if (task is { } t)
                 {
                     return t;
@@ -287,14 +287,14 @@ public static class AsyncStackWalker
     {
         if (f.IsObjectReference)
         {
-            var o = f.ReadObject(address, interior);
+            ClrObject o = f.ReadObject(address, interior);
             return o.IsNull ? null : o;
         }
 
         if (f.ElementType == ClrElementType.Struct && depth < 3 && f.Type is not null)
         {
-            var vt = f.ReadStruct(address, interior);
-            foreach (var inner in f.Type.Fields)
+            ClrValueType vt = f.ReadStruct(address, interior);
+            foreach (ClrInstanceField inner in f.Type.Fields)
             {
                 if (FindObject(heap, inner, vt.Address, true, depth + 1) is { } o)
                 {
@@ -308,7 +308,7 @@ public static class AsyncStackWalker
 
     private static string Describe(ClrObject awaited)
     {
-        var name = awaited.Type?.Name ?? "";
+        string name = awaited.Type?.Name ?? "";
         if (name.Contains("DelayPromise", StringComparison.Ordinal))
         {
             return "Task.Delay";

@@ -94,10 +94,9 @@ csharp_style_namespace_declarations = file_scoped:suggestion
 csharp_prefer_braces = true:suggestion
 
 # Explicit types, never `var` (IDE0007/IDE0008). Target-typed `new()` where the type is already on the left.
-# Cleanup: 2,249 for the three `var` rules (IDE0008).
-csharp_style_var_for_built_in_types = false:suggestion
-csharp_style_var_when_type_is_apparent = false:suggestion
-csharp_style_var_elsewhere = false:suggestion
+csharp_style_var_for_built_in_types = false:warning
+csharp_style_var_when_type_is_apparent = false:warning
+csharp_style_var_elsewhere = false:warning
 csharp_style_implicit_object_creation_when_type_is_apparent = true:warning
 dotnet_diagnostic.IDE0090.severity = error
 
@@ -267,6 +266,7 @@ dotnet_naming_rule.locals_and_parameters_are_camel_case.severity = warning
 
 # These win over the `:warning` on the options above, which stay as Lumen has them.
 # IDE0003, IDE0009, IDE0038 and IDE0049 are missing because only the IDE reports them; the build never does.
+dotnet_diagnostic.IDE0008.severity = error
 dotnet_diagnostic.IDE0016.severity = error
 dotnet_diagnostic.IDE0018.severity = error
 dotnet_diagnostic.IDE0020.severity = error

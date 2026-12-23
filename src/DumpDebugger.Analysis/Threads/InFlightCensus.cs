@@ -31,13 +31,13 @@ public static class InFlightCensusReader
 
     public static InFlightCensus Read(ClrRuntime runtime, HeapIndex index, CancellationToken ct)
     {
-        var kestrel = new bool[index.Types.Count];
-        var http1 = new bool[index.Types.Count];
-        var http2Stream = new bool[index.Types.Count];
-        var isServer = false;
-        for (var t = 0; t < index.Types.Count; t++)
+        bool[] kestrel = new bool[index.Types.Count];
+        bool[] http1 = new bool[index.Types.Count];
+        bool[] http2Stream = new bool[index.Types.Count];
+        bool isServer = false;
+        for (int t = 0; t < index.Types.Count; t++)
         {
-            var name = index.Types[t].Name ?? "";
+            string name = index.Types[t].Name ?? "";
             if (name.StartsWith("Microsoft.AspNetCore.Server.Kestrel", StringComparison.Ordinal) || name.StartsWith("Microsoft.AspNetCore.Server.IIS", StringComparison.Ordinal)
                 || name == "System.Web.HttpRuntime")
             {
@@ -51,34 +51,34 @@ public static class InFlightCensusReader
             http2Stream[t] = name == "System.Net.Http.Http2Connection+Http2Stream";
         }
 
-        var heap = runtime.Heap;
+        ClrHeap heap = runtime.Heap;
         int? requests = kestrel.Any(k => k) ? 0 : null;
         int? outbound = http1.Any(h => h) || http2Stream.Any(h => h) ? 0 : null;
-        var longLived = 0;
-        var abandoned = 0;
-        var routes = new List<string>();
-        for (var i = 0; i < index.Count; i++)
+        int longLived = 0;
+        int abandoned = 0;
+        List<string> routes = new();
+        for (int i = 0; i < index.Count; i++)
         {
             if ((i & 0xffff) == 0)
             {
                 ct.ThrowIfCancellationRequested();
             }
 
-            var tid = index.TypeIds[i];
+            int tid = index.TypeIds[i];
             if (!(kestrel[tid] || http1[tid] || http2Stream[tid]) || (!kestrel[tid] && !index.IsLive(i)))
             {
                 continue;
             }
 
-            var obj = heap.GetObject(index.Addresses[i], index.Types[tid]);
+            ClrObject obj = heap.GetObject(index.Addresses[i], index.Types[tid]);
             if (kestrel[tid])
             {
-                if (!obj.TryReadField<int>("_requestProcessingStatus", out var status) || status < AppStarted || status >= ResponseCompleted)
+                if (!obj.TryReadField<int>("_requestProcessingStatus", out int status) || status < AppStarted || status >= ResponseCompleted)
                 {
                     continue;
                 }
 
-                if (obj.Type?.GetFieldByName("<IsUpgraded>k__BackingField") is not null && obj.TryReadField<bool>("<IsUpgraded>k__BackingField", out var upgraded) && upgraded)
+                if (obj.Type?.GetFieldByName("<IsUpgraded>k__BackingField") is not null && obj.TryReadField<bool>("<IsUpgraded>k__BackingField", out bool upgraded) && upgraded)
                 {
                     longLived++;
                     continue;
@@ -97,12 +97,12 @@ public static class InFlightCensusReader
             }
             else if (http1[tid])
             {
-                if (obj.TryReadObjectField("_currentRequest", out var request) && !request.IsNull)
+                if (obj.TryReadObjectField("_currentRequest", out ClrObject request) && !request.IsNull)
                 {
                     outbound++;
                 }
             }
-            else if (obj.TryReadObjectField("_request", out var request) && !request.IsNull)
+            else if (obj.TryReadObjectField("_request", out ClrObject request) && !request.IsNull)
             {
                 outbound++;
             }

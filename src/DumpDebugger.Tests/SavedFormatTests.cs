@@ -29,13 +29,13 @@ public class SavedFormatTests
     [Fact]
     public void Settings_survive()
     {
-        using var dir = new TempDirectory();
-        var file = Path.Combine(dir.Path, "settings.json");
+        using TempDirectory dir = new();
+        string file = Path.Combine(dir.Path, "settings.json");
         File.Copy(Saved("settings.json"), file);
 
         Assert.Equal(new AppSettings(ThemePreference.Dark, ReducedMotionPreference.On, 420, ThemeMigrated: true), new SettingsStore(file).Load());
         Assert.Equal(new McpSettings(true, 48123, true, "tok_saved"), new McpSettingsStore(file).Load());
-        var symbols = new SymbolSettingsStore(file).Load();
+        SymbolSettings symbols = new SymbolSettingsStore(file).Load();
         Assert.Equal(["C:\\pdbs"], symbols.SymbolPaths);
         Assert.Equal(["C:\\src"], symbols.SourcePaths);
     }
@@ -43,13 +43,13 @@ public class SavedFormatTests
     [Fact]
     public async Task The_sections_are_written_under_the_names_they_are_read_from()
     {
-        using var dir = new TempDirectory();
-        var file = Path.Combine(dir.Path, "settings.json");
+        using TempDirectory dir = new();
+        string file = Path.Combine(dir.Path, "settings.json");
         new SettingsStore(file).Load();
         await new SymbolSettingsStore(file).SaveAsync(new SymbolSettings(["C:\\pdbs"], ["C:\\src"]));
         await new McpSettingsStore(file).SaveAsync(new McpSettings(true, McpSettings.DefaultPort, false, "tok"));
 
-        var saved = JsonNode.Parse(File.ReadAllText(file))!;
+        JsonNode saved = JsonNode.Parse(File.ReadAllText(file))!;
         AssertContains(JsonNode.Parse("""{"SymbolPaths":["C:\\pdbs"],"SourcePaths":["C:\\src"]}""")!, saved["Symbols"], "Symbols");
         AssertContains(JsonNode.Parse("""{"Enabled":true,"Port":47600,"AllowDacDownload":false}""")!, saved["Mcp"], "Mcp");
         Assert.StartsWith(OperatingSystem.IsWindows() ? "dpapi:" : "plain:", (string?)saved["Mcp"]!["Token"]);
@@ -59,7 +59,7 @@ public class SavedFormatTests
 
     private static void AssertKept<T>(string name)
     {
-        var json = File.ReadAllText(Saved(name));
+        string json = File.ReadAllText(Saved(name));
         AssertContains(JsonNode.Parse(json)!, JsonSerializer.SerializeToNode(ContractJson.Deserialize<T>(json), ContractJson.Options), name);
     }
 
@@ -69,8 +69,8 @@ public class SavedFormatTests
         switch (expected)
         {
             case JsonObject o:
-                var target = Assert.IsType<JsonObject>(actual);
-                foreach (var (key, value) in o)
+                JsonObject target = Assert.IsType<JsonObject>(actual);
+                foreach ((string key, JsonNode? value) in o)
                 {
                     Assert.True(target.ContainsKey(key), $"{at}.{key} was lost.");
                     AssertContains(value, target[key], $"{at}.{key}");
@@ -78,9 +78,9 @@ public class SavedFormatTests
 
                 break;
             case JsonArray a:
-                var items = Assert.IsType<JsonArray>(actual);
+                JsonArray items = Assert.IsType<JsonArray>(actual);
                 Assert.Equal(a.Count, items.Count);
-                for (var i = 0; i < a.Count; i++)
+                for (int i = 0; i < a.Count; i++)
                 {
                     AssertContains(a[i], items[i], $"{at}[{i}]");
                 }

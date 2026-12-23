@@ -93,8 +93,8 @@ public static class ThreadModelBuilder
 
     public static IReadOnlyList<ThreadRecord> Build(ClrRuntime runtime, SourceLocator? sources, CancellationToken ct)
     {
-        var result = new List<ThreadRecord>();
-        foreach (var thread in runtime.Threads)
+        List<ThreadRecord> result = new();
+        foreach (ClrThread thread in runtime.Threads)
         {
             ct.ThrowIfCancellationRequested();
             if (!thread.IsAlive)
@@ -114,19 +114,19 @@ public static class ThreadModelBuilder
     /// </summary>
     public static void Relocate(IReadOnlyList<ThreadRecord> threads, SourceLocator sources, CancellationToken ct)
     {
-        foreach (var thread in threads)
+        foreach (ThreadRecord thread in threads)
         {
             ct.ThrowIfCancellationRequested();
             StackFrame[]? updated = null;
-            for (var i = 0; i < thread.Frames.Count && i < thread.Methods.Count; i++)
+            for (int i = 0; i < thread.Frames.Count && i < thread.Methods.Count; i++)
             {
-                var frame = thread.Frames[i];
+                StackFrame frame = thread.Frames[i];
                 if (frame.Kind != FrameKind.App || frame.IlOffset is not { } il || thread.Methods[i] is not { } method)
                 {
                     continue;
                 }
 
-                var source = sources.Locate(method, il);
+                SourceLocation source = sources.Locate(method, il);
                 if (source.File != frame.SourceFile || source.Line != frame.Line || source.Path != frame.SourcePath)
                 {
                     updated ??= [.. thread.Frames];
@@ -143,12 +143,12 @@ public static class ThreadModelBuilder
 
     private static ThreadRecord BuildOne(ClrThread thread, SourceLocator? sources)
     {
-        var frames = new List<StackFrame>();
-        var methods = new List<ClrMethod?>();
-        var stackPointers = new List<ulong>();
+        List<StackFrame> frames = new();
+        List<ClrMethod?> methods = new();
+        List<ulong> stackPointers = new();
         try
         {
-            foreach (var f in thread.EnumerateStackTrace(false, MaxFrames))
+            foreach (ClrStackFrame f in thread.EnumerateStackTrace(false, MaxFrames))
             {
                 frames.Add(FrameClassifier.Classify(f, frames.Count == 0, sources));
                 methods.Add(f.Kind == ClrStackFrameKind.ManagedMethod ? f.Method : null);
@@ -160,16 +160,16 @@ public static class ThreadModelBuilder
             // A torn stack still yields whatever frames were read.
         }
 
-        var roots = ReadRoots(thread, stackPointers);
-        var managed = methods.Select((m, i) => (m, i)).Where(x => x.m is not null).Select(x => (Method: x.m!, Index: x.i)).ToList();
-        var (wait, waitLabel) = ClassifyWait(managed.Select(x => x.Method).ToList(), frames);
-        var request = RequestContextReader.Read(thread, roots);
-        var role = ClassifyRole(thread, managed.Select(x => x.Method).ToList(), request is not null);
+        List<StackRootObject> roots = ReadRoots(thread, stackPointers);
+        List<(ClrMethod Method, int Index)> managed = methods.Select((m, i) => (m, i)).Where(x => x.m is not null).Select(x => (Method: x.m!, Index: x.i)).ToList();
+        (WaitKind wait, string waitLabel) = ClassifyWait(managed.Select(x => x.Method).ToList(), frames);
+        RequestContext? request = RequestContextReader.Read(thread, roots);
+        ThreadRole role = ClassifyRole(thread, managed.Select(x => x.Method).ToList(), request is not null);
 
-        var appIndex = frames.FindIndex(f => f.Kind == FrameKind.App);
+        int appIndex = frames.FindIndex(f => f.Kind == FrameKind.App);
         string? where;
         string? whereName = null;
-        var whereIsApp = appIndex >= 0;
+        bool whereIsApp = appIndex >= 0;
         if (whereIsApp)
         {
             where = frames[appIndex].Display;
@@ -180,15 +180,15 @@ public static class ThreadModelBuilder
             where = NoiseLabel(thread, role, wait, frames);
         }
 
-        var (state, stateLabel) = StateFor(wait, waitLabel, role, whereIsApp);
-        var signature = Hash(frames.Where(f => f.Kind == FrameKind.App).Select(f => f.Display).Append(wait.ToString()));
+        (ThreadState state, string stateLabel) = StateFor(wait, waitLabel, role, whereIsApp);
+        string signature = Hash(frames.Where(f => f.Kind == FrameKind.App).Select(f => f.Display).Append(wait.ToString()));
 
         string? exception = null;
         string? exceptionMessage = null;
         string? thrownIn = null;
         try
         {
-            var ex = thread.CurrentException;
+            ClrException? ex = thread.CurrentException;
             exception = ex?.Type?.Name;
             exceptionMessage = ex?.Message;
             thrownIn = ex?.StackTrace.Select(f => f.Method).FirstOrDefault(m => m is not null && FrameClassifier.IsAppType(m.Type?.Name, m.Type?.Module)) is { } m ? FrameClassifier.DisplayName(m) : null;
@@ -202,8 +202,8 @@ public static class ThreadModelBuilder
         try
         {
             // The stack grows down from StackBase towards StackLimit.
-            var (stackBase, stackLimit) = (thread.StackBase, thread.StackLimit);
-            var top = stackPointers.FirstOrDefault(sp => sp != 0);
+            (ulong stackBase, ulong stackLimit) = (thread.StackBase, thread.StackLimit);
+            ulong top = stackPointers.FirstOrDefault(sp => sp != 0);
             if (stackBase > stackLimit && stackLimit != 0)
             {
                 stackCommitted = (long)(stackBase - stackLimit);
@@ -250,19 +250,19 @@ public static class ThreadModelBuilder
 
     private static List<StackRootObject> ReadRoots(ClrThread thread, List<ulong> stackPointers)
     {
-        var roots = new List<StackRootObject>();
-        var seen = new HashSet<ulong>();
+        List<StackRootObject> roots = new();
+        HashSet<ulong> seen = new();
         try
         {
-            foreach (var root in thread.EnumerateStackRoots())
+            foreach (ClrStackRoot root in thread.EnumerateStackRoots())
             {
-                var obj = thread.Runtime.Heap.ObjectOf(root);
+                ClrObject obj = thread.Runtime.Heap.ObjectOf(root);
                 if (!obj.IsValid || obj.Type is null || !seen.Add(obj.Address))
                 {
                     continue;
                 }
 
-                var frameIndex = root.StackFrame is { } sf ? stackPointers.IndexOf(sf.StackPointer) : -1;
+                int frameIndex = root.StackFrame is { } sf ? stackPointers.IndexOf(sf.StackPointer) : -1;
                 roots.Add(new StackRootObject(obj.Address, obj.Type.Name, frameIndex, FrameClassifier.IsAppType(obj.Type.Name, obj.Type.Module)));
             }
         }
@@ -282,10 +282,10 @@ public static class ThreadModelBuilder
         }
 
         // Look through the framework frames above the first application frame.
-        foreach (var m in managed.Take(14))
+        foreach (ClrMethod m in managed.Take(14))
         {
-            var type = m.Type?.Name ?? "";
-            var name = m.Name ?? "";
+            string type = m.Type?.Name ?? "";
+            string name = m.Name ?? "";
             if (type == "System.Threading.Monitor" && name is "Enter" or "Enter_Slowpath" or "ReliableEnter" or "TryEnter")
             {
                 return (WaitKind.Lock, "Waiting for lock");
@@ -299,7 +299,7 @@ public static class ThreadModelBuilder
             if (name is "InternalWaitCore" or "SpinThenBlockingWait" or "InternalWait" || (type.StartsWith("System.Runtime.CompilerServices.TaskAwaiter", StringComparison.Ordinal) && name == "GetResult")
                 || (type.StartsWith("System.Threading.Tasks.Task", StringComparison.Ordinal) && name is "Wait" or "get_Result" or "GetResultCore" or "WaitAll" or "WaitAny"))
             {
-                var label = managed.Any(x => x.Name is "get_Result" or "GetResultCore") ? "Task.Result" : managed.Any(x => x.Name == "GetResult") ? "GetAwaiter().GetResult()" : "Task.Wait()";
+                string label = managed.Any(x => x.Name is "get_Result" or "GetResultCore") ? "Task.Result" : managed.Any(x => x.Name == "GetResult") ? "GetAwaiter().GetResult()" : "Task.Wait()";
                 return (WaitKind.Task, label);
             }
 
@@ -342,9 +342,9 @@ public static class ThreadModelBuilder
                 && (type.StartsWith("System.Threading.", StringComparison.Ordinal)))
             {
                 // Name the primitive the app actually called: Monitor.Wait inside SemaphoreSlim.Wait is a semaphore wait.
-                var primitive = managed.Skip(managed.ToList().IndexOf(m)).Take(6).Select(x => x.Type?.Name)
+                string primitive = managed.Skip(managed.ToList().IndexOf(m)).Take(6).Select(x => x.Type?.Name)
                     .LastOrDefault(t => t is "System.Threading.SemaphoreSlim" or "System.Threading.ManualResetEventSlim" or "System.Threading.CountdownEvent" or "System.Threading.Barrier" or "System.Threading.ReaderWriterLockSlim") ?? type;
-                var label = primitive switch
+                string label = primitive switch
                 {
                     "System.Threading.SemaphoreSlim" => "SemaphoreSlim.Wait",
                     "System.Threading.ManualResetEventSlim" => "Waiting · event",
@@ -356,7 +356,7 @@ public static class ThreadModelBuilder
                 };
 
                 // Keep scanning: a ManualResetEventSlim.Wait under Task.Wait is a task wait.
-                var deeper = managed.Skip(managed.ToList().IndexOf(m) + 1).Take(8).ToList();
+                List<ClrMethod> deeper = managed.Skip(managed.ToList().IndexOf(m) + 1).Take(8).ToList();
                 if (deeper.Any(x => x.Name is "InternalWaitCore" or "SpinThenBlockingWait" or "get_Result" or "GetResultCore"
                                      || (x.Type?.Name?.StartsWith("System.Runtime.CompilerServices.TaskAwaiter", StringComparison.Ordinal) == true && x.Name == "GetResult")))
                 {
@@ -415,7 +415,7 @@ public static class ThreadModelBuilder
             return ThreadRole.Request;
         }
 
-        var types = managed.Select(m => m.Type?.Name ?? "").ToList();
+        List<string> types = managed.Select(m => m.Type?.Name ?? "").ToList();
         if (types.Any(t => t.Contains("PortableThreadPool+WorkerThread", StringComparison.Ordinal) || t == "System.Threading.ThreadPoolWorkQueue"))
         {
             return ThreadRole.PoolWorker;
@@ -474,7 +474,7 @@ public static class ThreadModelBuilder
 
     private static string Hash(IEnumerable<string> parts)
     {
-        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('|', parts)));
+        byte[] bytes = SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('|', parts)));
         return Convert.ToHexString(bytes)[..12];
     }
 }

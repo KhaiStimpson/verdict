@@ -15,15 +15,15 @@ public static class CompareEngine
 
     public static CompareResult Compare(HeapSnapshot a, HeapSnapshot b, bool bIsOpen, bool aIsOpen = false)
     {
-        var typesA = ByName(a.Types);
-        var typesB = ByName(b.Types);
-        var deltas = typesA.Keys.Union(typesB.Keys)
+        Dictionary<string, TypeStat> typesA = ByName(a.Types);
+        Dictionary<string, TypeStat> typesB = ByName(b.Types);
+        List<TypeDelta> deltas = typesA.Keys.Union(typesB.Keys)
             .Select(name =>
             {
-                var ta = typesA.GetValueOrDefault(name);
-                var tb = typesB.GetValueOrDefault(name);
-                var countA = ta?.Count ?? 0;
-                var countB = tb?.Count ?? 0;
+                TypeStat? ta = typesA.GetValueOrDefault(name);
+                TypeStat? tb = typesB.GetValueOrDefault(name);
+                long countA = ta?.Count ?? 0;
+                long countB = tb?.Count ?? 0;
                 return new TypeDelta(name, countA, countB, ta?.TotalSize ?? 0, tb?.TotalSize ?? 0,
                     (tb?.TotalSize ?? 0) - (ta?.TotalSize ?? 0), countB - countA,
                     countA > 0 ? (double)countB / countA : null);
@@ -33,32 +33,32 @@ public static class CompareEngine
             .Take(300)
             .ToList();
 
-        var groupsA = a.ThreadGroups.GroupBy(Key).ToDictionary(g => g.Key, g => g.Sum(x => x.Count));
-        var groupsB = b.ThreadGroups.GroupBy(Key).ToDictionary(g => g.Key, g => g.Sum(x => x.Count));
-        var threadDeltas = groupsA.Keys.Union(groupsB.Keys)
+        Dictionary<(string Where, string? Request, string StateLabel), int> groupsA = a.ThreadGroups.GroupBy(Key).ToDictionary(g => g.Key, g => g.Sum(x => x.Count));
+        Dictionary<(string Where, string? Request, string StateLabel), int> groupsB = b.ThreadGroups.GroupBy(Key).ToDictionary(g => g.Key, g => g.Sum(x => x.Count));
+        List<ThreadGroupDelta> threadDeltas = groupsA.Keys.Union(groupsB.Keys)
             .Select(k => new ThreadGroupDelta(k.Where, k.Request, k.StateLabel, groupsA.GetValueOrDefault(k), groupsB.GetValueOrDefault(k)))
             .Where(d => d.CountA != d.CountB)
             .OrderByDescending(d => Math.Abs(d.CountB - d.CountA))
             .Take(40)
             .ToList();
 
-        var findingsA = a.Findings.DistinctBy(f => f.Id).ToDictionary(f => f.Id);
-        var findingsB = b.Findings.DistinctBy(f => f.Id).ToDictionary(f => f.Id);
-        var findingDiffs = findingsB.Values.Where(f => !findingsA.ContainsKey(f.Id)).Select(f => new FindingDiff(FindingChange.New, f.Severity, f.Title, f.Analyzer))
+        Dictionary<string, SnapshotFinding> findingsA = a.Findings.DistinctBy(f => f.Id).ToDictionary(f => f.Id);
+        Dictionary<string, SnapshotFinding> findingsB = b.Findings.DistinctBy(f => f.Id).ToDictionary(f => f.Id);
+        List<FindingDiff> findingDiffs = findingsB.Values.Where(f => !findingsA.ContainsKey(f.Id)).Select(f => new FindingDiff(FindingChange.New, f.Severity, f.Title, f.Analyzer))
             .Concat(findingsA.Values.Where(f => !findingsB.ContainsKey(f.Id)).Select(f => new FindingDiff(FindingChange.Resolved, f.Severity, f.Title, f.Analyzer)))
             .Concat(findingsB.Values.Where(f => findingsA.ContainsKey(f.Id)).Select(f => new FindingDiff(FindingChange.Persisting, f.Severity, f.Title, f.Analyzer)))
             .OrderBy(f => f.Change).ThenByDescending(f => f.Severity)
             .ToList();
 
-        var suspects = LeakSuspects(deltas, b);
-        var elapsed = a.CapturedAt is { } ca && b.CapturedAt is { } cb ? cb - ca : (TimeSpan?)null;
-        var heapDelta = b.TotalBytes - a.TotalBytes;
-        var objectDelta = b.ObjectCount - a.ObjectCount;
-        var topObjects = deltas.Where(d => d.CountDelta > 0 && !IsInfrastructure(d.TypeName)).OrderByDescending(d => d.CountDelta).FirstOrDefault();
-        var newFindings = findingDiffs.Where(f => f.Change == FindingChange.New).ToList();
-        var resolved = findingDiffs.Count(f => f.Change == FindingChange.Resolved);
+        IReadOnlyList<LeakSuspect> suspects = LeakSuspects(deltas, b);
+        TimeSpan? elapsed = a.CapturedAt is { } ca && b.CapturedAt is { } cb ? cb - ca : (TimeSpan?)null;
+        long heapDelta = b.TotalBytes - a.TotalBytes;
+        long objectDelta = b.ObjectCount - a.ObjectCount;
+        TypeDelta? topObjects = deltas.Where(d => d.CountDelta > 0 && !IsInfrastructure(d.TypeName)).OrderByDescending(d => d.CountDelta).FirstOrDefault();
+        List<FindingDiff> newFindings = findingDiffs.Where(f => f.Change == FindingChange.New).ToList();
+        int resolved = findingDiffs.Count(f => f.Change == FindingChange.Resolved);
 
-        var summary = new List<Vital>
+        List<Vital> summary = new()
         {
             new("heap", "Heap", Signed(heapDelta, Bytes), a.TotalBytes > 0 ? $"{Pct((double)heapDelta / a.TotalBytes)}" + (elapsed is { } e ? $" in {Span(e)}" : "") : "", null, heapDelta > 0 ? Tone.Critical : heapDelta < 0 ? Tone.Ok : Tone.Neutral),
             new("objects", "Objects", Signed(objectDelta, Count), topObjects is null || objectDelta <= 0 ? "" : $"{Short(topObjects.TypeName)} accounts for {Pct((double)topObjects.CountDelta / objectDelta, signed: false)}", null, objectDelta > 0 ? Tone.Critical : Tone.Neutral),
@@ -71,27 +71,27 @@ public static class CompareEngine
 
     private static IReadOnlyList<LeakSuspect> LeakSuspects(IReadOnlyList<TypeDelta> deltas, HeapSnapshot b)
     {
-        var samples = b.RootSamples.ToDictionary(s => s.TypeName);
-        var candidates = new List<(TypeDelta Delta, TypeRootSample? Sample, RootShare? Root, double? Share, bool Rooted)>();
-        foreach (var d in deltas.Where(d => d.CountDelta >= MinCountDelta && (d.Growth is null || d.Growth >= MinGrowth)).OrderByDescending(d => d.CountDelta))
+        Dictionary<string, TypeRootSample> samples = b.RootSamples.ToDictionary(s => s.TypeName);
+        List<(TypeDelta Delta, TypeRootSample? Sample, RootShare? Root, double? Share, bool Rooted)> candidates = new();
+        foreach (TypeDelta d in deltas.Where(d => d.CountDelta >= MinCountDelta && (d.Growth is null || d.Growth >= MinGrowth)).OrderByDescending(d => d.CountDelta))
         {
             if (IsInfrastructure(d.TypeName))
             {
                 continue;
             }
 
-            var sample = samples.GetValueOrDefault(d.TypeName);
-            var top = sample?.Roots.FirstOrDefault();
+            TypeRootSample? sample = samples.GetValueOrDefault(d.TypeName);
+            RootShare? top = sample?.Roots.FirstOrDefault();
             double? share = top is not null && sample!.Sampled > 0 ? (double)top.Count / sample.Sampled : null;
             candidates.Add((d, sample, top, share, top is not null && top.Label != "unrooted" && share >= MinRootShare));
         }
 
         // Several types usually grow together under one root (snapshots and the lines inside
         // them). Report the one closest to the root, the holder, and mention the rest.
-        var result = new List<LeakSuspect>();
-        foreach (var group in candidates.Where(c => c.Rooted).GroupBy(c => c.Root!.Label))
+        List<LeakSuspect> result = new();
+        foreach (IGrouping<string, (TypeDelta Delta, TypeRootSample? Sample, RootShare? Root, double? Share, bool Rooted)> group in candidates.Where(c => c.Rooted).GroupBy(c => c.Root!.Label))
         {
-            var ordered = group.OrderBy(c => c.Sample!.AverageDepth).ThenBy(c => c.Delta.CountB).ToList();
+            List<(TypeDelta Delta, TypeRootSample? Sample, RootShare? Root, double? Share, bool Rooted)> ordered = group.OrderBy(c => c.Sample!.AverageDepth).ThenBy(c => c.Delta.CountB).ToList();
             result.Add(Suspect(ordered[0], ordered.Skip(1).Select(c => c.Delta).ToList()));
         }
 
@@ -103,9 +103,9 @@ public static class CompareEngine
 
     private static LeakSuspect Suspect((TypeDelta Delta, TypeRootSample? Sample, RootShare? Root, double? Share, bool Rooted) c, IReadOnlyList<TypeDelta> alsoGrew)
     {
-        var d = c.Delta;
-        var growth = d.Growth is { } g ? $"grew {g.ToString(g >= 10 ? "F0" : "F1", CultureInfo.InvariantCulture)}× ({Count(d.CountA)} → {Count(d.CountB)})" : $"appeared ({Count(d.CountB)} instances)";
-        var explanation = $"`{Short(d.TypeName)}` {growth}, +{Bytes(d.SizeDelta)}."
+        TypeDelta d = c.Delta;
+        string growth = d.Growth is { } g ? $"grew {g.ToString(g >= 10 ? "F0" : "F1", CultureInfo.InvariantCulture)}× ({Count(d.CountA)} → {Count(d.CountB)})" : $"appeared ({Count(d.CountB)} instances)";
+        string explanation = $"`{Short(d.TypeName)}` {growth}, +{Bytes(d.SizeDelta)}."
                           + (c.Rooted ? $" {Pct(c.Share!.Value, signed: false)} of sampled instances in B are kept alive by `{c.Root!.Label}`." : "")
                           + (c.Rooted && c.Root!.Kind == RootKind.Static ? " A static collection that only grows is the classic managed leak." : "")
                           + (alsoGrew.Count > 0 ? $" What it holds grew with it: {string.Join(", ", alsoGrew.Take(3).Select(x => $"`{Short(x.TypeName)}` +{Count(x.CountDelta)}"))}." : "");
@@ -133,9 +133,9 @@ public static class CompareEngine
 
     private static string Short(string type)
     {
-        var lt = type.IndexOf('<');
-        var head = lt >= 0 ? type[..lt] : type;
-        var dot = head.LastIndexOf('.');
+        int lt = type.IndexOf('<');
+        string head = lt >= 0 ? type[..lt] : type;
+        int dot = head.LastIndexOf('.');
         return dot >= 0 ? type[(dot + 1)..] : type;
     }
 
@@ -143,7 +143,7 @@ public static class CompareEngine
 
     private static string Pct(double v, bool signed = true)
     {
-        var s = Math.Round(Math.Abs(v) * 100).ToString(CultureInfo.InvariantCulture) + "%";
+        string s = Math.Round(Math.Abs(v) * 100).ToString(CultureInfo.InvariantCulture) + "%";
         return signed ? (v >= 0 ? "+" : "−") + s : s;
     }
 

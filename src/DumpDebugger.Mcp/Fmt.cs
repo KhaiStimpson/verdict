@@ -14,10 +14,10 @@ internal static partial class Fmt
 
     public static string Bytes(long bytes)
     {
-        var sign = bytes < 0 ? "-" : "";
+        string sign = bytes < 0 ? "-" : "";
         double value = Math.Abs(bytes);
         string[] units = ["B", "KB", "MB", "GB", "TB"];
-        var unit = 0;
+        int unit = 0;
         while (value >= 1024 && unit < units.Length - 1)
         {
             value /= 1024;
@@ -45,7 +45,7 @@ internal static partial class Fmt
             return "";
         }
 
-        var flat = text.Replace("\r", "\\r").Replace("\n", "\\n");
+        string flat = text.Replace("\r", "\\r").Replace("\n", "\\n");
         return flat.Length <= max ? flat : $"{flat[..max]}… (+{Count(flat.Length - max)} chars)";
     }
 
@@ -53,8 +53,8 @@ internal static partial class Fmt
     public static string Marks(string text, IReadOnlyList<EntityRef> entities) =>
         MarkPattern().Replace(text, m =>
         {
-            var uri = m.Groups[1].Value;
-            var label = entities.FirstOrDefault(e => e.Uri == uri)?.Label;
+            string uri = m.Groups[1].Value;
+            string? label = entities.FirstOrDefault(e => e.Uri == uri)?.Label;
             return label is null || label == uri ? uri : $"{label} ({uri})";
         });
 
@@ -64,8 +64,8 @@ internal static partial class Fmt
     /// <summary>Accepts <c>0x1f3a</c>, <c>1f3a</c>, or an <c>object/0x1f3a</c> / <c>lock/0x1f3a</c> URI.</summary>
     public static ulong Address(string address)
     {
-        var text = address.Trim();
-        var slash = text.LastIndexOf('/');
+        string text = address.Trim();
+        int slash = text.LastIndexOf('/');
         if (slash >= 0)
         {
             text = text[(slash + 1)..];
@@ -76,7 +76,7 @@ internal static partial class Fmt
             text = text[2..];
         }
 
-        return ulong.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var value) && value != 0
+        return ulong.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out ulong value) && value != 0
             ? value
             : throw new McpException($"'{address}' isn't an object address. Pass a hex address such as 0x1f3a5c8 or a URI such as object/0x1f3a5c8.");
     }
@@ -89,8 +89,8 @@ internal static partial class Fmt
             return fallback;
         }
 
-        var normalized = value.Replace("-", "").Replace("_", "").Replace(" ", "");
-        return Enum.TryParse<T>(normalized, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed)
+        string normalized = value.Replace("-", "").Replace("_", "").Replace(" ", "");
+        return Enum.TryParse<T>(normalized, ignoreCase: true, out T parsed) && Enum.IsDefined(parsed)
             ? parsed
             : throw new McpException($"`{parameter}` must be one of: {string.Join(", ", Enum.GetNames<T>().Select(n => char.ToLowerInvariant(n[0]) + n[1..]))}.");
     }
@@ -98,7 +98,7 @@ internal static partial class Fmt
     public static string Lower<T>(T value)
         where T : struct, Enum
     {
-        var name = value.ToString();
+        string name = value.ToString();
         return char.ToLowerInvariant(name[0]) + name[1..];
     }
 

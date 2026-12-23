@@ -1,3 +1,4 @@
+using DumpDebugger.Analysis.Threads;
 using DumpDebugger.Core.Contracts;
 using static DumpDebugger.Analysis.Findings.Text;
 
@@ -16,36 +17,36 @@ public sealed class ThreadPoolStarvationAnalyzer : IFindingAnalyzer
 
     public IEnumerable<AnalyzerResult> Analyze(AnalysisContext context)
     {
-        var workers = context.Threads.Where(t => t.Role is ThreadRole.PoolWorker or ThreadRole.Request).ToList();
+        List<ThreadRecord> workers = context.Threads.Where(t => t.Role is ThreadRole.PoolWorker or ThreadRole.Request).ToList();
         if (workers.Count < 4)
         {
             yield break;
         }
 
-        var busy = workers.Where(t => t.State != ThreadState.Idle).ToList();
-        var waiting = busy.Count(t => t.State is ThreadState.Blocked or ThreadState.Waiting);
-        var queued = context.Pool?.QueuedWorkItems ?? 0;
-        var max = context.Pool?.MaxThreads;
-        var atMax = max is { } m && workers.Count >= m;
+        List<ThreadRecord> busy = workers.Where(t => t.State != ThreadState.Idle).ToList();
+        int waiting = busy.Count(t => t.State is ThreadState.Blocked or ThreadState.Waiting);
+        int queued = context.Pool?.QueuedWorkItems ?? 0;
+        int? max = context.Pool?.MaxThreads;
+        bool atMax = max is { } m && workers.Count >= m;
         if (busy.Count < workers.Count || waiting < busy.Count * 0.75 || (queued == 0 && !atMax))
         {
             yield break;
         }
 
         // Where are they stuck? The biggest group of busy workers, by app frame and wait.
-        var top = busy.GroupBy(t => (t.WhereName ?? t.Where, t.StateLabel)).OrderByDescending(g => g.Count()).First();
-        var topRequest = top.Select(t => t.Request).FirstOrDefault(r => r is not null);
-        var severity = queued >= 100 || top.Any(t => t.InDeadlock) ? Severity.Critical : Severity.Warning;
+        IGrouping<(string?, string StateLabel), ThreadRecord> top = busy.GroupBy(t => (t.WhereName ?? t.Where, t.StateLabel)).OrderByDescending(g => g.Count()).First();
+        string? topRequest = top.Select(t => t.Request).FirstOrDefault(r => r is not null);
+        Severity severity = queued >= 100 || top.Any(t => t.InDeadlock) ? Severity.Critical : Severity.Warning;
 
-        var title = $"Thread pool starved: all {workers.Count} workers busy" + (queued > 0 ? $", {Plural(queued, "work item")} queued" : "");
-        var why = $"{top.Count()} blocked in {Code(top.Key.Item1 ?? "?")} ({top.Key.StateLabel})"
+        string title = $"Thread pool starved: all {workers.Count} workers busy" + (queued > 0 ? $", {Plural(queued, "work item")} queued" : "");
+        string why = $"{top.Count()} blocked in {Code(top.Key.Item1 ?? "?")} ({top.Key.StateLabel})"
                   + (atMax ? $" · pool at its maximum of {max}" : "");
-        var meaning = "Every thread-pool thread is stuck waiting, so new work (including requests that have nothing to do with the stuck code) can't start until one frees up. "
+        string meaning = "Every thread-pool thread is stuck waiting, so new work (including requests that have nothing to do with the stuck code) can't start until one frees up. "
                       + (atMax
                           ? $"The pool is also at its configured maximum ({max}), so it can't add threads at all."
                           : "The pool adds threads only gradually once it notices, which is why the app feels hung rather than slow.");
 
-        var steps = new List<string>
+        List<string> steps = new()
         {
             $"Find what the workers wait on: {Code(top.Key.Item1 ?? "?")} is waiting on {Code(top.Key.StateLabel)}" + (topRequest is null ? "." : $" while serving {Chip(EntityUri.Request(topRequest))}."),
             "Don't block pool threads: make the waiting call async (`await` the I/O, `await semaphore.WaitAsync()`), so the thread returns to the pool while it waits.",
@@ -54,7 +55,7 @@ public sealed class ThreadPoolStarvationAnalyzer : IFindingAnalyzer
                 : "As a stopgap, `ThreadPool.SetMinThreads` lets the pool start with more threads. It treats the symptom, not the cause.",
         };
 
-        var evidence = new List<EntityRef>();
+        List<EntityRef> evidence = new();
         if (topRequest is not null)
         {
             evidence.Add(EntityUri.RequestRef(topRequest, $"{top.Count()} threads"));

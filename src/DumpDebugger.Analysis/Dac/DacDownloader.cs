@@ -49,17 +49,17 @@ public sealed class DacDownloader
             throw new HttpRequestException(_unreachable);
         }
 
-        var name = Path.GetFileName(fileName).ToLowerInvariant();
-        var key = $"{name}/{unchecked((uint)timestamp):x8}{unchecked((uint)imageSize):x}/{name}";
-        var target = DacCache.KeyPath(cacheDirectory, fileName, timestamp, imageSize);
+        string name = Path.GetFileName(fileName).ToLowerInvariant();
+        string key = $"{name}/{unchecked((uint)timestamp):x8}{unchecked((uint)imageSize):x}/{name}";
+        string target = DacCache.KeyPath(cacheDirectory, fileName, timestamp, imageSize);
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        var temp = $"{target}.{Guid.NewGuid():N}.partial";
+        string temp = $"{target}.{Guid.NewGuid():N}.partial";
 
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(_timeout);
         try
         {
-            using var response = await _http.GetAsync(new Uri(_server, key), HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false);
+            using HttpResponseMessage response = await _http.GetAsync(new Uri(_server, key), HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false);
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
                 return null;
@@ -70,16 +70,16 @@ public sealed class DacDownloader
                 throw new HttpRequestException($"Symbol server returned {(int)response.StatusCode} {response.ReasonPhrase} for {name}.", null, response.StatusCode);
             }
 
-            var total = response.Content.Headers.ContentLength;
+            long? total = response.Content.Headers.ContentLength;
             if (total > MaxBytes)
             {
                 throw new InvalidDataException($"Symbol server offered {total} bytes for {name}; refusing anything over {MaxBytes}.");
             }
 
-            await using (var body = await response.Content.ReadAsStreamAsync(deadline.Token).ConfigureAwait(false))
-            await using (var file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            await using (Stream body = await response.Content.ReadAsStreamAsync(deadline.Token).ConfigureAwait(false))
+            await using (FileStream file = new(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                var buffer = new byte[81920];
+                byte[] buffer = new byte[81920];
                 long done = 0, reported = 0;
                 int read;
                 while ((read = await body.ReadAsync(buffer, deadline.Token).ConfigureAwait(false)) > 0)

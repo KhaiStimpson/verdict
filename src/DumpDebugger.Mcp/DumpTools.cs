@@ -38,14 +38,14 @@ public sealed class DumpTools(DumpRegistry registry)
     [Description("Lists the dumps available to the other tools: the one open in the Sagaro Verdict app (handle 'app') and any opened with open_dump, with their analysis state.")]
     public Task<string> ListDumps() => Run(() =>
     {
-        var open = registry.List();
+        IReadOnlyList<DumpHandle> open = registry.List();
         if (open.Count == 0)
         {
             return Task.FromResult("No dump is open. Open one in the Sagaro Verdict app, or call open_dump with the path to a .dmp file.");
         }
 
-        var sb = new StringBuilder();
-        foreach (var h in open)
+        StringBuilder sb = new();
+        foreach (DumpHandle h in open)
         {
             sb.AppendLine($"{h.Id}: {h.Session.DumpPath}{(h.IsApp ? " (open in the app)" : "")}");
             sb.AppendLine($"  {Summary(h.Session.Metadata)}");
@@ -61,11 +61,11 @@ public sealed class DumpTools(DumpRegistry registry)
         [Description("Full path to a Windows memory dump (.dmp) of a .NET process, on the machine running Sagaro Verdict.")] string path,
         CancellationToken cancellationToken = default) => Run(async () =>
     {
-        var h = await registry.OpenAsync(path, cancellationToken).ConfigureAwait(false);
-        var sb = new StringBuilder();
+        DumpHandle h = await registry.OpenAsync(path, cancellationToken).ConfigureAwait(false);
+        StringBuilder sb = new();
         sb.AppendLine($"Opened as dump '{h.Id}'{(h.IsApp ? " (this is the dump already open in the app)" : "")}: {h.Session.DumpPath}");
         sb.AppendLine(Summary(h.Session.Metadata));
-        foreach (var rt in h.Session.Metadata.Runtimes)
+        foreach (RuntimeInfo rt in h.Session.Metadata.Runtimes)
         {
             sb.AppendLine($"Runtime: {Runtime(rt)}{(rt.IsPrimary ? " (analyzed)" : "")}; {(rt.IsManagedAnalysisAvailable ? $"DAC from {Fmt.Lower(rt.DacTier)}" : $"NOT LOADABLE: {rt.DacError ?? "no matching DAC"}")}");
         }
@@ -82,7 +82,7 @@ public sealed class DumpTools(DumpRegistry registry)
     public Task<string> CloseDump(
         [Description("Handle returned by open_dump, e.g. 'd1'.")] string dump) => Run(async () =>
     {
-        var id = registry.Resolve(dump).Id;
+        string id = registry.Resolve(dump).Id;
         await registry.CloseAsync(dump).ConfigureAwait(false);
         return $"Closed dump '{id}'.";
     });
@@ -96,24 +96,24 @@ public sealed class DumpTools(DumpRegistry registry)
         IProgress<ProgressNotificationValue>? progress = null,
         CancellationToken cancellationToken = default) => Run(async () =>
     {
-        var h = registry.Resolve(dump);
-        var s = h.Session;
+        DumpHandle h = registry.Resolve(dump);
+        DumpSession s = h.Session;
         Symptom? wanted = string.IsNullOrWhiteSpace(symptom) ? null : Fmt.Choice(symptom, Symptom.Hang, nameof(symptom));
 
-        var clock = Stopwatch.StartNew();
-        var limit = TimeSpan.FromSeconds(Math.Clamp(waitSeconds, 0, 300));
+        Stopwatch clock = Stopwatch.StartNew();
+        TimeSpan limit = TimeSpan.FromSeconds(Math.Clamp(waitSeconds, 0, 300));
         while (s.AnalysisRunning && clock.Elapsed < limit)
         {
             if (s.Latest?.Stages.FirstOrDefault(x => x.Status == StageStatus.Running) is { } stage)
             {
-                var done = s.Latest.Stages.Count(x => x.Status is StageStatus.Done or StageStatus.Skipped);
+                int done = s.Latest.Stages.Count(x => x.Status is StageStatus.Done or StageStatus.Skipped);
                 progress?.Report(new ProgressNotificationValue { Progress = done, Total = s.Latest.Stages.Count, Message = stage.Label });
             }
 
             await Task.Delay(400, cancellationToken).ConfigureAwait(false);
         }
 
-        var sb = new StringBuilder();
+        StringBuilder sb = new();
         sb.AppendLine($"Dump '{h.Id}': {s.DumpPath}");
         sb.AppendLine(Summary(s.Metadata));
         sb.AppendLine($"Analysis: {AnalysisState(s)}");
@@ -123,7 +123,7 @@ public sealed class DumpTools(DumpRegistry registry)
             return sb.ToString();
         }
 
-        var d = s.Latest;
+        Diagnosis? d = s.Latest;
         if (d is null)
         {
             sb.AppendLine(s.AnalysisRunning ? "No results yet. Call get_diagnosis again shortly." : "No diagnosis is available for this dump.");
@@ -134,7 +134,7 @@ public sealed class DumpTools(DumpRegistry registry)
         {
             sb.AppendLine();
             sb.AppendLine("STAGES");
-            foreach (var stage in d.Stages)
+            foreach (AnalysisStage stage in d.Stages)
             {
                 sb.AppendLine($"- {stage.Label}: {Fmt.Lower(stage.Status)}{(stage.Fraction is { } f && stage.Status == StageStatus.Running ? $" {Fmt.Percent(f)}" : "")}{(stage.Detail is { Length: > 0 } ? $" ({stage.Detail})" : "")}");
             }
@@ -156,25 +156,25 @@ public sealed class DumpTools(DumpRegistry registry)
         {
             sb.AppendLine();
             sb.AppendLine("VITALS");
-            foreach (var v in d.Vitals)
+            foreach (Vital v in d.Vitals)
             {
                 sb.AppendLine($"- {v.Label}: {v.Value}{(v.Detail is { Length: > 0 } ? $" ({v.Detail})" : "")}");
             }
         }
 
-        var findings = wanted is { } w
+        List<Finding> findings = wanted is { } w
             ? d.Findings.OrderByDescending(f => f.Symptoms.Contains(w)).ToList()
             : d.Findings.ToList();
         sb.AppendLine();
         sb.AppendLine(findings.Count == 0 ? "FINDINGS: none." : $"FINDINGS ({findings.Count}, most important first{(wanted is { } m ? $"; those matching '{Fmt.Lower(m)}' first" : "")})");
-        var n = 0;
-        foreach (var f in findings)
+        int n = 0;
+        foreach (Finding f in findings)
         {
             sb.AppendLine();
             sb.AppendLine($"{++n}. [{Fmt.Lower(f.Severity)}, {Fmt.Lower(f.Confidence)} confidence] {Fmt.Marks(f.Title, f.Evidence)}  (analyzer: {f.Analyzer})");
             sb.AppendLine($"   Why: {Fmt.Marks(f.Why, f.Evidence)}");
             sb.AppendLine($"   What it means: {Fmt.Marks(f.WhatItMeans, f.Evidence)}");
-            foreach (var step in f.NextSteps)
+            foreach (string step in f.NextSteps)
             {
                 sb.AppendLine($"   Next step: {Fmt.Marks(step, f.Evidence)}");
             }
@@ -190,7 +190,7 @@ public sealed class DumpTools(DumpRegistry registry)
         {
             sb.AppendLine();
             sb.AppendLine("BUSIEST REQUESTS (threads per route)");
-            foreach (var r in d.BusiestRequests.Take(10))
+            foreach (RequestCount r in d.BusiestRequests.Take(10))
             {
                 sb.AppendLine($"- {r.Threads}× {Fmt.Value(r.Route, 160)}");
             }
@@ -208,20 +208,20 @@ public sealed class DumpTools(DumpRegistry registry)
         [Description("Only groups whose frame or request contains this text.")] string? search = null,
         CancellationToken cancellationToken = default) => Run(async () =>
     {
-        var h = registry.Resolve(dump);
-        var query = new ThreadGroupsQuery(
+        DumpHandle h = registry.Resolve(dump);
+        ThreadGroupsQuery query = new(
             Fmt.Choice(groupBy, ThreadGrouping.Stack, nameof(groupBy)),
             Fmt.Choice(state, ThreadStateFilter.All, nameof(state)),
             string.IsNullOrWhiteSpace(search) ? null : search);
-        var r = await Call<ThreadGroupsResult>(h, "threads.groups", query, cancellationToken).ConfigureAwait(false);
+        ThreadGroupsResult r = await Call<ThreadGroupsResult>(h, "threads.groups", query, cancellationToken).ConfigureAwait(false);
 
-        var sb = new StringBuilder();
+        StringBuilder sb = new();
         sb.AppendLine($"{r.TotalThreads} managed threads: {string.Join(", ", r.Counts.Where(c => c.State != ThreadStateFilter.All).Select(c => $"{c.Count} {Fmt.Lower(c.State)}"))}.");
         const int Cap = 60;
         sb.AppendLine($"{r.Groups.Count} group(s) by {Fmt.Lower(query.GroupBy)}{(query.State == ThreadStateFilter.All ? "" : $", {Fmt.Lower(query.State)} only")}{(r.Groups.Count > Cap ? $" (first {Cap} shown; narrow with state or search)" : "")}:");
-        foreach (var g in r.Groups.Take(Cap))
+        foreach (ThreadGroup g in r.Groups.Take(Cap))
         {
-            var ids = string.Join(", ", g.ThreadIds.Take(20).Select(id => $"#{id}")) + (g.ThreadIds.Count > 20 ? $", +{g.ThreadIds.Count - 20} more" : "");
+            string ids = string.Join(", ", g.ThreadIds.Take(20).Select(id => $"#{id}")) + (g.ThreadIds.Count > 20 ? $", +{g.ThreadIds.Count - 20} more" : "");
             sb.AppendLine($"- {g.Count}× {g.StateLabel}{(g.InDeadlock ? " [IN DEADLOCK]" : "")} at {g.Where}{(g.WhereIsApp ? "" : " (framework code)")}{(g.Request is { Length: > 0 } ? $"; request {Fmt.Value(g.Request, 160)}" : "")}; threads {ids}");
         }
 
@@ -235,11 +235,11 @@ public sealed class DumpTools(DumpRegistry registry)
         [Description(DumpParam)] string? dump = null,
         CancellationToken cancellationToken = default) => Run(async () =>
     {
-        var h = registry.Resolve(dump);
-        var t = await Call<ThreadDetail>(h, "threads.get", new ThreadQuery(id), cancellationToken).ConfigureAwait(false);
-        var th = t.Thread;
+        DumpHandle h = registry.Resolve(dump);
+        ThreadDetail t = await Call<ThreadDetail>(h, "threads.get", new ThreadQuery(id), cancellationToken).ConfigureAwait(false);
+        ThreadSummary th = t.Thread;
 
-        var sb = new StringBuilder();
+        StringBuilder sb = new();
         sb.AppendLine($"Thread #{th.Id} (OS id {th.OsId}): {th.StateLabel} [{Fmt.Lower(th.State)}], role {Fmt.Lower(th.Role)}{(th.InDeadlock ? ", IN DEADLOCK" : "")}");
         if (th.Request is { Length: > 0 })
         {
@@ -269,10 +269,10 @@ public sealed class DumpTools(DumpRegistry registry)
         const int FrameCap = 80;
         sb.AppendLine();
         sb.AppendLine($"STACK ({t.Frames.Count} frames, innermost first{(t.Frames.Count > FrameCap ? $"; first {FrameCap} shown" : "")})");
-        foreach (var f in t.Frames.Take(FrameCap))
+        foreach (Core.Contracts.StackFrame f in t.Frames.Take(FrameCap))
         {
-            var tag = f.Kind switch { FrameKind.App => "app", FrameKind.Framework => "fw ", _ => "clr" };
-            var source = f.SourceFile is { Length: > 0 } ? $"  at {f.SourceFile}{(f.Line is { } line ? $":{line}" : "")}" : "";
+            string tag = f.Kind switch { FrameKind.App => "app", FrameKind.Framework => "fw ", _ => "clr" };
+            string source = f.SourceFile is { Length: > 0 } ? $"  at {f.SourceFile}{(f.Line is { } line ? $":{line}" : "")}" : "";
             sb.AppendLine($"  [{tag}] {f.FullName ?? f.Display}{source}{(f.IsWait ? "  <- blocked here" : "")}");
         }
 
@@ -281,7 +281,7 @@ public sealed class DumpTools(DumpRegistry registry)
             const int ObjectCap = 30;
             sb.AppendLine();
             sb.AppendLine($"OBJECTS ON THE STACK ({t.StackObjects.Count}{(t.StackObjects.Count > ObjectCap ? $", first {ObjectCap} shown" : "")})");
-            foreach (var o in t.StackObjects.Take(ObjectCap))
+            foreach (EntityRef o in t.StackObjects.Take(ObjectCap))
             {
                 sb.AppendLine($"- {Fmt.Entity(o)}");
             }
@@ -296,16 +296,16 @@ public sealed class DumpTools(DumpRegistry registry)
         [Description(DumpParam)] string? dump = null,
         CancellationToken cancellationToken = default) => Run(async () =>
     {
-        var h = registry.Resolve(dump);
-        var r = await Call<AsyncStacksResult>(h, "async.stacks", new NoParams(), cancellationToken).ConfigureAwait(false);
-        var sb = new StringBuilder();
+        DumpHandle h = registry.Resolve(dump);
+        AsyncStacksResult r = await Call<AsyncStacksResult>(h, "async.stacks", new NoParams(), cancellationToken).ConfigureAwait(false);
+        StringBuilder sb = new();
         const int Cap = 40;
         sb.AppendLine($"{Fmt.Count(r.Pending)} pending async operation(s) in {r.Groups.Count} group(s){(r.Groups.Count > Cap ? $" (largest {Cap} shown)" : "")}.");
-        foreach (var g in r.Groups.Take(Cap))
+        foreach (AsyncStackGroup g in r.Groups.Take(Cap))
         {
             sb.AppendLine();
             sb.AppendLine($"{g.Count}× awaiting {g.Awaiting}{(g.FirstAppFrame is { Length: > 0 } ? $"; first app frame {g.FirstAppFrame}" : "")}");
-            foreach (var frame in g.Frames.Take(25))
+            foreach (string frame in g.Frames.Take(25))
             {
                 sb.AppendLine($"  {frame}");
             }
@@ -331,18 +331,18 @@ public sealed class DumpTools(DumpRegistry registry)
         [Description("Only locks and threads that are part of a deadlock cycle.")] bool cyclesOnly = false,
         CancellationToken cancellationToken = default) => Run(async () =>
     {
-        var h = registry.Resolve(dump);
-        var g = await Call<WaitGraph>(h, "locks.graph", new WaitGraphQuery(cyclesOnly), cancellationToken).ConfigureAwait(false);
-        var sb = new StringBuilder();
-        var names = g.Locks.Select(l => new EntityRef(l.Uri, EntityKind.Lock, l.Name))
+        DumpHandle h = registry.Resolve(dump);
+        WaitGraph g = await Call<WaitGraph>(h, "locks.graph", new WaitGraphQuery(cyclesOnly), cancellationToken).ConfigureAwait(false);
+        StringBuilder sb = new();
+        List<EntityRef> names = g.Locks.Select(l => new EntityRef(l.Uri, EntityKind.Lock, l.Name))
             .Concat(g.Cycles.SelectMany(c => c.Threads).Distinct().Select(t => EntityUri.ThreadRef(t)))
             .ToList();
         sb.AppendLine(g.Cycles.Count == 0 ? "No deadlock cycles." : $"{g.Cycles.Count} DEADLOCK CYCLE(S)");
-        foreach (var c in g.Cycles)
+        foreach (LockCycle c in g.Cycles)
         {
             sb.AppendLine($"- Threads {string.Join(", ", c.Threads.Select(t => $"#{t}"))} over locks {string.Join(", ", c.Locks.Select(uri => names.FirstOrDefault(e => e.Uri == uri) is { } known ? Fmt.Entity(known) : uri))}");
             sb.AppendLine($"  {Fmt.Marks(c.Explanation, names)}");
-            foreach (var at in c.AcquiredAt)
+            foreach (string at in c.AcquiredAt)
             {
                 sb.AppendLine($"  {at}");
             }
@@ -351,9 +351,9 @@ public sealed class DumpTools(DumpRegistry registry)
         const int Cap = 50;
         sb.AppendLine();
         sb.AppendLine(g.Locks.Count == 0 ? "No held or contended locks." : $"LOCKS ({g.Locks.Count}{(g.Locks.Count > Cap ? $", first {Cap} shown" : "")})");
-        foreach (var l in g.Locks.Take(Cap))
+        foreach (LockInfo l in g.Locks.Take(Cap))
         {
-            var waiters = l.Waiters.Count == 0
+            string waiters = l.Waiters.Count == 0
                 ? "no waiters"
                 : $"{l.Waiters.Count} waiting: {string.Join(", ", l.Waiters.Take(20).Select(w => $"#{w}"))}{(l.Waiters.Count > 20 ? $", +{l.Waiters.Count - 20} more" : "")}";
             sb.AppendLine($"- {l.Name} ({l.Uri}, {l.TypeName}){(l.InCycle ? " [IN CYCLE]" : "")}: {(l.OwnerThread is { } o ? $"owned by #{o}" : "no owner")}{(l.AcquiredAt is { Length: > 0 } ? $", taken in {l.AcquiredAt}" : "")}; {waiters}");
@@ -368,15 +368,15 @@ public sealed class DumpTools(DumpRegistry registry)
         [Description(DumpParam)] string? dump = null,
         CancellationToken cancellationToken = default) => Run(async () =>
     {
-        var h = registry.Resolve(dump);
-        var s = await Call<HeapSummary>(h, "heap.summary", new NoParams(), cancellationToken).ConfigureAwait(false);
-        var sb = new StringBuilder();
+        DumpHandle h = registry.Resolve(dump);
+        HeapSummary s = await Call<HeapSummary>(h, "heap.summary", new NoParams(), cancellationToken).ConfigureAwait(false);
+        StringBuilder sb = new();
         sb.AppendLine($"Managed heap: {Fmt.Bytes(s.Overview.TotalBytes)} in {Fmt.Count(s.Overview.ObjectCount)} objects of {Fmt.Count(s.Overview.TypeCount)} types.");
         sb.AppendLine($"Generations: {string.Join(", ", s.Overview.Generations.Select(g => $"{g.Name} {Fmt.Bytes(g.Bytes)}"))}");
         sb.AppendLine($"Free space: {Fmt.Bytes(s.FreeBytes)} total, {Fmt.Bytes(s.LohFreeBytes)} of it in the large object heap.");
         sb.AppendLine();
         sb.AppendLine("LARGEST TYPES");
-        foreach (var c in s.Treemap)
+        foreach (TreemapCell c in s.Treemap)
         {
             sb.AppendLine(c.IsOther
                 ? $"- (everything else: {Fmt.Count(c.OtherCount)} types) {Fmt.Bytes(c.Size)}, {Fmt.Percent(c.Share)}"
@@ -398,16 +398,16 @@ public sealed class DumpTools(DumpRegistry registry)
         [Description("Rows to return. Default 30, max 100.")] int limit = 30,
         CancellationToken cancellationToken = default) => Run(async () =>
     {
-        var h = registry.Resolve(dump);
-        var query = new HeapTypesQuery(
+        DumpHandle h = registry.Resolve(dump);
+        HeapTypesQuery query = new(
             Fmt.Choice(groupBy, HeapGrouping.Type, nameof(groupBy)),
             string.IsNullOrWhiteSpace(filter) ? null : filter,
             Math.Max(0, offset),
             Math.Clamp(limit, 1, 100),
             Fmt.Choice(sort, HeapSort.Size, nameof(sort)));
-        var page = await Call<Page<TypeRow>>(h, "heap.types", query, cancellationToken).ConfigureAwait(false);
-        var sb = new StringBuilder();
-        foreach (var r in page.Items)
+        Page<TypeRow> page = await Call<Page<TypeRow>>(h, "heap.types", query, cancellationToken).ConfigureAwait(false);
+        StringBuilder sb = new();
+        foreach (TypeRow r in page.Items)
         {
             sb.AppendLine($"- {r.Name}: {Fmt.Count(r.Count)} instances, {Fmt.Bytes(r.Size)} ({Fmt.Percent(r.Share)} of heap){(r.LohSize > 0 ? $", {Fmt.Bytes(r.LohSize)} in LOH" : "")}{(r.IsApp ? " [app type]" : "")}");
         }
@@ -425,11 +425,11 @@ public sealed class DumpTools(DumpRegistry registry)
         [Description("Rows to return. Default 20, max 100.")] int limit = 20,
         CancellationToken cancellationToken = default) => Run(async () =>
     {
-        var h = registry.Resolve(dump);
-        var name = typeName.StartsWith("type/", StringComparison.Ordinal) ? Uri.UnescapeDataString(typeName[5..]) : typeName;
-        var page = await Call<Page<InstanceRow>>(h, "heap.instances", new InstancesQuery(name, Math.Max(0, offset), Math.Clamp(limit, 1, 100)), cancellationToken).ConfigureAwait(false);
-        var sb = new StringBuilder();
-        foreach (var r in page.Items)
+        DumpHandle h = registry.Resolve(dump);
+        string name = typeName.StartsWith("type/", StringComparison.Ordinal) ? Uri.UnescapeDataString(typeName[5..]) : typeName;
+        Page<InstanceRow> page = await Call<Page<InstanceRow>>(h, "heap.instances", new InstancesQuery(name, Math.Max(0, offset), Math.Clamp(limit, 1, 100)), cancellationToken).ConfigureAwait(false);
+        StringBuilder sb = new();
+        foreach (InstanceRow r in page.Items)
         {
             sb.AppendLine($"- {r.Uri}: {Fmt.Bytes(r.Size)}, {r.Generation}{(r.Identity is { Length: > 0 } ? $", {Fmt.Value(r.Identity, 160)}" : "")}");
         }
@@ -444,12 +444,12 @@ public sealed class DumpTools(DumpRegistry registry)
         [Description(DumpParam)] string? dump = null,
         CancellationToken cancellationToken = default) => Run(async () =>
     {
-        var h = registry.Resolve(dump);
-        var list = await Call<IReadOnlyList<LargeObject>>(h, "heap.largeObjects", new NoParams(), cancellationToken).ConfigureAwait(false);
+        DumpHandle h = registry.Resolve(dump);
+        IReadOnlyList<LargeObject> list = await Call<IReadOnlyList<LargeObject>>(h, "heap.largeObjects", new NoParams(), cancellationToken).ConfigureAwait(false);
         const int Cap = 50;
-        var sb = new StringBuilder();
+        StringBuilder sb = new();
         sb.AppendLine(list.Count == 0 ? "No large objects." : $"{list.Count} large object(s){(list.Count > Cap ? $", largest {Cap} shown" : "")}:");
-        foreach (var o in list.Take(Cap))
+        foreach (LargeObject o in list.Take(Cap))
         {
             sb.AppendLine($"- {o.Uri}: {o.TypeName}, {Fmt.Bytes(o.Size)}, {o.Generation}{(o.Pinned ? ", pinned" : "")}{(o.Identity is { Length: > 0 } ? $"; {Fmt.Value(o.Identity, 160)}" : "")}{(o.Detail is { Length: > 0 } ? $"; {Fmt.Value(o.Detail, 160)}" : "")}");
         }
@@ -466,9 +466,9 @@ public sealed class DumpTools(DumpRegistry registry)
         [Description("For arrays: how many elements to show. Default 20, max 100.")] int elementLimit = 20,
         CancellationToken cancellationToken = default) => Run(async () =>
     {
-        var h = registry.Resolve(dump);
-        var o = await Call<ObjectView>(h, "objects.inspect", new ObjectQuery(Fmt.Address(address), Math.Max(0, elementOffset), Math.Clamp(elementLimit, 1, 100)), cancellationToken).ConfigureAwait(false);
-        var sb = new StringBuilder();
+        DumpHandle h = registry.Resolve(dump);
+        ObjectView o = await Call<ObjectView>(h, "objects.inspect", new ObjectQuery(Fmt.Address(address), Math.Max(0, elementOffset), Math.Clamp(elementLimit, 1, 100)), cancellationToken).ConfigureAwait(false);
+        StringBuilder sb = new();
         sb.AppendLine($"{o.Uri}: {o.TypeName}, {Fmt.Bytes(o.Size)}, {o.Generation}{(o.IsFree ? " (free space, not a live object)" : "")}");
         if (o.Identity is { Length: > 0 })
         {
@@ -489,7 +489,7 @@ public sealed class DumpTools(DumpRegistry registry)
             const int Cap = 80;
             sb.AppendLine();
             sb.AppendLine($"FIELDS ({o.Fields.Count}{(o.Fields.Count > Cap ? $", first {Cap} shown" : "")})");
-            foreach (var f in o.Fields.Take(Cap))
+            foreach (FieldValue f in o.Fields.Take(Cap))
             {
                 Field(sb, f, 1);
             }
@@ -499,7 +499,7 @@ public sealed class DumpTools(DumpRegistry registry)
         {
             sb.AppendLine();
             sb.AppendLine(Fmt.Elements(o.ElementOffset, elements.Count, o.Length ?? elements.Count));
-            foreach (var e in elements)
+            foreach (FieldValue e in elements)
             {
                 Field(sb, e, 1);
             }
@@ -519,10 +519,10 @@ public sealed class DumpTools(DumpRegistry registry)
         [Description("Rows to return. Default 20, max 100.")] int limit = 20,
         CancellationToken cancellationToken = default) => Run(async () =>
     {
-        var h = registry.Resolve(dump);
-        var page = await Call<Page<Referrer>>(h, "objects.referrers", new ReferrersQuery(Fmt.Address(address), Math.Max(0, offset), Math.Clamp(limit, 1, 100)), cancellationToken).ConfigureAwait(false);
-        var sb = new StringBuilder();
-        foreach (var r in page.Items)
+        DumpHandle h = registry.Resolve(dump);
+        Page<Referrer> page = await Call<Page<Referrer>>(h, "objects.referrers", new ReferrersQuery(Fmt.Address(address), Math.Max(0, offset), Math.Clamp(limit, 1, 100)), cancellationToken).ConfigureAwait(false);
+        StringBuilder sb = new();
+        foreach (Referrer r in page.Items)
         {
             sb.AppendLine($"- {r.Object.Uri}: {r.TypeName}, via {r.Via}{(r.Object.Label is { Length: > 0 } label && label != r.TypeName ? $" ({Fmt.Value(label, 120)})" : "")}");
         }
@@ -540,23 +540,23 @@ public sealed class DumpTools(DumpRegistry registry)
         [Description("With mode=all, how many paths to return. Default 5, max 20.")] int maxPaths = 5,
         CancellationToken cancellationToken = default) => Run(async () =>
     {
-        var h = registry.Resolve(dump);
-        var r = await Call<RootPathsResult>(h, "objects.roots", new RootsQuery(Fmt.Address(address), Fmt.Choice(mode, RootPathMode.Shortest, nameof(mode)), Math.Clamp(maxPaths, 1, 20)), cancellationToken).ConfigureAwait(false);
-        var sb = new StringBuilder();
+        DumpHandle h = registry.Resolve(dump);
+        RootPathsResult r = await Call<RootPathsResult>(h, "objects.roots", new RootsQuery(Fmt.Address(address), Fmt.Choice(mode, RootPathMode.Shortest, nameof(mode)), Math.Clamp(maxPaths, 1, 20)), cancellationToken).ConfigureAwait(false);
+        StringBuilder sb = new();
         sb.AppendLine(r.Explanation);
         if (r.Unrooted)
         {
             sb.AppendLine("Nothing roots this object: it is garbage waiting for the next collection, not a leak.");
         }
 
-        var n = 0;
-        foreach (var path in r.Paths)
+        int n = 0;
+        foreach (RootPath path in r.Paths)
         {
             sb.AppendLine();
             sb.AppendLine($"PATH {++n} ({path.Steps.Count} objects) from root: {path.Root.Label} [{Fmt.Lower(path.Root.Kind)}]{(path.Root.Detail is { Length: > 0 } ? $", {path.Root.Detail}" : "")}{(path.Root.ThreadId is { } t ? $", thread #{t}" : "")}");
             const int Cap = 40;
-            var steps = path.Steps;
-            for (var i = 0; i < steps.Count; i++)
+            IReadOnlyList<RootPathStep> steps = path.Steps;
+            for (int i = 0; i < steps.Count; i++)
             {
                 // Long chains (linked lists, deep trees) keep both ends: the holder near the root and the target.
                 if (steps.Count > Cap && i == Cap / 2)
@@ -565,7 +565,7 @@ public sealed class DumpTools(DumpRegistry registry)
                     i = steps.Count - Cap / 2;
                 }
 
-                var s = steps[i];
+                RootPathStep s = steps[i];
                 sb.AppendLine($"  {s.Object.Uri} {s.TypeName}{(s.Via is { Length: > 0 } ? $"  --[{s.Via}]-->" : "  (the object asked about)")}{(s.Note is { Length: > 0 } ? $"  ({Fmt.Value(s.Note, 120)})" : "")}");
             }
         }
@@ -586,22 +586,22 @@ public sealed class DumpTools(DumpRegistry registry)
         [Description("The later dump: a handle or full path. Omit for the dump open in the app.")] string? current = null,
         CancellationToken cancellationToken = default) => Run(async () =>
     {
-        var a = PathOf(baseline);
-        var b = string.IsNullOrWhiteSpace(current) ? registry.Resolve(null).Session.DumpPath : PathOf(current);
+        string a = PathOf(baseline);
+        string b = string.IsNullOrWhiteSpace(current) ? registry.Resolve(null).Session.DumpPath : PathOf(current);
         if (DumpSession.SamePath(a, b))
         {
             throw new McpException("Baseline and current are the same dump. Pass two different dumps of the same process.");
         }
 
-        var r = await DumpComparer.CompareAsync(a, b, registry.List().Select(h => h.Session).ToList(), null, new SymbolSettingsStore().Load(), cancellationToken).ConfigureAwait(false);
-        var sb = new StringBuilder();
+        CompareResult r = await DumpComparer.CompareAsync(a, b, registry.List().Select(h => h.Session).ToList(), null, new SymbolSettingsStore().Load(), cancellationToken).ConfigureAwait(false);
+        StringBuilder sb = new();
         sb.AppendLine($"A (baseline): {Side(r.A)}");
         sb.AppendLine($"B (current):  {Side(r.B)}");
         if (r.Summary.Count > 0)
         {
             sb.AppendLine();
             sb.AppendLine("CHANGE A -> B");
-            foreach (var v in r.Summary)
+            foreach (Vital v in r.Summary)
             {
                 sb.AppendLine($"- {v.Label}: {v.Value}{(v.Detail is { Length: > 0 } ? $" ({v.Detail})" : "")}");
             }
@@ -609,7 +609,7 @@ public sealed class DumpTools(DumpRegistry registry)
 
         sb.AppendLine();
         sb.AppendLine(r.LeakSuspects.Count == 0 ? "LEAK SUSPECTS: none." : $"LEAK SUSPECTS ({r.LeakSuspects.Count})");
-        foreach (var s in r.LeakSuspects.Take(15))
+        foreach (LeakSuspect s in r.LeakSuspects.Take(15))
         {
             sb.AppendLine($"- {s.TypeName}: {Fmt.Count(s.CountA)} -> {Fmt.Count(s.CountB)} instances, {Fmt.SignedBytes(s.SizeDelta)}{(s.DominantRoot is { Length: > 0 } ? $"; held by {s.DominantRoot}{(s.RootShare is { } share ? $" ({Fmt.Percent(share)} of sampled instances)" : "")}" : "")}");
             sb.AppendLine($"  {s.Explanation}");
@@ -619,23 +619,23 @@ public sealed class DumpTools(DumpRegistry registry)
             }
         }
 
-        var grown = r.Types.Where(t => t.SizeDelta != 0).OrderByDescending(t => Math.Abs(t.SizeDelta)).Take(20).ToList();
+        List<TypeDelta> grown = r.Types.Where(t => t.SizeDelta != 0).OrderByDescending(t => Math.Abs(t.SizeDelta)).Take(20).ToList();
         if (grown.Count > 0)
         {
             sb.AppendLine();
             sb.AppendLine($"TYPES THAT CHANGED MOST (top {grown.Count} of {Fmt.Count(r.Types.Count(t => t.SizeDelta != 0))})");
-            foreach (var t in grown)
+            foreach (TypeDelta t in grown)
             {
                 sb.AppendLine($"- {t.TypeName}: {Fmt.SignedBytes(t.SizeDelta)} ({Fmt.Bytes(t.SizeA)} -> {Fmt.Bytes(t.SizeB)}), {Fmt.Signed(t.CountDelta)} instances ({Fmt.Count(t.CountA)} -> {Fmt.Count(t.CountB)})");
             }
         }
 
-        var threads = r.ThreadGroups.Where(g => g.CountA != g.CountB).OrderByDescending(g => Math.Abs(g.CountB - g.CountA)).Take(20).ToList();
+        List<ThreadGroupDelta> threads = r.ThreadGroups.Where(g => g.CountA != g.CountB).OrderByDescending(g => Math.Abs(g.CountB - g.CountA)).Take(20).ToList();
         if (threads.Count > 0)
         {
             sb.AppendLine();
             sb.AppendLine("THREAD GROUPS THAT CHANGED");
-            foreach (var g in threads)
+            foreach (ThreadGroupDelta g in threads)
             {
                 sb.AppendLine($"- {g.CountA} -> {g.CountB} threads {g.StateLabel} at {g.Where}{(g.Request is { Length: > 0 } ? $"; request {Fmt.Value(g.Request, 160)}" : "")}");
             }
@@ -645,7 +645,7 @@ public sealed class DumpTools(DumpRegistry registry)
         {
             sb.AppendLine();
             sb.AppendLine("FINDINGS");
-            foreach (var f in r.Findings)
+            foreach (FindingDiff f in r.Findings)
             {
                 sb.AppendLine($"- {Fmt.Lower(f.Change)}: [{Fmt.Lower(f.Severity)}] {f.Title.Replace("`", "")} (analyzer: {f.Analyzer})");
             }
@@ -680,18 +680,18 @@ public sealed class DumpTools(DumpRegistry registry)
 
     private static void Field(StringBuilder sb, FieldValue f, int depth)
     {
-        var indent = new string(' ', depth * 2);
-        var value = f.Kind switch
+        string indent = new(' ', depth * 2);
+        string value = f.Kind switch
         {
             Core.Contracts.ValueKind.Null => "null",
             Core.Contracts.ValueKind.String => $"\"{Fmt.Value(f.Display)}\"",
             _ => Fmt.Value(f.Display),
         };
-        var target = f.Address is { } a and not 0 ? $" -> object/{Fmt.Hex(a)}" : "";
+        string target = f.Address is { } a and not 0 ? $" -> object/{Fmt.Hex(a)}" : "";
         sb.AppendLine($"{indent}{f.Name}: {value}{target}  [{f.TypeName}]{(f.Note is { Length: > 0 } ? $"  ({Fmt.Value(f.Note, 120)})" : "")}");
         if (f.Children is { Count: > 0 } children && depth < 3)
         {
-            foreach (var child in children.Take(12))
+            foreach (FieldValue child in children.Take(12))
             {
                 Field(sb, child, depth + 1);
             }
@@ -705,7 +705,7 @@ public sealed class DumpTools(DumpRegistry registry)
 
     private static string Summary(DumpMetadata m)
     {
-        var rt = m.PrimaryRuntime();
+        RuntimeInfo? rt = m.PrimaryRuntime();
         return $"{Fmt.Bytes(m.FileSizeBytes)} {(m.IsFullMemoryDump ? "full" : "mini")} dump{(m.IsCrashDump ? " (crash)" : "")} of {m.ProcessName ?? "an unknown process"} (pid {m.ProcessId}), {Fmt.Lower(m.Architecture)}, {(rt is null ? "no .NET runtime found" : Runtime(rt))}, {m.ThreadCount} OS threads{(m.CapturedAt is { } at ? $", captured {at:u}" : "")}";
     }
 
@@ -726,7 +726,7 @@ public sealed class DumpTools(DumpRegistry registry)
 
         if (s.AnalysisRunning)
         {
-            var stage = s.Latest?.Stages.FirstOrDefault(x => x.Status == StageStatus.Running);
+            AnalysisStage? stage = s.Latest?.Stages.FirstOrDefault(x => x.Status == StageStatus.Running);
             return stage is null ? "running" : $"running ({stage.Label.ToLowerInvariant()}{(stage.Fraction is { } f ? $" {Fmt.Percent(f)}" : "")})";
         }
 

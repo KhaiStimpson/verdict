@@ -16,9 +16,9 @@ public class DacConsentTests
     [InlineData(false)]
     public async Task Missing_dacs_prompt_once_and_only_download_after_consent(bool consent)
     {
-        var calls = new List<bool>();
-        var prompts = 0;
-        var result = await DacConsent.OpenAsync((online, _) =>
+        List<bool> calls = new();
+        int prompts = 0;
+        DumpMetadata result = await DacConsent.OpenAsync((online, _) =>
         {
             calls.Add(online);
             // Even if online resolution fails there must be no repeated prompt/retry.
@@ -34,7 +34,7 @@ public class DacConsentTests
     [Fact]
     public async Task Available_runtime_loads_without_prompt_or_network()
     {
-        var result = await DacConsent.OpenAsync((online, _) =>
+        DumpMetadata result = await DacConsent.OpenAsync((online, _) =>
         {
             Assert.False(online);
             return Task.FromResult(Metadata(Runtime(true)));
@@ -45,7 +45,7 @@ public class DacConsentTests
     [Fact]
     public async Task Partial_runtime_failure_also_requests_consent_and_retries()
     {
-        var result = await DacConsent.OpenAsync((online, _) => Task.FromResult(
+        DumpMetadata result = await DacConsent.OpenAsync((online, _) => Task.FromResult(
             Metadata(Runtime(true), Runtime(online))), (_, _) => Task.FromResult(true), default);
         Assert.All(result.Runtimes, r => Assert.True(r.IsManagedAnalysisAvailable));
     }
@@ -55,7 +55,7 @@ public class DacConsentTests
     [InlineData(false)]
     public async Task Cancellation_after_prompt_prevents_download(bool consent)
     {
-        using var cts = new CancellationTokenSource();
+        using CancellationTokenSource cts = new();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => DacConsent.OpenAsync((online, _) =>
         {
             Assert.False(online);
@@ -66,7 +66,7 @@ public class DacConsentTests
     [Fact]
     public async Task Native_dump_has_a_terminal_error_without_a_dac_prompt()
     {
-        var result = await DacConsent.OpenAsync((_, _) => Task.FromResult(Metadata()),
+        DumpMetadata result = await DacConsent.OpenAsync((_, _) => Task.FromResult(Metadata()),
             (_, _) => throw new InvalidOperationException("Unexpected prompt"), default);
         Assert.Contains("no supported .NET runtime", DacConsent.AnalysisError(result));
     }

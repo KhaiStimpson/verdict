@@ -1,3 +1,5 @@
+using System.Text;
+using System.Xml.Linq;
 using DumpDebugger.Core.Contracts;
 using DumpDebugger.Core.Dump;
 using DumpDebugger.Core.Rpc;
@@ -24,12 +26,12 @@ public class SessionRobustnessTests
             new("async.suspended.A", "async-stacks", Severity.Info, "first"),
             new("async.suspended.A", "async-stacks", Severity.Info, "second"),
         ];
-        var a = Snapshot([new("Contoso.Plugin", 10, mb), new("Contoso.Plugin", 5, mb)], findings);
-        var b = Snapshot([new("Contoso.Plugin", 30, 4 * mb), new("Contoso.Plugin", 20, 3 * mb)], findings);
+        HeapSnapshot a = Snapshot([new("Contoso.Plugin", 10, mb), new("Contoso.Plugin", 5, mb)], findings);
+        HeapSnapshot b = Snapshot([new("Contoso.Plugin", 30, 4 * mb), new("Contoso.Plugin", 20, 3 * mb)], findings);
 
-        var result = CompareEngine.Compare(a, b, bIsOpen: false);
+        CompareResult result = CompareEngine.Compare(a, b, bIsOpen: false);
 
-        var delta = Assert.Single(result.Types);
+        TypeDelta delta = Assert.Single(result.Types);
         Assert.Equal((15, 50, 5 * mb), (delta.CountA, delta.CountB, delta.SizeDelta));
         Assert.Equal(FindingChange.Persisting, Assert.Single(result.Findings).Change);
     }
@@ -37,14 +39,14 @@ public class SessionRobustnessTests
     [Fact]
     public async Task A_run_that_was_stopped_early_is_not_kept_as_the_compare_snapshot()
     {
-        var dump = await FixtureDumps.GetAsync("leak");
+        string dump = await FixtureDumps.GetAsync("leak");
         if (Directory.Exists(dump + Workspace.SidecarExtension))
         {
             Directory.Delete(dump + Workspace.SidecarExtension, recursive: true);
         }
 
-        var partial = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var session = await DumpSession.OpenAsync(dump, new DumpSessionHooks(Notify: (method, _) =>
+        TaskCompletionSource partial = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using DumpSession session = await DumpSession.OpenAsync(dump, new DumpSessionHooks(Notify: (method, _) =>
         {
             if (method == "analysis.updated")
             {
@@ -58,7 +60,7 @@ public class SessionRobustnessTests
         await session.AnalysisTask!.WaitAsync(TimeSpan.FromSeconds(30));
         Assert.False(session.Latest!.Complete);
 
-        var error = await Assert.ThrowsAsync<RpcException>(() => session.GetSnapshotAsync(CancellationToken.None));
+        RpcException error = await Assert.ThrowsAsync<RpcException>(() => session.GetSnapshotAsync(CancellationToken.None));
 
         Assert.Contains("didn't finish", error.Message);
         Assert.False(session.Workspace.HasSnapshot);
@@ -67,8 +69,8 @@ public class SessionRobustnessTests
     [Fact]
     public async Task Comparing_a_file_that_is_not_a_dump_leaves_nothing_beside_it()
     {
-        using var dir = new TempDirectory();
-        var file = Path.Combine(dir.Path, "notes.txt");
+        using TempDirectory dir = new();
+        string file = Path.Combine(dir.Path, "notes.txt");
         File.WriteAllText(file, "not a dump");
 
         await Assert.ThrowsAnyAsync<Exception>(() => DumpComparer.CompareAsync(file, file, [], null, null, CancellationToken.None));
@@ -79,14 +81,14 @@ public class SessionRobustnessTests
     [Fact]
     public async Task A_dump_still_opens_when_recents_cannot_be_written()
     {
-        var recents = Path.Combine(AppPaths.Ensure(""), "recents.json");
-        var dump = await FixtureDumps.GetAsync("deadlock");
+        string recents = Path.Combine(AppPaths.Ensure(""), "recents.json");
+        string dump = await FixtureDumps.GetAsync("deadlock");
         File.Delete(recents);
         Directory.CreateDirectory(recents); // nothing can replace a folder with a file
         try
         {
-            await using var bridge = new BridgeHarness();
-            var opened = await bridge.CallAsync<DumpOpened>("dump.open", new { path = dump });
+            await using BridgeHarness bridge = new();
+            DumpOpened opened = await bridge.CallAsync<DumpOpened>("dump.open", new { path = dump });
             Assert.Equal(dump, opened.Metadata.DumpPath);
         }
         finally
@@ -98,9 +100,9 @@ public class SessionRobustnessTests
     [Fact]
     public void Recents_keep_the_newest_twenty()
     {
-        using var dir = new TempDirectory();
-        var store = new RecentsStore(Path.Combine(dir.Path, "recents.json"));
-        for (var i = 0; i < 25; i++)
+        using TempDirectory dir = new();
+        RecentsStore store = new(Path.Combine(dir.Path, "recents.json"));
+        for (int i = 0; i < 25; i++)
         {
             store.Touch(new DumpMetadata(Path.Combine(dir.Path, $"{i}.dmp"), 1, DumpArchitecture.X64, true, false, null, "app.exe", 1, [], 0, 0), null);
         }
@@ -112,9 +114,9 @@ public class SessionRobustnessTests
     [Fact]
     public void Recents_say_when_a_dump_was_opened()
     {
-        using var dir = new TempDirectory();
-        var opened = new DateTimeOffset(2026, 3, 4, 5, 6, 7, TimeSpan.Zero);
-        var store = new RecentsStore(Path.Combine(dir.Path, "recents.json"), new FixedClock(opened));
+        using TempDirectory dir = new();
+        DateTimeOffset opened = new(2026, 3, 4, 5, 6, 7, TimeSpan.Zero);
+        RecentsStore store = new(Path.Combine(dir.Path, "recents.json"), new FixedClock(opened));
         store.Touch(new DumpMetadata(Path.Combine(dir.Path, "a.dmp"), 1, DumpArchitecture.X64, true, false, null, "app.exe", 1, [], 0, 0), null);
         Assert.Equal(opened, Assert.Single(store.List()).OpenedAt);
     }
@@ -122,10 +124,10 @@ public class SessionRobustnessTests
     [Fact]
     public async Task Closing_every_agent_dump_also_closes_one_that_is_still_opening()
     {
-        var dump = await FixtureDumps.GetAsync("deadlock");
-        await using var registry = new DumpRegistry(() => null);
+        string dump = await FixtureDumps.GetAsync("deadlock");
+        await using DumpRegistry registry = new(() => null);
 
-        var opening = registry.OpenAsync(dump, CancellationToken.None);
+        Task<DumpHandle> opening = registry.OpenAsync(dump, CancellationToken.None);
         await registry.CloseAllAsync();
         await Assert.ThrowsAsync<ModelContextProtocol.McpException>(() => opening);
 
@@ -140,7 +142,7 @@ public class SessionRobustnessTests
     [InlineData(0, 0, 0, "No types.")]
     public void Paging_describes_the_page_it_shows(int offset, int shown, int total, string expected)
     {
-        var sb = new System.Text.StringBuilder();
+        StringBuilder sb = new();
         Fmt.Paging(sb, offset, shown, total, "types");
         Assert.Equal(expected, sb.ToString().TrimEnd());
     }
@@ -156,11 +158,11 @@ public class SessionRobustnessTests
     [Fact]
     public void The_package_manifests_carry_the_product_version()
     {
-        var version = System.Xml.Linq.XDocument.Load(Repo.Path("Directory.Build.props")).Descendants("Version").Single().Value;
-        foreach (var manifest in new[] { "Package.appxmanifest", "app.manifest" })
+        string version = System.Xml.Linq.XDocument.Load(Repo.Path("Directory.Build.props")).Descendants("Version").Single().Value;
+        foreach (string manifest in new[] { "Package.appxmanifest", "app.manifest" })
         {
-            var xml = System.Xml.Linq.XDocument.Load(Repo.Path("src", "DumpDebugger.Host", manifest));
-            var identity = xml.Descendants().First(e => e.Name.LocalName is "Identity" or "assemblyIdentity");
+            XDocument xml = System.Xml.Linq.XDocument.Load(Repo.Path("src", "DumpDebugger.Host", manifest));
+            XElement identity = xml.Descendants().First(e => e.Name.LocalName is "Identity" or "assemblyIdentity");
             Assert.Equal($"{version}.0", identity.Attributes().Single(a => a.Name.LocalName.Equals("version", StringComparison.OrdinalIgnoreCase)).Value);
         }
     }

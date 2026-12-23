@@ -49,8 +49,8 @@ public sealed class RpcConnection : IAsyncDisposable
     public async Task<JsonElement?> CallRawAsync(string method, JsonElement? @params, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        var id = $"c{Interlocked.Increment(ref _nextId)}";
-        var tcs = new TaskCompletionSource<JsonElement?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        string id = $"c{Interlocked.Increment(ref _nextId)}";
+        TaskCompletionSource<JsonElement?> tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _pending[id] = tcs;
 
         // The read loop marks itself closed before it fails what is pending, so one of the two sees this call.
@@ -71,9 +71,9 @@ public sealed class RpcConnection : IAsyncDisposable
         }
 
         // Registered once the request is out: a cancel sent ahead of it would find nothing to cancel.
-        await using var registration = ct.Register(() =>
+        await using CancellationTokenRegistration registration = ct.Register(() =>
         {
-            if (_pending.TryRemove(id, out var removed))
+            if (_pending.TryRemove(id, out TaskCompletionSource<JsonElement?>? removed))
             {
                 removed.TrySetCanceled(ct);
                 _ = NotifyAsync(CancelMethod, new CancelParams(id));
@@ -84,8 +84,8 @@ public sealed class RpcConnection : IAsyncDisposable
 
     public async Task<TResult?> CallAsync<TResult>(string method, object? @params = null, CancellationToken ct = default)
     {
-        var element = @params is null ? (JsonElement?)null : JsonSerializer.SerializeToElement(@params, @params.GetType(), ContractJson.Options);
-        var result = await CallRawAsync(method, element, ct).ConfigureAwait(false);
+        JsonElement? element = @params is null ? (JsonElement?)null : JsonSerializer.SerializeToElement(@params, @params.GetType(), ContractJson.Options);
+        JsonElement? result = await CallRawAsync(method, element, ct).ConfigureAwait(false);
         return ContractJson.FromElement<TResult>(result);
     }
 
@@ -94,7 +94,7 @@ public sealed class RpcConnection : IAsyncDisposable
 
     public async Task SendAsync(RpcMessage message)
     {
-        var frame = RpcFrame.Encode(message);
+        byte[] frame = RpcFrame.Encode(message);
         await _writeLock.WaitAsync(_lifetime.Token).ConfigureAwait(false);
         try
         {
@@ -114,7 +114,7 @@ public sealed class RpcConnection : IAsyncDisposable
         {
             while (!_lifetime.IsCancellationRequested)
             {
-                var message = await RpcFrame.ReadAsync(_stream, _lifetime.Token).ConfigureAwait(false);
+                RpcMessage? message = await RpcFrame.ReadAsync(_stream, _lifetime.Token).ConfigureAwait(false);
                 if (message is null)
                 {
                     break;
@@ -133,7 +133,7 @@ public sealed class RpcConnection : IAsyncDisposable
         finally
         {
             _closed = true;
-            foreach (var pending in _pending.Values)
+            foreach (TaskCompletionSource<JsonElement?> pending in _pending.Values)
             {
                 pending.TrySetException(new IOException("RPC connection closed.", failure));
             }
@@ -146,7 +146,7 @@ public sealed class RpcConnection : IAsyncDisposable
     {
         if (message.IsResponse)
         {
-            if (_pending.TryRemove(message.Id!, out var tcs))
+            if (_pending.TryRemove(message.Id!, out TaskCompletionSource<JsonElement?>? tcs))
             {
                 if (message.Error is not null)
                 {
@@ -165,8 +165,8 @@ public sealed class RpcConnection : IAsyncDisposable
         {
             if (message.Method == CancelMethod)
             {
-                var cancel = ContractJson.FromElement<CancelParams>(message.Params);
-                if (cancel is not null && _inflight.TryGetValue(cancel.Id, out var cts))
+                CancelParams? cancel = ContractJson.FromElement<CancelParams>(message.Params);
+                if (cancel is not null && _inflight.TryGetValue(cancel.Id, out CancellationTokenSource? cts))
                 {
                     try
                     {
@@ -188,7 +188,7 @@ public sealed class RpcConnection : IAsyncDisposable
         if (message.IsRequest)
         {
             // Known before the next frame is read, which may be its cancel.
-            var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+            CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
             _inflight[message.Id!] = cts;
             _ = Task.Run(() => HandleRequestAsync(message, cts));
         }
@@ -196,8 +196,8 @@ public sealed class RpcConnection : IAsyncDisposable
 
     private async Task HandleRequestAsync(RpcMessage request, CancellationTokenSource cts)
     {
-        var id = request.Id!;
-        using var disposing = cts;
+        string id = request.Id!;
+        using CancellationTokenSource disposing = cts;
         RpcMessage response;
         try
         {
@@ -206,7 +206,7 @@ public sealed class RpcConnection : IAsyncDisposable
                 throw new RpcException(new RpcError(RpcError.MethodNotFound, $"No handler for '{request.Method}'."));
             }
 
-            var result = await _handler(request.Method!, request.Params, new RpcCallContext(cts.Token, this)).ConfigureAwait(false);
+            JsonElement? result = await _handler(request.Method!, request.Params, new RpcCallContext(cts.Token, this)).ConfigureAwait(false);
             response = RpcMessage.Success(id, result ?? NullElement);
         }
         catch (RpcException ex)

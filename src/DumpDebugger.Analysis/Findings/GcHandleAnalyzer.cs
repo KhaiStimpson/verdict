@@ -23,16 +23,16 @@ public sealed class GcHandleAnalyzer : IFindingAnalyzer
 
     public IEnumerable<AnalyzerResult> Analyze(AnalysisContext context)
     {
-        var index = context.Explorer?.Index;
-        var pinned = new Dictionary<string, (int Count, long Bytes, ulong Sample)>();
-        var strong = new Dictionary<string, (int Count, ulong Sample)>();
-        var pinnedTotal = 0;
+        HeapIndex? index = context.Explorer?.Index;
+        Dictionary<string, (int Count, long Bytes, ulong Sample)> pinned = new();
+        Dictionary<string, (int Count, ulong Sample)> strong = new();
+        int pinnedTotal = 0;
         long pinnedBytes = 0;
-        var pinnedMovable = 0;
-        var strongTotal = 0;
-        foreach (var handle in context.Runtime.EnumerateHandles())
+        int pinnedMovable = 0;
+        int strongTotal = 0;
+        foreach (ClrHandle handle in context.Runtime.EnumerateHandles())
         {
-            var obj = handle.Object;
+            ClrObject obj = handle.Object;
             if (!obj.IsValid || obj.Type?.Name is not { } typeName)
             {
                 continue;
@@ -48,10 +48,10 @@ public sealed class GcHandleAnalyzer : IFindingAnalyzer
                     continue;
                 }
 
-                var size = (long)obj.Size;
+                long size = (long)obj.Size;
                 pinnedTotal++;
                 pinnedBytes += size;
-                var current = pinned.GetValueOrDefault(typeName, (0, 0L, obj.Address));
+                (int, long, ulong) current = pinned.GetValueOrDefault(typeName, (0, 0L, obj.Address));
                 pinned[typeName] = (current.Item1 + 1, current.Item2 + size, current.Item3);
 
                 // Pinning only hurts where the GC compacts: generations 0-2, not the large or pinned object heaps.
@@ -63,19 +63,19 @@ public sealed class GcHandleAnalyzer : IFindingAnalyzer
             else if (handle.HandleKind == ClrHandleKind.Strong)
             {
                 strongTotal++;
-                var current = strong.GetValueOrDefault(typeName, (0, obj.Address));
+                (int, ulong) current = strong.GetValueOrDefault(typeName, (0, obj.Address));
                 strong[typeName] = (current.Item1 + 1, current.Item2);
             }
         }
 
         if (pinnedTotal >= MinPinned)
         {
-            var top = pinned.OrderByDescending(kv => kv.Value.Count).First();
-            var holder = context.Explorer is { } explorer ? StaticHolder(explorer, top.Value.Sample) : null;
+            KeyValuePair<string, (int Count, long Bytes, ulong Sample)> top = pinned.OrderByDescending(kv => kv.Value.Count).First();
+            string? holder = context.Explorer is { } explorer ? StaticHolder(explorer, top.Value.Sample) : null;
             // Pinning only fragments the generations the GC compacts; on the large and pinned
             // object heaps it costs nothing, so only those pins can make this a warning.
-            var severity = (index is null ? pinnedTotal : pinnedMovable) >= WarnPinned ? Severity.Warning : Severity.Info;
-            var shortName = FrameClassifier.ShortTypeName(top.Key);
+            Severity severity = (index is null ? pinnedTotal : pinnedMovable) >= WarnPinned ? Severity.Warning : Severity.Info;
+            string shortName = FrameClassifier.ShortTypeName(top.Key);
             yield return new AnalyzerResult(new Finding(
                 "gc.pinned", Name, severity, Confidence.High,
                 $"{Count(pinnedTotal)} objects are pinned, mostly {Code(shortName)}" + (holder is null ? "" : $" held by {Code(holder)}"),
@@ -99,8 +99,8 @@ public sealed class GcHandleAnalyzer : IFindingAnalyzer
 
         if (strongTotal >= MinStrong)
         {
-            var top = strong.OrderByDescending(kv => kv.Value.Count).First();
-            var shortName = FrameClassifier.ShortTypeName(top.Key);
+            KeyValuePair<string, (int Count, ulong Sample)> top = strong.OrderByDescending(kv => kv.Value.Count).First();
+            string shortName = FrameClassifier.ShortTypeName(top.Key);
             yield return new AnalyzerResult(new Finding(
                 "gc.strong-handles", Name, Severity.Warning, Confidence.Medium,
                 $"{Count(strongTotal)} strong GC handles are open, mostly on {Code(shortName)}",

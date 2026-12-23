@@ -22,14 +22,14 @@ public sealed class ObjectTable(int estimate)
     {
         if (Count == _addresses.Length)
         {
-            var grow = Math.Max(1024, _addresses.Length + (_addresses.Length / 2));
+            int grow = Math.Max(1024, _addresses.Length + (_addresses.Length / 2));
             Array.Resize(ref _addresses, grow);
             Array.Resize(ref _typeIds, grow);
             Array.Resize(ref _sizes, grow);
             Array.Resize(ref _gens, grow);
         }
 
-        if (!_typeIdByMt.TryGetValue(type.MethodTable, out var tid))
+        if (!_typeIdByMt.TryGetValue(type.MethodTable, out int tid))
         {
             tid = Types.Count;
             Types.Add(type);
@@ -65,7 +65,7 @@ public sealed record LivenessRoots(IEnumerable<ulong> Roots, IEnumerable<(ulong 
     {
         IEnumerable<ulong> Roots()
         {
-            foreach (var root in runtime.Heap.EnumerateRoots())
+            foreach (ClrRoot root in runtime.Heap.EnumerateRoots())
             {
                 if (root.RootKind != ClrRootKind.FinalizerQueue && runtime.Heap.ObjectOf(root).Address is var address and not 0)
                 {
@@ -73,7 +73,7 @@ public sealed record LivenessRoots(IEnumerable<ulong> Roots, IEnumerable<(ulong 
                 }
             }
 
-            foreach (var s in statics)
+            foreach (ulong s in statics)
             {
                 yield return s;
             }
@@ -85,7 +85,7 @@ public sealed record LivenessRoots(IEnumerable<ulong> Roots, IEnumerable<(ulong 
     /// <summary>Dependent handles: each secondary lives as long as its primary.</summary>
     public static IEnumerable<(ulong Primary, ulong Secondary)> DependentsOf(ClrRuntime runtime)
     {
-        foreach (var handle in runtime.EnumerateHandles())
+        foreach (ClrHandle handle in runtime.EnumerateHandles())
         {
             if (handle.HandleKind == ClrHandleKind.Dependent && handle.Object.Address != 0 && handle.Dependent.Address != 0)
             {
@@ -151,12 +151,12 @@ public sealed class HeapIndex
     /// <summary>Live objects and their bytes per type id (all objects when liveness is unknown).</summary>
     public (long Count, long Size)[] LiveByType()
     {
-        var stats = new (long Count, long Size)[Types.Count];
-        for (var i = 0; i < Count; i++)
+        (long Count, long Size)[] stats = new (long Count, long Size)[Types.Count];
+        for (int i = 0; i < Count; i++)
         {
             if (IsLive(i))
             {
-                ref var s = ref stats[TypeIds[i]];
+                ref (long Count, long Size) s = ref stats[TypeIds[i]];
                 s.Count++;
                 s.Size += Sizes[i];
             }
@@ -170,13 +170,13 @@ public sealed class HeapIndex
 
     private static int IndexContaining(ulong[] addresses, long[] sizes, ulong address)
     {
-        var i = Array.BinarySearch(addresses, address);
+        int i = Array.BinarySearch(addresses, address);
         if (i >= 0)
         {
             return i;
         }
 
-        var before = ~i - 1;
+        int before = ~i - 1;
         return before >= 0 && address < addresses[before] + (ulong)Math.Max(1, sizes[before]) ? before : -1;
     }
 
@@ -184,7 +184,7 @@ public sealed class HeapIndex
 
     public int IndexOf(ulong address)
     {
-        var i = Array.BinarySearch(Addresses, address);
+        int i = Array.BinarySearch(Addresses, address);
         return i >= 0 ? i : -1;
     }
 
@@ -222,42 +222,42 @@ public sealed class HeapIndex
     /// </summary>
     public static HeapIndex Build(ClrHeap heap, ObjectTable table, Action<string, double> progress, CancellationToken ct, LivenessRoots? roots = null)
     {
-        var types = table.Types;
-        var (addr, tids, sizes, gens) = table.Seal();
-        var n = addr.Length;
-        var workers = heap.Runtime.IsThreadSafe ? Math.Clamp(Environment.ProcessorCount, 1, 16) : 1;
-        var chunk = (n + workers - 1) / Math.Max(1, workers);
-        var edges = new (int[] Src, int[] Dst, int Count)[workers];
+        List<ClrType> types = table.Types;
+        (ulong[] addr, int[] tids, long[] sizes, byte[] gens) = table.Seal();
+        int n = addr.Length;
+        int workers = heap.Runtime.IsThreadSafe ? Math.Clamp(Environment.ProcessorCount, 1, 16) : 1;
+        int chunk = (n + workers - 1) / Math.Max(1, workers);
+        (int[] Src, int[] Dst, int Count)[] edges = new (int[] Src, int[] Dst, int Count)[workers];
         long processed = 0;
 
         void Run(int w)
         {
-            var from = w * chunk;
-            var to = Math.Min(n, from + chunk);
-            var src = new int[Math.Max(16, (to - from) * 2)];
-            var dst = new int[src.Length];
-            var count = 0;
-            for (var i = from; i < to; i++)
+            int from = w * chunk;
+            int to = Math.Min(n, from + chunk);
+            int[] src = new int[Math.Max(16, (to - from) * 2)];
+            int[] dst = new int[src.Length];
+            int count = 0;
+            for (int i = from; i < to; i++)
             {
                 if ((i & 0x3fff) == 0)
                 {
                     ct.ThrowIfCancellationRequested();
-                    var p = Interlocked.Add(ref processed, 0x4000);
+                    long p = Interlocked.Add(ref processed, 0x4000);
                     if (w == 0)
                     {
                         progress("Indexing references", Math.Min(1, (double)p / Math.Max(1, n)));
                     }
                 }
 
-                var type = types[tids[i]];
+                ClrType type = types[tids[i]];
                 if (!type.ContainsPointers)
                 {
                     continue;
                 }
 
-                foreach (var target in heap.GetObject(addr[i], type).EnumerateReferenceAddresses(carefully: false, considerDependantHandles: false))
+                foreach (ulong target in heap.GetObject(addr[i], type).EnumerateReferenceAddresses(carefully: false, considerDependantHandles: false))
                 {
-                    var j = Array.BinarySearch(addr, target);
+                    int j = Array.BinarySearch(addr, target);
                     if (j < 0 || j == i)
                     {
                         continue;
@@ -294,25 +294,25 @@ public sealed class HeapIndex
             live = MarkLive(addr, sizes, gens, edges, chunk, roots, ct);
         }
 
-        var start = new int[n + 1];
-        foreach (var (_, dst, count) in edges)
+        int[] start = new int[n + 1];
+        foreach ((_, int[] dst, int count) in edges)
         {
-            for (var e = 0; e < count; e++)
+            for (int e = 0; e < count; e++)
             {
                 start[dst[e] + 1]++;
             }
         }
 
-        for (var i = 0; i < n; i++)
+        for (int i = 0; i < n; i++)
         {
             start[i + 1] += start[i];
         }
 
-        var fill = (int[])start.Clone();
-        var sources = new int[start[n]];
-        foreach (var (src, dst, count) in edges)
+        int[] fill = (int[])start.Clone();
+        int[] sources = new int[start[n]];
+        foreach ((int[] src, int[] dst, int count) in edges)
         {
-            for (var e = 0; e < count; e++)
+            for (int e = 0; e < count; e++)
             {
                 sources[fill[dst[e]]++] = src[e];
             }
@@ -331,21 +331,21 @@ public sealed class HeapIndex
     /// </summary>
     private static bool[]? MarkLive(ulong[] addr, long[] sizes, byte[] gens, (int[] Src, int[] Dst, int Count)[] edges, int chunk, LivenessRoots roots, CancellationToken ct)
     {
-        var n = addr.Length;
+        int n = addr.Length;
         if (n == 0)
         {
             return null;
         }
 
         // first[i]: where object i's outgoing edges start in its worker's arrays.
-        var first = new int[n];
-        for (var w = 0; w < edges.Length; w++)
+        int[] first = new int[n];
+        for (int w = 0; w < edges.Length; w++)
         {
-            var from = w * chunk;
-            var to = Math.Min(n, from + chunk);
-            var (src, _, count) = edges[w];
-            var p = 0;
-            for (var i = from; i < to; i++)
+            int from = w * chunk;
+            int to = Math.Min(n, from + chunk);
+            (int[] src, _, int count) = edges[w];
+            int p = 0;
+            for (int i = from; i < to; i++)
             {
                 first[i] = p;
                 while (p < count && src[p] == i)
@@ -355,9 +355,9 @@ public sealed class HeapIndex
             }
         }
 
-        var live = new bool[n];
-        var stack = new Stack<int>();
-        var seeded = 0;
+        bool[] live = new bool[n];
+        Stack<int> stack = new();
+        int seeded = 0;
 
         int Find(ulong address) => IndexContaining(addr, sizes, address);
 
@@ -373,7 +373,7 @@ public sealed class HeapIndex
 
         void Drain()
         {
-            var steps = 0;
+            int steps = 0;
             while (stack.Count > 0)
             {
                 if ((++steps & 0xffff) == 0)
@@ -381,12 +381,12 @@ public sealed class HeapIndex
                     ct.ThrowIfCancellationRequested();
                 }
 
-                var i = stack.Pop();
-                var w = Math.Min(edges.Length - 1, i / Math.Max(1, chunk));
-                var (src, dst, count) = edges[w];
-                for (var e = first[i]; e < count && src[e] == i; e++)
+                int i = stack.Pop();
+                int w = Math.Min(edges.Length - 1, i / Math.Max(1, chunk));
+                (int[] src, int[] dst, int count) = edges[w];
+                for (int e = first[i]; e < count && src[e] == i; e++)
                 {
-                    var j = dst[e];
+                    int j = dst[e];
                     if (!live[j])
                     {
                         live[j] = true;
@@ -396,7 +396,7 @@ public sealed class HeapIndex
             }
         }
 
-        foreach (var address in roots.Roots)
+        foreach (ulong address in roots.Roots)
         {
             Seed(Find(address));
         }
@@ -410,7 +410,7 @@ public sealed class HeapIndex
         // on the pinned and frozen heaps without a root ClrMD reports. Frozen objects are immortal,
         // and pinned-heap objects are almost always long-lived, so treat both as roots: this errs
         // toward calling an object live, never toward hiding a real one.
-        for (var i = 0; i < n; i++)
+        for (int i = 0; i < n; i++)
         {
             if (gens[i] is 4 or 5)
             {
@@ -422,12 +422,12 @@ public sealed class HeapIndex
 
         // Dependent handles (ConditionalWeakTable): the secondary lives while the primary does.
         // Repeat until nothing changes, since one dependent can make another's primary live.
-        var dependents = roots.Dependents.Select(d => (Primary: Find(d.Primary), Secondary: Find(d.Secondary)))
+        List<(int Primary, int Secondary)> dependents = roots.Dependents.Select(d => (Primary: Find(d.Primary), Secondary: Find(d.Secondary)))
             .Where(d => d.Primary >= 0 && d.Secondary >= 0).ToList();
-        for (var changed = true; changed;)
+        for (bool changed = true; changed;)
         {
             changed = false;
-            foreach (var (primary, secondary) in dependents)
+            foreach ((int primary, int secondary) in dependents)
             {
                 if (live[primary] && !live[secondary])
                 {
@@ -441,8 +441,8 @@ public sealed class HeapIndex
         // A mark that reaches almost nothing means roots went missing (an odd runtime or a damaged
         // dump): even an idle console app keeps a few thousand objects alive, so don't trust it.
         // A heap that is mostly garbage is normal (a burst between gen 2 collections) and is kept.
-        var reached = 0;
-        foreach (var l in live)
+        int reached = 0;
+        foreach (bool l in live)
         {
             if (l)
             {

@@ -15,47 +15,47 @@ public static class SnapshotBuilder
 
     public static HeapSnapshot Build(DumpIndex index, Diagnosis diagnosis, ObjectExplorer explorer, CancellationToken ct)
     {
-        var heap = index.Heap ?? throw new InvalidOperationException("Walk the heap before building a snapshot.");
-        var threads = index.Threads ?? [];
-        var groups = ThreadQueries.Groups(threads, new ThreadGroupsQuery(ThreadGrouping.Stack, ThreadStateFilter.All, null)).Groups
+        HeapModel heap = index.Heap ?? throw new InvalidOperationException("Walk the heap before building a snapshot.");
+        IReadOnlyList<ThreadRecord> threads = index.Threads ?? [];
+        List<SnapshotThreadGroup> groups = ThreadQueries.Groups(threads, new ThreadGroupsQuery(ThreadGrouping.Stack, ThreadStateFilter.All, null)).Groups
             .Select(g => new SnapshotThreadGroup(g.Where, g.Request, g.StateLabel, g.Count))
             .ToList();
 
-        var sampleTypes = heap.Types.OrderByDescending(t => t.Size).Take(TypesToSample)
+        HashSet<string> sampleTypes = heap.Types.OrderByDescending(t => t.Size).Take(TypesToSample)
             .Concat(heap.Types.OrderByDescending(t => t.Count).Take(TypesToSample))
             .Select(t => t.Name)
             .Distinct()
             .ToHashSet();
 
-        var instances = new Dictionary<string, List<int>>();
-        var ix = explorer.Index;
-        for (var i = 0; i < ix.Count; i++)
+        Dictionary<string, List<int>> instances = new();
+        HeapIndex ix = explorer.Index;
+        for (int i = 0; i < ix.Count; i++)
         {
-            var name = ix.TypeOf(i).Name;
+            string? name = ix.TypeOf(i).Name;
             if (name is not null && sampleTypes.Contains(name))
             {
-                (instances.TryGetValue(name, out var list) ? list : instances[name] = []).Add(i);
+                (instances.TryGetValue(name, out List<int>? list) ? list : instances[name] = []).Add(i);
             }
         }
 
-        var samples = new List<TypeRootSample>();
-        foreach (var (name, all) in instances)
+        List<TypeRootSample> samples = new();
+        foreach ((string name, List<int> all) in instances)
         {
             ct.ThrowIfCancellationRequested();
-            var step = Math.Max(1, all.Count / SamplesPerType);
-            var picked = all.Where((_, k) => k % step == 0).Take(SamplesPerType).ToList();
-            var tally = new Dictionary<(string, RootKind), int>();
-            var depths = new List<int>();
-            foreach (var i in picked)
+            int step = Math.Max(1, all.Count / SamplesPerType);
+            List<int> picked = all.Where((_, k) => k % step == 0).Take(SamplesPerType).ToList();
+            Dictionary<(string, RootKind), int> tally = new();
+            List<int> depths = new();
+            foreach (int i in picked)
             {
-                var path = explorer.FindRoots(new RootsQuery(ix.Addresses[i], RootPathMode.Shortest), ct).Paths.FirstOrDefault();
-                var root = path?.Root;
+                RootPath? path = explorer.FindRoots(new RootsQuery(ix.Addresses[i], RootPathMode.Shortest), ct).Paths.FirstOrDefault();
+                RootInfo? root = path?.Root;
                 if (path is not null)
                 {
                     depths.Add(path.Steps.Count);
                 }
 
-                var key = root is null ? ("unrooted", RootKind.Other) : (root.Label, root.Kind);
+                (string, RootKind) key = root is null ? ("unrooted", RootKind.Other) : (root.Label, root.Kind);
                 tally[key] = tally.GetValueOrDefault(key) + 1;
             }
 

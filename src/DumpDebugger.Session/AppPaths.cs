@@ -31,7 +31,7 @@ public static class AppPaths
 
     public static string Ensure(string relative)
     {
-        var path = Path.Combine(DataRoot, relative);
+        string path = Path.Combine(DataRoot, relative);
         Directory.CreateDirectory(path);
         return path;
     }

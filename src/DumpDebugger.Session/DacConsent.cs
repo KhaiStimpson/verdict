@@ -10,7 +10,7 @@ public static class DacConsent
         Func<DumpMetadata, CancellationToken, Task<bool>> requestDownload,
         CancellationToken ct)
     {
-        var metadata = await load(false, ct).ConfigureAwait(false);
+        DumpMetadata metadata = await load(false, ct).ConfigureAwait(false);
         if (metadata.Runtimes.Any(r => !r.IsManagedAnalysisAvailable)
             && await requestDownload(metadata, ct).ConfigureAwait(false))
         {

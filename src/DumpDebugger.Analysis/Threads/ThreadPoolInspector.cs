@@ -14,7 +14,7 @@ public static class ThreadPoolInspector
 {
     public static ThreadPoolStats Read(ClrRuntime runtime)
     {
-        var pool = runtime.ThreadPool;
+        ClrThreadPool? pool = runtime.ThreadPool;
         int? queued = null;
         try
         {
@@ -30,15 +30,15 @@ public static class ThreadPoolInspector
 
     private static int? CountQueued(ClrRuntime runtime)
     {
-        var poolType = runtime.BaseClassLibrary.GetTypeByName("System.Threading.ThreadPool");
-        var field = poolType?.GetStaticFieldByName("s_workQueue");
+        ClrType? poolType = runtime.BaseClassLibrary.GetTypeByName("System.Threading.ThreadPool");
+        ClrStaticField? field = poolType?.GetStaticFieldByName("s_workQueue");
         if (field is null)
         {
             return null;
         }
 
         ClrObject queue = default;
-        foreach (var domain in runtime.AppDomains)
+        foreach (ClrAppDomain domain in runtime.AppDomains)
         {
             queue = field.ReadObject(domain);
             if (!queue.IsNull)
@@ -52,21 +52,21 @@ public static class ThreadPoolInspector
             return null;
         }
 
-        var total = 0;
-        foreach (var name in new[] { "workItems", "highPriorityWorkItems", "lowPriorityWorkItems" })
+        int total = 0;
+        foreach (string name in new[] { "workItems", "highPriorityWorkItems", "lowPriorityWorkItems" })
         {
-            if (queue.TryReadObjectField(name, out var q) && !q.IsNull)
+            if (queue.TryReadObjectField(name, out ClrObject q) && !q.IsNull)
             {
                 total += ConcurrentQueueCount(q);
             }
         }
 
-        if (queue.TryReadObjectField("_assignableWorkItemQueues", out var assignable) && assignable is { IsNull: false, IsArray: true })
+        if (queue.TryReadObjectField("_assignableWorkItemQueues", out ClrObject assignable) && assignable is { IsNull: false, IsArray: true })
         {
-            var array = assignable.AsArray();
-            for (var i = 0; i < array.Length; i++)
+            ClrArray array = assignable.AsArray();
+            for (int i = 0; i < array.Length; i++)
             {
-                var item = ReadArrayElement(assignable, i);
+                ClrObject item = ReadArrayElement(assignable, i);
                 if (!item.IsNull)
                 {
                     total += ConcurrentQueueCount(item);
@@ -75,22 +75,22 @@ public static class ThreadPoolInspector
         }
 
         // Per-thread local queues: WorkStealingQueueList._queues.
-        var listType = runtime.BaseClassLibrary.GetTypeByName("System.Threading.ThreadPoolWorkQueue+WorkStealingQueueList");
-        var queuesField = listType?.GetStaticFieldByName("_queues");
+        ClrType? listType = runtime.BaseClassLibrary.GetTypeByName("System.Threading.ThreadPoolWorkQueue+WorkStealingQueueList");
+        ClrStaticField? queuesField = listType?.GetStaticFieldByName("_queues");
         if (queuesField is not null)
         {
-            foreach (var domain in runtime.AppDomains)
+            foreach (ClrAppDomain domain in runtime.AppDomains)
             {
-                var locals = queuesField.ReadObject(domain);
+                ClrObject locals = queuesField.ReadObject(domain);
                 if (locals is not { IsNull: false, IsArray: true })
                 {
                     continue;
                 }
 
-                var array = locals.AsArray();
-                for (var i = 0; i < array.Length; i++)
+                ClrArray array = locals.AsArray();
+                for (int i = 0; i < array.Length; i++)
                 {
-                    var wsq = ReadArrayElement(locals, i);
+                    ClrObject wsq = ReadArrayElement(locals, i);
                     if (!wsq.IsNull)
                     {
                         total += Math.Max(0, wsq.ReadField<int>("m_tailIndex") - wsq.ReadField<int>("m_headIndex"));
@@ -107,19 +107,19 @@ public static class ThreadPoolInspector
     /// <summary>Items in a <c>ConcurrentQueue&lt;T&gt;</c>, from each segment's head and tail.</summary>
     internal static int ConcurrentQueueCount(ClrObject queue)
     {
-        var count = 0;
-        if (!queue.TryReadObjectField("_head", out var segment))
+        int count = 0;
+        if (!queue.TryReadObjectField("_head", out ClrObject segment))
         {
             return 0;
         }
 
-        for (var hops = 0; !segment.IsNull && hops < 10_000; hops++)
+        for (int hops = 0; !segment.IsNull && hops < 10_000; hops++)
         {
-            var slots = segment.ReadObjectField("_slots");
-            var length = slots.IsNull ? 0 : slots.AsArray().Length;
-            var ht = segment.Type!.GetFieldByName("_headAndTail")!.ReadStruct(segment.Address, false);
-            var head = ht.ReadField<int>("Head");
-            var tail = ht.ReadField<int>("Tail");
+            ClrObject slots = segment.ReadObjectField("_slots");
+            int length = slots.IsNull ? 0 : slots.AsArray().Length;
+            ClrValueType ht = segment.Type!.GetFieldByName("_headAndTail")!.ReadStruct(segment.Address, false);
+            int head = ht.ReadField<int>("Head");
+            int tail = ht.ReadField<int>("Tail");
             if (segment.ReadField<bool>("_frozenForEnqueues"))
             {
                 tail -= length * 2; // FreezeOffset
@@ -134,9 +134,9 @@ public static class ThreadPoolInspector
 
     private static ClrObject ReadArrayElement(ClrObject array, int index)
     {
-        var reader = array.Type!.Heap.Runtime.DataTarget.DataReader;
-        var at = array.Address + (ulong)(2 * reader.PointerSize) + (ulong)(index * reader.PointerSize);
-        var target = reader.ReadPointer(at);
+        IDataReader reader = array.Type!.Heap.Runtime.DataTarget.DataReader;
+        ulong at = array.Address + (ulong)(2 * reader.PointerSize) + (ulong)(index * reader.PointerSize);
+        ulong target = reader.ReadPointer(at);
         return target == 0 ? default : array.Type.Heap.GetObject(target);
     }
 }
