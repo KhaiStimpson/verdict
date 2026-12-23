@@ -35,6 +35,32 @@ After a UI change, also run `npm run gauge-check -- --axe <dump>` with the web a
 - **Entity URIs** are built in both `Entities.cs` and `web/src/entities.ts`, and must match exactly.
 - **Generated files,** never edited by hand: `web/src/contracts.gen.ts` (`npm run gen:types`), and `web/src/styles/gauge-palettes.gen.ts` and `src/DumpDebugger.Host/GaugeColors.g.cs` (`npm run gen:gauge`).
 
+## Code rules and style
+
+`Sagaro.Rules` and its Essentials pack run in every build. A new violation is an error:
+
+| Rule | Reports |
+|---|---|
+| SR5000 | reading the system clock |
+| SR5010 | `Thread.Sleep` |
+| SR5011 | blocking on a task |
+| SR5020 | `new HttpClient()` |
+| SR5030 | `Console.Write*`, in the host only |
+
+- **Where they are set:** `WarningsAsErrors` in `Directory.Build.props` makes them errors, and wins over an `.editorconfig` severity of `none`. A project's own `.sagaro/rules/` switches a rule on or off there. All but SR5030 are off in `DumpGen`, which writes bad code on purpose.
+- **To allow one line,** put `#pragma warning disable SR5010 // the reason` before it and `restore` after it.
+- **The baseline,** `.sagaro/baseline/`, lists the violations that were there when the rules arrived, so they don't fail the build. It only shrinks: never add to it. After fixing one, run `baseline --all --update`. Moving or renaming the code around an entry makes it count as new.
+- **The build decides, not the CLI:** the CLI reports these rules as warnings, so `check` exits 0 on a new violation. Don't use `-warnaserror` for them: an unchanged second build would then pass.
+
+```bash
+dotnet tool restore && dotnet restore
+dotnet sagaro-rules check                     # findings, without the baselined ones
+dotnet sagaro-rules baseline status           # what is left to fix
+dotnet sagaro-rules baseline --all --update   # drop fixed entries
+```
+
+`.editorconfig` holds the shared Sagaro style. Its "Enforced in the build" rules fail the build; the ones marked "Cleanup" are suggestions until the code follows them. Don't reformat code you aren't changing.
+
 ## UI rules
 
 The UI uses the Gauge design system `6189364`, vendored in `web/src/styles/gauge/`. Never edit those files. App CSS lives in `web/src/styles/app/`, one file per view, and uses `var(--gauge-*)` tokens and the kit's `g-` classes only; no literal colours. Follow DESIGN.md, COMPONENTS.md and PLATFORMS.md in `KhaiStimpson/gauge-design-kit` (on Khai's machine, `C:\Dev\repos\gauge-design-kit`) and the Sagaro app standard.

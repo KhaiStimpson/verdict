@@ -1,0 +1,6 @@
+{
+  "ruleId": "SR5010",
+  "entries": [
+    { "file": "src/DumpDebugger.Session/SettingsStore.cs", "fingerprint": "2e091f3808a14af88030e3f43772f269", "snippet": "Thread.Sleep(50)" }
+  ]
+}
