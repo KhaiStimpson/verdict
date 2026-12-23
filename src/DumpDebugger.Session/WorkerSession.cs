@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text.Json;
@@ -14,12 +15,19 @@ namespace DumpDebugger.Session;
 /// </summary>
 public sealed class WorkerSession : IAsyncDisposable
 {
+    /// <summary>The stage of the <c>debug.event</c> sent when a worker outlives its dump.</summary>
+    public const string StillRunningStage = "worker still running";
+
+    private static readonly TimeSpan ExitPatience = TimeSpan.FromSeconds(2);
+
     private readonly Process _process;
+    private readonly Action<string, JsonElement?> _onNotification;
     private volatile bool _disposing;
 
     private WorkerSession(Process process, RpcConnection connection, DumpArchitecture architecture, Action<string, JsonElement?> onNotification)
     {
         _process = process;
+        _onNotification = onNotification;
         Connection = connection;
         Architecture = architecture;
         process.Exited += (_, _) =>
@@ -71,7 +79,7 @@ public sealed class WorkerSession : IAsyncDisposable
         }
         catch
         {
-            TryKill(process);
+            await StopAsync(process, KillTree).ConfigureAwait(false);
             process.Dispose();
             throw;
         }
@@ -84,25 +92,65 @@ public sealed class WorkerSession : IAsyncDisposable
         return Metadata;
     }
 
+    /// <summary>Ends the worker process. Tests replace it to make that fail.</summary>
+    internal Action<Process> Kill { get; set; } = KillTree;
+
+    /// <summary>Never throws because of the worker: closing a dump must not stop the next one from opening.</summary>
     public async ValueTask DisposeAsync()
     {
         _disposing = true;
-        await Connection.DisposeAsync().ConfigureAwait(false);
-        TryKill(_process);
-        _process.Dispose();
+        try
+        {
+            await Connection.DisposeAsync().ConfigureAwait(false);
+            if (await StopAsync(_process, Kill).ConfigureAwait(false) is { } problem)
+            {
+                _onNotification("debug.event", ContractJson.ToElement(new DebugNotification("host", StillRunningStage, problem, true)));
+            }
+        }
+        finally
+        {
+            _process.Dispose();
+        }
     }
 
-    private static void TryKill(Process process)
+    private static void KillTree(Process process) => process.Kill(entireProcessTree: true);
+
+    /// <summary>
+    /// Kills the worker unless it has already exited. With its pipe closed it is usually exiting by
+    /// itself, and Windows can refuse to kill a process that is part-way through that, so after a
+    /// refusal it gets a moment to finish.
+    /// </summary>
+    /// <returns>What to log when the worker is still running, or null when it is gone.</returns>
+    private static async Task<string?> StopAsync(Process process, Action<Process> kill)
     {
+        string refusal;
         try
         {
             if (!process.HasExited)
             {
-                process.Kill(entireProcessTree: true);
+                kill(process);
             }
+
+            return null;
         }
         catch (InvalidOperationException)
         {
+            return null; // It exited first.
+        }
+        catch (Exception ex) when (ex is Win32Exception or AggregateException)
+        {
+            refusal = ex.Message;
+        }
+
+        try
+        {
+            using CancellationTokenSource patience = new(ExitPatience);
+            await process.WaitForExitAsync(patience.Token).ConfigureAwait(false);
+            return null;
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or Win32Exception)
+        {
+            return $"Worker {process.Id} couldn't be stopped and is still running: {refusal}";
         }
     }
 }

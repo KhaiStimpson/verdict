@@ -22,6 +22,7 @@ All notable changes to Sagaro Verdict are recorded here. The format follows [Kee
 - **Pins in another folder.** When the dump's folder can't be written to, the app says where it saves pins and notes instead, and still shows the ones already there. Opening a dump twice at once no longer switches folders. Pins that earlier versions left in the other folder show again.
 - **Report.** Notes keep their line breaks and punctuation, and a failed copy or save says so.
 - **Threads, Locks and Memory.** Clicking a single waiting thread opens it, "Show in graph" finds the entity, the inspector stays closed when you close it, and errors and cut-off lists are shown.
+- **Closing a dump.** A worker that Windows refuses to stop no longer keeps the next dump from opening, or the other dumps from closing when the MCP server is turned off. A worker the app never connected to exits by itself.
 
 ## [0.2.0] - 2026-12-17
 
