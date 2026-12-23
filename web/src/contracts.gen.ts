@@ -160,6 +160,7 @@ export interface DumpOpened {
   workspacePath: string;
   cachedAnalysis: boolean;
   analysisError: string | null;
+  workspaceNotice: string | null;
 }
 
 export interface DumpSummary {

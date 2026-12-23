@@ -28,7 +28,7 @@ After a UI change, also run `npm run gauge-check -- --axe <dump>` with the web a
 
 ## What not to break
 
-- **Saved files:** `<dump>.verdict/` (diagnosis, snapshot, pins) and `%LOCALAPPDATA%\Sagaro\Verdict\settings.json`. Old ones must still load. `SavedFormatTests.cs` pins them.
+- **Saved files:** `<dump>.verdict/` (diagnosis, snapshot, pins), its fallback under `%LOCALAPPDATA%\Sagaro\Verdict\Workspaces`, and `%LOCALAPPDATA%\Sagaro\Verdict\settings.json`. Old ones must still load. `SavedFormatTests.cs` pins them.
 - **Names other programs use:** MCP tool names, RPC method names and finding IDs.
 - **Cached results:** raise `Engine.Version` when an analyzer's output changes, or users keep seeing the old answer.
 - **Goldens:** a changed golden is a changed answer. Read the diff before accepting it with `UPDATE_GOLDEN=1`.

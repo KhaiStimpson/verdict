@@ -5,47 +5,26 @@ namespace DumpDebugger.Session;
 
 public sealed partial class HostRpcServer
 {
-    private const string PinsFile = "pins.json";
-
     /// <summary>Pins and notes live in the dump's workspace sidecar, so they come back when the dump is reopened and flow into the report.</summary>
-    private IReadOnlyList<Pin> ListPins() => ReadPins(RequireWorkspace());
+    private IReadOnlyList<Pin> ListPins() => PinStore.Read(RequireWorkspace());
 
-    private IReadOnlyList<Pin> UpsertPin(PinUpsert upsert)
+    private IReadOnlyList<Pin> UpsertPin(PinUpsert upsert) => PinStore.Upsert(RequireWorkspace(), upsert, _clock.GetUtcNow());
+
+    private IReadOnlyList<Pin> RemovePin(string uri) => PinStore.Remove(RequireWorkspace(), uri);
+
+    /// <summary>What to tell the user when the dump's own folder can't hold its workspace, or saved pins can't be read.</summary>
+    internal static string? WorkspaceNotice(Workspace workspace)
     {
-        Workspace workspace = RequireWorkspace();
-        List<Pin> pins = ReadPins(workspace);
-        int i = pins.FindIndex(p => p.Uri == EntityUri.Canonical(upsert.Uri));
-        DateTimeOffset now = _clock.GetUtcNow();
-        Pin pin = new(EntityUri.Canonical(upsert.Uri), upsert.Kind, upsert.Label, upsert.Note ?? (i >= 0 ? pins[i].Note : ""), i >= 0 ? pins[i].CreatedAt : now, now);
-        if (i >= 0)
-        {
-            pins[i] = pin;
-        }
-        else
-        {
-            pins.Add(pin);
-        }
-
-        workspace.Write(PinsFile, pins);
-        return pins;
-    }
-
-    private IReadOnlyList<Pin> RemovePin(string uri)
-    {
-        Workspace workspace = RequireWorkspace();
-        List<Pin> pins = ReadPins(workspace);
-        pins.RemoveAll(p => p.Uri == EntityUri.Canonical(uri));
-        workspace.Write(PinsFile, pins);
-        return pins;
-    }
-
-    /// <summary>Older versions could save a URI with <c>( ) ' ! *</c> unescaped, which then matched nothing.</summary>
-    internal static List<Pin> ReadPins(Workspace workspace) =>
-        (workspace.Read<List<Pin>>(PinsFile) ?? [])
-            .Select(p => p with { Uri = EntityUri.Canonical(p.Uri) })
-            .GroupBy(p => p.Uri)
-            .Select(same => same.MaxBy(p => (p.Note.Length > 0, p.UpdatedAt))!)
+        List<string> parts = PinStore.Unreadable(workspace)
+            .Select(file => $"Couldn't read {file}, so the pins and notes in it aren't shown.")
             .ToList();
+        if (workspace.UnwritableFolder is { } folder)
+        {
+            parts.Insert(0, $"Couldn't save to {folder}. The analysis, pins and notes for this dump are saved in {workspace.Directory} instead.");
+        }
+
+        return parts.Count == 0 ? null : string.Join(" ", parts);
+    }
 
     private Workspace RequireWorkspace() =>
         _dump?.Workspace ?? throw new RpcException(new RpcError(RpcError.NoDumpOpen, "No dump is open."));

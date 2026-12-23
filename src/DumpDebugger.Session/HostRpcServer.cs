@@ -395,7 +395,7 @@ public sealed partial class HostRpcServer : IAsyncDisposable
                 await NotifyWebAsync("debug.event", new DebugNotification("host", "workspace", $"Couldn't update recents: {ex.Message}", true)).ConfigureAwait(false);
             }
 
-            return new DumpOpened(dump.Metadata, dump.Workspace.Directory, dump.CachedAnalysis, dump.AnalysisError);
+            return new DumpOpened(dump.Metadata, dump.Workspace.Directory, dump.CachedAnalysis, dump.AnalysisError, WorkspaceNotice(dump.Workspace));
         }
         finally
         {
