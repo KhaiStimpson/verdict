@@ -104,7 +104,10 @@ public sealed class DumpSession : IAsyncDisposable
             {
                 await DebugAsync("runtime lookup", online ? "Online retry (consent granted)" : "Offline lookup").ConfigureAwait(false);
                 if (online)
+                {
                     await NotifyAsync("dump.progress", new ProgressNotification("Downloading matching DACs", 0.12, "Contacting the Microsoft symbol server…")).ConfigureAwait(false);
+                }
+
                 return await Worker.OpenDumpAsync(path, token, online, symbols).ConfigureAwait(false);
             },
             async (metadata, token) =>

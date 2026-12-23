@@ -36,8 +36,7 @@ trim_trailing_whitespace = unset
 # Usings: System first, one block with no blank lines between groups, outside the namespace.
 dotnet_sort_system_directives_first = true
 dotnet_separate_import_directive_groups = false
-# Cleanup: 1 (IDE0065).
-csharp_using_directive_placement = outside_namespace:suggestion
+csharp_using_directive_placement = outside_namespace:warning
 
 # New lines
 csharp_new_line_before_open_brace = all
@@ -88,10 +87,8 @@ csharp_preserve_single_line_statements = true
 #### Language rules ####
 
 # File-scoped namespaces; braces always.
-# Cleanup: 1 (IDE0161).
-csharp_style_namespace_declarations = file_scoped:suggestion
-# Cleanup: 8 (IDE0011).
-csharp_prefer_braces = true:suggestion
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_prefer_braces = true:warning
 
 # Explicit types, never `var` (IDE0007/IDE0008). Target-typed `new()` where the type is already on the left.
 csharp_style_var_for_built_in_types = false:warning
@@ -114,8 +111,7 @@ dotnet_style_predefined_type_for_member_access = true:warning
 dotnet_style_require_accessibility_modifiers = for_non_interface_members:warning
 csharp_preferred_modifier_order = public,private,protected,internal,file,const,static,extern,new,virtual,abstract,sealed,override,readonly,unsafe,required,volatile,async:warning
 dotnet_style_readonly_field = true:warning
-# Cleanup: 1 (IDE0062).
-csharp_prefer_static_local_function = true:suggestion
+csharp_prefer_static_local_function = true:warning
 csharp_prefer_static_anonymous_function = true:suggestion
 csharp_style_prefer_readonly_struct = true:warning
 csharp_style_prefer_readonly_struct_member = true:warning
@@ -152,8 +148,7 @@ dotnet_style_prefer_is_null_check_over_reference_equality_method = true:warning
 
 # Expressions
 csharp_prefer_simple_default_expression = true:warning
-# Cleanup: 1 (IDE0063).
-csharp_prefer_simple_using_statement = true:suggestion
+csharp_prefer_simple_using_statement = true:warning
 csharp_style_conditional_delegate_call = true:warning
 csharp_style_deconstructed_variable_declaration = true:suggestion
 csharp_style_inlined_variable_declaration = true:warning
@@ -169,8 +164,7 @@ csharp_style_unused_value_assignment_preference = discard_variable:warning
 csharp_style_unused_value_expression_statement_preference = discard_variable:silent
 dotnet_style_coalesce_expression = true:warning
 dotnet_style_collection_initializer = true:suggestion
-# Cleanup: 2 (IDE0033).
-dotnet_style_explicit_tuple_names = true:suggestion
+dotnet_style_explicit_tuple_names = true:warning
 dotnet_style_namespace_match_folder = true:warning
 dotnet_style_null_propagation = true:suggestion
 dotnet_style_object_initializer = true:suggestion
@@ -267,11 +261,13 @@ dotnet_naming_rule.locals_and_parameters_are_camel_case.severity = warning
 # These win over the `:warning` on the options above, which stay as Lumen has them.
 # IDE0003, IDE0009, IDE0038 and IDE0049 are missing because only the IDE reports them; the build never does.
 dotnet_diagnostic.IDE0008.severity = error
+dotnet_diagnostic.IDE0011.severity = error
 dotnet_diagnostic.IDE0016.severity = error
 dotnet_diagnostic.IDE0018.severity = error
 dotnet_diagnostic.IDE0020.severity = error
 dotnet_diagnostic.IDE0029.severity = error
 dotnet_diagnostic.IDE0030.severity = error
+dotnet_diagnostic.IDE0033.severity = error
 dotnet_diagnostic.IDE0034.severity = error
 dotnet_diagnostic.IDE0036.severity = error
 dotnet_diagnostic.IDE0037.severity = error
@@ -284,12 +280,16 @@ dotnet_diagnostic.IDE0055.severity = error
 dotnet_diagnostic.IDE0056.severity = error
 dotnet_diagnostic.IDE0057.severity = error
 dotnet_diagnostic.IDE0059.severity = error
+dotnet_diagnostic.IDE0062.severity = error
+dotnet_diagnostic.IDE0063.severity = error
+dotnet_diagnostic.IDE0065.severity = error
 dotnet_diagnostic.IDE0071.severity = error
 dotnet_diagnostic.IDE0074.severity = error
 dotnet_diagnostic.IDE0075.severity = error
 dotnet_diagnostic.IDE0083.severity = error
 dotnet_diagnostic.IDE0130.severity = error
 dotnet_diagnostic.IDE0150.severity = error
+dotnet_diagnostic.IDE0161.severity = error
 dotnet_diagnostic.IDE0170.severity = error
 dotnet_diagnostic.IDE0180.severity = error
 dotnet_diagnostic.IDE0220.severity = error

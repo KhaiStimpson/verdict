@@ -71,7 +71,9 @@ public class HostBridgeTests
         await using WorkerSession session = await WorkerSession.StartAsync(dump, (method, payload) =>
         {
             if (method == "worker.status" && ContractJson.FromElement<Core.Contracts.WorkerStatus>(payload) is { } status)
+            {
                 exited.TrySetResult(status);
+            }
         });
         using Process process = System.Diagnostics.Process.GetProcessById(session.ProcessId);
         process.Kill();
@@ -88,7 +90,9 @@ public class HostBridgeTests
         await using WorkerSession session = await WorkerSession.StartAsync(dump, (method, payload) =>
         {
             if (method == "debug.event" && ContractJson.FromElement<Core.Contracts.DebugNotification>(payload) is { } e)
+            {
                 events.Enqueue(e);
+            }
         });
 
         DumpMetadata offline = await session.OpenDumpAsync(dump);

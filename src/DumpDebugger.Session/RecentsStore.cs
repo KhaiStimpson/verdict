@@ -39,8 +39,8 @@ public sealed class RecentsStore(string? filePath = null, TimeProvider? clock = 
                 rt is null ? null : $"{(rt.Family == RuntimeFamily.NetFramework ? ".NET Fx" : ".NET")} {ShortVersion(rt.ProductVersion)}",
                 metadata.Architecture.ToString().ToLowerInvariant(),
                 metadata.FileSizeBytes,
-                badge.Item1,
-                badge.Item2,
+                badge.VerdictSeverity,
+                badge.VerdictLabel,
                 true,
                 IsSample(metadata.DumpPath)));
             Save(items.Take(Max).ToList());

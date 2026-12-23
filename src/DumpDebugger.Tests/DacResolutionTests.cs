@@ -292,7 +292,7 @@ public class DacResolutionTests
 
         // The "symbol server" hands out the real DAC bytes; the local-folder candidate is excluded.
         FakeSymbolServer server = FakeSymbolServer.Serving(File.ReadAllBytes(localDac));
-        bool CacheOrServerOnly(Microsoft.Diagnostics.Runtime.DebugLibraryInfo d) => System.IO.Path.GetFileName(d.FileName) == d.FileName;
+        static bool CacheOrServerOnly(Microsoft.Diagnostics.Runtime.DebugLibraryInfo d) => System.IO.Path.GetFileName(d.FileName) == d.FileName;
         using DataTarget target = Microsoft.Diagnostics.Runtime.DataTarget.LoadDump(dump, DacResolver.BuildOptions(cache.Path));
         ClrInfo clr = target.ClrVersions.Single();
 

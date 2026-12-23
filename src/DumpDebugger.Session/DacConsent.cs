@@ -24,8 +24,16 @@ public static class DacConsent
 
     public static string? AnalysisError(DumpMetadata metadata)
     {
-        if (metadata.Runtimes.Any(r => r.IsManagedAnalysisAvailable)) return null;
-        if (metadata.Runtimes.Count == 0) return "This dump contains no supported .NET runtime to analyze.";
+        if (metadata.Runtimes.Any(r => r.IsManagedAnalysisAvailable))
+        {
+            return null;
+        }
+
+        if (metadata.Runtimes.Count == 0)
+        {
+            return "This dump contains no supported .NET runtime to analyze.";
+        }
+
         return "Analysis cannot start because no runtime could be loaded. A DAC is a debugging DLL that must match the runtime build exactly."
             + Environment.NewLine + string.Join(Environment.NewLine, metadata.Runtimes.Select(r =>
                 $"{r.Family} {r.ProductVersion} (build {r.Version}): {r.DacError ?? "Could not find matching DAC."}"));

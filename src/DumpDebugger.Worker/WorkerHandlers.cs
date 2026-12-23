@@ -40,7 +40,10 @@ public sealed class WorkerHandlers : IDisposable
                     DumpIndex index = await Task.Run(() => DumpIndex.OpenAsync(request.Path, request.AllowSymbolServer, async (stage, detail) =>
                     {
                         if (stage == "Downloading DAC")
+                        {
                             await context.NotifyAsync("dump.progress", new ProgressNotification("Downloading matching DACs", 0.12, detail));
+                        }
+
                         await context.NotifyAsync("debug.event", new DebugNotification("worker", stage, detail,
                             stage is "DAC resolution failed" or "DAC candidate failed" or "DAC cache entry rejected"));
                     }, ct, new SymbolSettings(request.SymbolPaths ?? [], request.SourcePaths ?? [])), ct);

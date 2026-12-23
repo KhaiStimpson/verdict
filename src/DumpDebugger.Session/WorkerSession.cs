@@ -24,13 +24,19 @@ public sealed class WorkerSession : IAsyncDisposable
         Architecture = architecture;
         process.Exited += (_, _) =>
         {
-            if (_disposing) return;
+            if (_disposing)
+            {
+                return;
+            }
+
             int exitCode;
             try { exitCode = process.ExitCode; }
             catch (InvalidOperationException) { return; } // Dispose may race the exit callback.
             if (!_disposing)
+            {
                 onNotification("worker.status", ContractJson.ToElement(new WorkerStatus(WorkerState.Exited,
                     architecture.ToString(), null, $"Worker exited unexpectedly (exit code {exitCode}).")));
+            }
         };
         process.EnableRaisingEvents = true;
     }

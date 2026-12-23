@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Contoso.Scenarios;
+using Contoso.Torn;
 
 namespace Contoso.Torn
 {
@@ -18,8 +19,6 @@ namespace Contoso.Torn
 
 namespace Contoso.Scenarios
 {
-    using Contoso.Torn;
-
     /// <summary>
     /// A dump can catch a thread between reserving memory and writing the object's header, which
     /// leaves bytes no heap walk can read. This writes such a hole on purpose. A garbage
