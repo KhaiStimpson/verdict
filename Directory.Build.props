@@ -5,4 +5,15 @@
     <Copyright>Copyright (c) Khai Stimpson</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
+
+  <!-- The style rules in .editorconfig run in the build too, at the severity set there. -->
+  <PropertyGroup>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+
+  <!-- Sagaro Rules and its Essentials pack, for every project. AGENTS.md says how to suppress, baseline and run them. -->
+  <ItemGroup>
+    <PackageReference Include="Sagaro.Rules" Version="0.2.0" PrivateAssets="all" />
+    <PackageReference Include="Sagaro.Rules.Essentials" Version="0.2.0" PrivateAssets="all" />
+  </ItemGroup>
 </Project>

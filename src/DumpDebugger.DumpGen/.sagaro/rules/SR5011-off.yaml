@@ -1,0 +1,3 @@
+# DumpGen writes this on purpose, to capture dumps of the problems Verdict diagnoses.
+id: SR5011
+enabled: false

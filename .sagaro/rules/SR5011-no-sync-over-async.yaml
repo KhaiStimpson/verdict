@@ -1,0 +1,22 @@
+# Sagaro.Rules.Essentials 0.2.0's rule, copied only to make it an error. Raising it in .editorconfig or WarningsAsErrors
+# would fail the build on the baselined findings too. Compare with the pack when updating it.
+# ValueTask<T>.Result isn't here: a pattern that names a type which .NET Framework and .NET Standard 2.0 don't have is an
+# SR9999 there and stops the whole rule.
+id: SR5011
+title: "Don't block on a task"
+severity: error
+message: "Don't block on a task: make the method async and await it"
+helpUrl: https://github.com/KhaiStimpson/sagaro-rules/blob/main/packs/Sagaro.Rules.Essentials/README.md#sr5011
+match:
+  - $task:System.Threading.Tasks.Task<>$.Result
+  - $task:System.Threading.Tasks.Task$.Wait()
+  - $task:System.Threading.Tasks.Task$.Wait($limit$)
+  - $task:System.Threading.Tasks.Task$.Wait($timeout$, $cancellation$)
+  - $task$.GetAwaiter().GetResult()   # untyped, so it covers ValueTask and ConfigureAwait(false) too
+scope:
+  exclude: ["**/test/**", "**/tests/**", "**/*.Test/**", "**/*.*Tests/**"]
+examples:
+  bad: |
+    int Total(System.Threading.Tasks.Task<int> order) => order.Result;
+  good: |
+    async System.Threading.Tasks.Task<int> TotalAsync(System.Threading.Tasks.Task<int> order) => await order;

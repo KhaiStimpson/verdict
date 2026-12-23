@@ -1,0 +1,18 @@
+# Sagaro.Rules.Essentials 0.2.0's rule, copied only to make it an error. Raising it in .editorconfig or WarningsAsErrors
+# would fail the build on the baselined findings too. Compare with the pack when updating it.
+id: SR5020
+title: "Don't create an HttpClient"
+severity: error
+message: "Don't create an HttpClient here: inject one, or get it from IHttpClientFactory, so connections are reused"
+helpUrl: https://github.com/KhaiStimpson/sagaro-rules/blob/main/packs/Sagaro.Rules.Essentials/README.md#sr5020
+match:
+  - new System.Net.Http.HttpClient()
+  - new System.Net.Http.HttpClient($handler$)
+  - new System.Net.Http.HttpClient($handler$, $disposeHandler$)
+scope:
+  exclude: ["**/test/**", "**/tests/**", "**/*.Test/**", "**/*.*Tests/**"]
+examples:
+  bad: |
+    var http = new System.Net.Http.HttpClient();
+  good: |
+    System.Net.Http.HttpClient Rates(System.Net.Http.IHttpClientFactory clients) => clients.CreateClient("rates");
