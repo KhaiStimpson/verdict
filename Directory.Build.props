@@ -1,7 +1,7 @@
 <Project>
   <!-- One version for every project; shown in the status bar, report footer and MSIX. -->
   <PropertyGroup>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <Copyright>Copyright (c) Khai Stimpson</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
