@@ -218,8 +218,8 @@ public sealed class McpHost : IMcpControl, IAsyncDisposable
         }
 
         string header = request.Headers.Authorization.ToString();
-        const string Scheme = "Bearer ";
-        string presented = header.StartsWith(Scheme, StringComparison.OrdinalIgnoreCase) ? header[Scheme.Length..].Trim() : "";
+        const string scheme = "Bearer ";
+        string presented = header.StartsWith(scheme, StringComparison.OrdinalIgnoreCase) ? header[scheme.Length..].Trim() : "";
         if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(presented), Encoding.UTF8.GetBytes(settings.Token)))
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;

@@ -71,7 +71,7 @@ public sealed class DynamicAssemblyAnalyzer : IFindingAnalyzer
         Severity severity = n >= WarnDynamic ? Severity.Warning : Severity.Info;
         string share = $"{Count(n)} of the {Count(total)} loaded modules were generated at run time";
         double score = Scores.For(severity, Confidence.High, Math.Min(1, n / 1000.0));
-        const string Unloadable = "Code generated at run time lives in a dynamic assembly, and an ordinary dynamic assembly is never unloaded: its types, metadata and compiled code stay for the life of the process. That memory is outside the managed heap, so the heap looks healthy while the process keeps growing.";
+        const string unloadable = "Code generated at run time lives in a dynamic assembly, and an ordinary dynamic assembly is never unloaded: its types, metadata and compiled code stay for the life of the process. That memory is outside the managed heap, so the heap looks healthy while the process keeps growing.";
 
         if (xml >= sampled / 2 && serialized.Count > 0)
         {
@@ -80,7 +80,7 @@ public sealed class DynamicAssemblyAnalyzer : IFindingAnalyzer
                 "assemblies.dynamic", Name, severity, Confidence.High,
                 $"{Count(n)} assemblies were generated at run time, mostly by `XmlSerializer` for {Code(top.Key)}",
                 share + (serialized.Count > 1 ? $" · serializers for {Plural(serialized.Count, "type")}" : $" · each one a serializer for {Code(top.Key)}"),
-                Unloadable + " `XmlSerializer` generates a new serialization assembly every time it is constructed, except through its two simplest constructors, `XmlSerializer(Type)` and `XmlSerializer(Type, string)`, which are cached. The overloads that take an `XmlRootAttribute`, extra types or overrides are not, so creating one per call leaks an assembly per call and pays to generate and compile it each time.",
+                unloadable + " `XmlSerializer` generates a new serialization assembly every time it is constructed, except through its two simplest constructors, `XmlSerializer(Type)` and `XmlSerializer(Type, string)`, which are cached. The overloads that take an `XmlRootAttribute`, extra types or overrides are not, so creating one per call leaks an assembly per call and pays to generate and compile it each time.",
                 [
                     $"Create the serializer for {Code(top.Key)} once and reuse it: a `static readonly` field, or a `ConcurrentDictionary` keyed by type and root name.",
                     "Search for `new XmlSerializer(` with more than one argument: those are the constructors that don't cache.",
@@ -99,7 +99,7 @@ public sealed class DynamicAssemblyAnalyzer : IFindingAnalyzer
             "assemblies.dynamic", Name, severity, Confidence.High,
             $"{Count(n)} assemblies were generated at run time" + (sample is null ? "" : $", most of them defining {Code(FrameClassifier.ShortTypeName(sample))}"),
             share,
-            Unloadable + " A steadily growing count means something generates code per call instead of once: a proxy generator or mocking library created each time, a serializer or mapper that emits code and isn't cached, or scripts and expressions compiled to a new assembly for every evaluation.",
+            unloadable + " A steadily growing count means something generates code per call instead of once: a proxy generator or mocking library created each time, a serializer or mapper that emits code and isn't cached, or scripts and expressions compiled to a new assembly for every evaluation.",
             [
                 proxies
                     ? "Share one `ProxyGenerator` for the whole app: each new generator gets its own assembly and can't reuse the proxies of the others."

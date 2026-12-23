@@ -181,8 +181,8 @@ public sealed class DumpTools(DumpRegistry registry)
 
             if (f.Evidence.Count > 0)
             {
-                const int Cap = 15;
-                sb.AppendLine($"   Evidence: {string.Join("; ", f.Evidence.Take(Cap).Select(Fmt.Entity))}{(f.Evidence.Count > Cap ? $"; and {f.Evidence.Count - Cap} more" : "")}");
+                const int cap = 15;
+                sb.AppendLine($"   Evidence: {string.Join("; ", f.Evidence.Take(cap).Select(Fmt.Entity))}{(f.Evidence.Count > cap ? $"; and {f.Evidence.Count - cap} more" : "")}");
             }
         }
 
@@ -217,9 +217,9 @@ public sealed class DumpTools(DumpRegistry registry)
 
         StringBuilder sb = new();
         sb.AppendLine($"{r.TotalThreads} managed threads: {string.Join(", ", r.Counts.Where(c => c.State != ThreadStateFilter.All).Select(c => $"{c.Count} {Fmt.Lower(c.State)}"))}.");
-        const int Cap = 60;
-        sb.AppendLine($"{r.Groups.Count} group(s) by {Fmt.Lower(query.GroupBy)}{(query.State == ThreadStateFilter.All ? "" : $", {Fmt.Lower(query.State)} only")}{(r.Groups.Count > Cap ? $" (first {Cap} shown; narrow with state or search)" : "")}:");
-        foreach (ThreadGroup g in r.Groups.Take(Cap))
+        const int cap = 60;
+        sb.AppendLine($"{r.Groups.Count} group(s) by {Fmt.Lower(query.GroupBy)}{(query.State == ThreadStateFilter.All ? "" : $", {Fmt.Lower(query.State)} only")}{(r.Groups.Count > cap ? $" (first {cap} shown; narrow with state or search)" : "")}:");
+        foreach (ThreadGroup g in r.Groups.Take(cap))
         {
             string ids = string.Join(", ", g.ThreadIds.Take(20).Select(id => $"#{id}")) + (g.ThreadIds.Count > 20 ? $", +{g.ThreadIds.Count - 20} more" : "");
             sb.AppendLine($"- {g.Count}× {g.StateLabel}{(g.InDeadlock ? " [IN DEADLOCK]" : "")} at {g.Where}{(g.WhereIsApp ? "" : " (framework code)")}{(g.Request is { Length: > 0 } ? $"; request {Fmt.Value(g.Request, 160)}" : "")}; threads {ids}");
@@ -266,10 +266,10 @@ public sealed class DumpTools(DumpRegistry registry)
             sb.AppendLine($"Same stack as: {string.Join(", ", t.SameStack.Take(20).Select(x => $"#{x}"))}{(t.SameStack.Count > 20 ? $", +{t.SameStack.Count - 20} more" : "")}");
         }
 
-        const int FrameCap = 80;
+        const int frameCap = 80;
         sb.AppendLine();
-        sb.AppendLine($"STACK ({t.Frames.Count} frames, innermost first{(t.Frames.Count > FrameCap ? $"; first {FrameCap} shown" : "")})");
-        foreach (Core.Contracts.StackFrame f in t.Frames.Take(FrameCap))
+        sb.AppendLine($"STACK ({t.Frames.Count} frames, innermost first{(t.Frames.Count > frameCap ? $"; first {frameCap} shown" : "")})");
+        foreach (Core.Contracts.StackFrame f in t.Frames.Take(frameCap))
         {
             string tag = f.Kind switch { FrameKind.App => "app", FrameKind.Framework => "fw ", _ => "clr" };
             string source = f.SourceFile is { Length: > 0 } ? $"  at {f.SourceFile}{(f.Line is { } line ? $":{line}" : "")}" : "";
@@ -278,10 +278,10 @@ public sealed class DumpTools(DumpRegistry registry)
 
         if (t.StackObjects.Count > 0)
         {
-            const int ObjectCap = 30;
+            const int objectCap = 30;
             sb.AppendLine();
-            sb.AppendLine($"OBJECTS ON THE STACK ({t.StackObjects.Count}{(t.StackObjects.Count > ObjectCap ? $", first {ObjectCap} shown" : "")})");
-            foreach (EntityRef o in t.StackObjects.Take(ObjectCap))
+            sb.AppendLine($"OBJECTS ON THE STACK ({t.StackObjects.Count}{(t.StackObjects.Count > objectCap ? $", first {objectCap} shown" : "")})");
+            foreach (EntityRef o in t.StackObjects.Take(objectCap))
             {
                 sb.AppendLine($"- {Fmt.Entity(o)}");
             }
@@ -299,9 +299,9 @@ public sealed class DumpTools(DumpRegistry registry)
         DumpHandle h = registry.Resolve(dump);
         AsyncStacksResult r = await Call<AsyncStacksResult>(h, "async.stacks", new NoParams(), cancellationToken).ConfigureAwait(false);
         StringBuilder sb = new();
-        const int Cap = 40;
-        sb.AppendLine($"{Fmt.Count(r.Pending)} pending async operation(s) in {r.Groups.Count} group(s){(r.Groups.Count > Cap ? $" (largest {Cap} shown)" : "")}.");
-        foreach (AsyncStackGroup g in r.Groups.Take(Cap))
+        const int cap = 40;
+        sb.AppendLine($"{Fmt.Count(r.Pending)} pending async operation(s) in {r.Groups.Count} group(s){(r.Groups.Count > cap ? $" (largest {cap} shown)" : "")}.");
+        foreach (AsyncStackGroup g in r.Groups.Take(cap))
         {
             sb.AppendLine();
             sb.AppendLine($"{g.Count}× awaiting {g.Awaiting}{(g.FirstAppFrame is { Length: > 0 } ? $"; first app frame {g.FirstAppFrame}" : "")}");
@@ -348,10 +348,10 @@ public sealed class DumpTools(DumpRegistry registry)
             }
         }
 
-        const int Cap = 50;
+        const int cap = 50;
         sb.AppendLine();
-        sb.AppendLine(g.Locks.Count == 0 ? "No held or contended locks." : $"LOCKS ({g.Locks.Count}{(g.Locks.Count > Cap ? $", first {Cap} shown" : "")})");
-        foreach (LockInfo l in g.Locks.Take(Cap))
+        sb.AppendLine(g.Locks.Count == 0 ? "No held or contended locks." : $"LOCKS ({g.Locks.Count}{(g.Locks.Count > cap ? $", first {cap} shown" : "")})");
+        foreach (LockInfo l in g.Locks.Take(cap))
         {
             string waiters = l.Waiters.Count == 0
                 ? "no waiters"
@@ -446,10 +446,10 @@ public sealed class DumpTools(DumpRegistry registry)
     {
         DumpHandle h = registry.Resolve(dump);
         IReadOnlyList<LargeObject> list = await Call<IReadOnlyList<LargeObject>>(h, "heap.largeObjects", new NoParams(), cancellationToken).ConfigureAwait(false);
-        const int Cap = 50;
+        const int cap = 50;
         StringBuilder sb = new();
-        sb.AppendLine(list.Count == 0 ? "No large objects." : $"{list.Count} large object(s){(list.Count > Cap ? $", largest {Cap} shown" : "")}:");
-        foreach (LargeObject o in list.Take(Cap))
+        sb.AppendLine(list.Count == 0 ? "No large objects." : $"{list.Count} large object(s){(list.Count > cap ? $", largest {cap} shown" : "")}:");
+        foreach (LargeObject o in list.Take(cap))
         {
             sb.AppendLine($"- {o.Uri}: {o.TypeName}, {Fmt.Bytes(o.Size)}, {o.Generation}{(o.Pinned ? ", pinned" : "")}{(o.Identity is { Length: > 0 } ? $"; {Fmt.Value(o.Identity, 160)}" : "")}{(o.Detail is { Length: > 0 } ? $"; {Fmt.Value(o.Detail, 160)}" : "")}");
         }
@@ -486,10 +486,10 @@ public sealed class DumpTools(DumpRegistry registry)
 
         if (o.Fields.Count > 0)
         {
-            const int Cap = 80;
+            const int cap = 80;
             sb.AppendLine();
-            sb.AppendLine($"FIELDS ({o.Fields.Count}{(o.Fields.Count > Cap ? $", first {Cap} shown" : "")})");
-            foreach (FieldValue f in o.Fields.Take(Cap))
+            sb.AppendLine($"FIELDS ({o.Fields.Count}{(o.Fields.Count > cap ? $", first {cap} shown" : "")})");
+            foreach (FieldValue f in o.Fields.Take(cap))
             {
                 Field(sb, f, 1);
             }
@@ -554,15 +554,15 @@ public sealed class DumpTools(DumpRegistry registry)
         {
             sb.AppendLine();
             sb.AppendLine($"PATH {++n} ({path.Steps.Count} objects) from root: {path.Root.Label} [{Fmt.Lower(path.Root.Kind)}]{(path.Root.Detail is { Length: > 0 } ? $", {path.Root.Detail}" : "")}{(path.Root.ThreadId is { } t ? $", thread #{t}" : "")}");
-            const int Cap = 40;
+            const int cap = 40;
             IReadOnlyList<RootPathStep> steps = path.Steps;
             for (int i = 0; i < steps.Count; i++)
             {
                 // Long chains (linked lists, deep trees) keep both ends: the holder near the root and the target.
-                if (steps.Count > Cap && i == Cap / 2)
+                if (steps.Count > cap && i == cap / 2)
                 {
-                    sb.AppendLine($"  … {steps.Count - Cap} objects omitted …");
-                    i = steps.Count - Cap / 2;
+                    sb.AppendLine($"  … {steps.Count - cap} objects omitted …");
+                    i = steps.Count - cap / 2;
                 }
 
                 RootPathStep s = steps[i];

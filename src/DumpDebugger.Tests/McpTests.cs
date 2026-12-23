@@ -323,8 +323,8 @@ public class McpHostTests : IDisposable
 
     private static Task<HttpResponseMessage> PostAsync(HttpClient http, string url, string? token, string? origin = null, string? hostHeader = null)
     {
-        const string Initialize = """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}""";
-        HttpRequestMessage request = new(HttpMethod.Post, url) { Content = new StringContent(Initialize, Encoding.UTF8, "application/json") };
+        const string initialize = """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}""";
+        HttpRequestMessage request = new(HttpMethod.Post, url) { Content = new StringContent(initialize, Encoding.UTF8, "application/json") };
         request.Headers.Accept.ParseAdd("application/json, text/event-stream");
         if (token is not null)
         {

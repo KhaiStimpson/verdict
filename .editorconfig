@@ -186,8 +186,6 @@ file_header_template = unset
 # Types, members, constants and static readonly fields: PascalCase. Interfaces IPascalCase, type parameters
 # TPascalCase. Private and protected fields: _camelCase. Locals (const too) and parameters: camelCase.
 # Async methods end in Async (not an editorconfig rule, which cannot tell async void handlers apart).
-# Cleanup: 32, mostly `s_` fields and PascalCase local constants. Names in DumpGen end up in dumps and goldens.
-dotnet_diagnostic.IDE1006.severity = suggestion
 
 dotnet_naming_style.pascal_case.capitalization = pascal_case
 dotnet_naming_style.camel_case.capitalization = camel_case
@@ -297,6 +295,7 @@ dotnet_diagnostic.IDE0250.severity = error
 dotnet_diagnostic.IDE0251.severity = error
 dotnet_diagnostic.IDE0270.severity = error
 dotnet_diagnostic.IDE1005.severity = error
+dotnet_diagnostic.IDE1006.severity = error
 
 #### Analyzers ####
 
@@ -322,3 +321,5 @@ dotnet_diagnostic.CA2000.severity = none
 [src/DumpDebugger.DumpGen/**.cs]
 # The namespaces are a made-up customer's (Contoso.Orders, Contoso.Billing) and show up in dumps and goldens.
 dotnet_diagnostic.IDE0130.severity = none
+# So do its `s_` static fields (20 places): goldens, SavedFormats and test assertions name them.
+dotnet_diagnostic.IDE1006.severity = suggestion
