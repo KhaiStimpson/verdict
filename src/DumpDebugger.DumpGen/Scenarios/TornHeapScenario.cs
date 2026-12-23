@@ -26,8 +26,8 @@ namespace Contoso.Scenarios
     /// </summary>
     public static class TornHeapScenario
     {
-        private static object? s_before;
-        private static object? s_after;
+        private static object? _before;
+        private static object? _after;
 
         public static Task RunAsync()
         {
@@ -56,7 +56,7 @@ namespace Contoso.Scenarios
                 after[i] = new OrderAfter(i);
             }
 
-            (s_before, s_after) = (before, after);
+            (_before, _after) = (before, after);
             ref long inside = ref PointInside();
 
             // An array's data starts two words after its type pointer.

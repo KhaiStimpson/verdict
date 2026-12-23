@@ -351,8 +351,6 @@ dotnet_diagnostic.CA1861.severity = suggestion
 [src/DumpDebugger.DumpGen/**.cs]
 # The namespaces are a made-up customer's (Contoso.Orders, Contoso.Billing) and show up in dumps and goldens.
 dotnet_diagnostic.IDE0130.severity = none
-# So do its `s_` static fields (20 places): goldens, SavedFormats and test assertions name them.
-dotnet_diagnostic.IDE1006.severity = suggestion
 # The scenarios are bad code on purpose, and their fields, frames and objects show up in dumps and goldens:
 # CA1001: 4, CA1051: 10, CA1805: 1, CA1822: 5, CA5369: 1.
 dotnet_diagnostic.CA1001.severity = suggestion

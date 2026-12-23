@@ -34,17 +34,17 @@ namespace Contoso.Inspector
 
     public static class Keeper
     {
-        private static readonly Specimen s_specimen = new();
+        private static readonly Specimen Specimen = new();
 
         // Different texts of one length with the same long opening: not duplicates.
-        private static readonly string[] s_messages = Enumerable.Range(0, 30_000)
+        private static readonly string[] Messages = Enumerable.Range(0, 30_000)
             .Select(i => new string('=', 300) + i.ToString("D8", System.Globalization.CultureInfo.InvariantCulture)).ToArray();
 
-        private static readonly object s_key = new();
-        private static readonly ConditionalWeakTable<object, AttachedValue> s_attached = [];
+        private static readonly object Key = new();
+        private static readonly ConditionalWeakTable<object, AttachedValue> Attached = [];
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public static void Attach() => s_attached.Add(s_key, new AttachedValue());
+        public static void Attach() => Attached.Add(Key, new AttachedValue());
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static ref long PointInside() => ref new InteriorOwner().Payload;
@@ -55,8 +55,8 @@ namespace Contoso.Inspector
             ready.Set();
             Thread.Sleep(Timeout.Infinite);
             payload++;
-            GC.KeepAlive(s_specimen);
-            GC.KeepAlive(s_messages);
+            GC.KeepAlive(Specimen);
+            GC.KeepAlive(Messages);
         }
     }
 }

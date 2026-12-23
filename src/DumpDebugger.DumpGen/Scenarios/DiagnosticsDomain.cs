@@ -70,13 +70,13 @@ namespace Contoso.Warehouse
     /// <summary>Work started and not awaited by its caller; kept so failures can be logged when it finishes.</summary>
     public static class BackgroundJobs
     {
-        private static readonly List<Task> s_running = [];
+        private static readonly List<Task> Running = [];
 
         public static void Track(Task job)
         {
-            lock (s_running)
+            lock (Running)
             {
-                s_running.Add(job);
+                Running.Add(job);
             }
         }
     }
@@ -88,9 +88,9 @@ namespace Contoso.Import
     {
         // The bug: a quantifier inside a quantifier. A long SKU that fails at its last character
         // makes the engine try every way of splitting it into groups.
-        private static readonly Regex s_format = new(@"^([A-Z0-9]+-?)+$");
+        private static readonly Regex Format = new(@"^([A-Z0-9]+-?)+$");
 
-        public static bool IsValid(string sku) => s_format.IsMatch(sku);
+        public static bool IsValid(string sku) => Format.IsMatch(sku);
     }
 
     public static class ImportJob
@@ -112,15 +112,15 @@ namespace Contoso.Import
 
     public static class SalesRollup
     {
-        private static volatile bool s_stop;
+        private static volatile bool _stop;
 
-        public static void Cancel() => s_stop = true;
+        public static void Cancel() => _stop = true;
 
         /// <summary>The bug: nothing ever calls Cancel, so the loop never exits.</summary>
         public static long Recompute(int[] amounts)
         {
             long total = 0;
-            while (!s_stop)
+            while (!_stop)
             {
                 for (int i = 0; i < amounts.Length; i++)
                 {
@@ -214,10 +214,10 @@ namespace Contoso.Plugins
 
     public static class PluginHost
     {
-        private static readonly List<Assembly> s_versions = [];
+        private static readonly List<Assembly> Versions = [];
 
         /// <summary>The bug: every reload loads the plugin into a new context and keeps the old ones referenced, so none can unload.</summary>
         public static void Reload(string pluginPath) =>
-            s_versions.Add(new PluginLoadContext().LoadFromAssemblyPath(pluginPath));
+            Versions.Add(new PluginLoadContext().LoadFromAssemblyPath(pluginPath));
     }
 }

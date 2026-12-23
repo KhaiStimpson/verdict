@@ -54,7 +54,9 @@ namespace Contoso.Payments
 
     public static class ErrorLog
     {
+#pragma warning disable IDE1006 // This name shows up in sample dumps: goldens use it.
         private static readonly List<Exception> s_recent = [];
+#pragma warning restore IDE1006
 
         public static void Record(Exception ex) => s_recent.Add(ex);
     }
@@ -86,9 +88,9 @@ namespace Contoso.Media
 {
     public static class ThumbnailCache
     {
-        private static readonly Dictionary<string, byte[]> s_thumbnails = [];
+        private static readonly Dictionary<string, byte[]> Thumbnails = [];
 
-        public static void Keep(string key, byte[] image) => s_thumbnails[key] = image;
+        public static void Keep(string key, byte[] image) => Thumbnails[key] = image;
     }
 }
 
@@ -123,7 +125,7 @@ namespace Contoso.Billing
 {
     public static class InvoiceExporter
     {
-        private static readonly Dictionary<string, string> s_templates = [];
+        private static readonly Dictionary<string, string> Templates = [];
 
         public static void ExportAll()
         {
@@ -134,7 +136,7 @@ namespace Contoso.Billing
         }
 
         private static string Render(string customer) =>
-            s_templates.TryGetValue("invoice", out string? template)
+            Templates.TryGetValue("invoice", out string? template)
                 ? template.Replace("{customer}", customer)
                 : throw new InvalidOperationException($"No invoice template is configured (customer {customer}).");
     }
@@ -167,13 +169,13 @@ namespace Contoso.Products
             "Adjustable trekking poles in carbon fibre with cork grips, quick-lock levers and interchangeable baskets.",
         ];
 
-        private static readonly List<ProductRow> s_rows = [];
+        private static readonly List<ProductRow> Rows = [];
 
         public static void Load(int count)
         {
             for (int i = 0; i < count; i++)
             {
-                s_rows.Add(new ProductRow(i, ReadColumn(Categories[i % Categories.Length]), ReadColumn(Descriptions[i % Descriptions.Length])));
+                Rows.Add(new ProductRow(i, ReadColumn(Categories[i % Categories.Length]), ReadColumn(Descriptions[i % Descriptions.Length])));
             }
         }
 
@@ -224,7 +226,9 @@ namespace Contoso.Imaging
 
     public static class FrameBufferPool
     {
+#pragma warning disable IDE1006 // This name shows up in sample dumps: goldens use it.
         private static readonly List<FrameBuffer> s_buffers = [];
+#pragma warning restore IDE1006
 
         /// <summary>The bug: buffers are pinned for the native encoder and the handle is never freed.</summary>
         public static FrameBuffer Rent(int size)
@@ -256,14 +260,14 @@ namespace Contoso.Devices
 
     public static class DeviceHub
     {
-        private static readonly List<DeviceListener> s_listeners = [];
+        private static readonly List<DeviceListener> Listeners = [];
 
         public static void Connect(int devices)
         {
             for (int i = 0; i < devices; i++)
             {
                 DeviceListener listener = new(i);
-                s_listeners.Add(listener);
+                Listeners.Add(listener);
                 listener.Start();
             }
         }
