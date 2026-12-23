@@ -61,7 +61,7 @@ public sealed class ThreadPoolStarvationAnalyzer : IFindingAnalyzer
             evidence.Add(EntityUri.RequestRef(topRequest, $"{top.Count()} threads"));
         }
 
-        evidence.AddRange(top.Take(4).Select(context.ThreadRef));
+        evidence.AddRange(top.Take(4).Select(AnalysisContext.ThreadRef));
         yield return new AnalyzerResult(new Finding(
             $"threadpool.starved", Name, severity, Confidence.High, title, why, meaning, steps,
             [Symptom.Hang, Symptom.SlowCpu], evidence,

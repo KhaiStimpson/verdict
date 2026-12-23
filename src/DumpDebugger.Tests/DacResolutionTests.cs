@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Reflection.PortableExecutable;
 using System.Runtime.InteropServices;
@@ -332,7 +333,7 @@ public class DacResolutionTests
     public void The_primary_runtime_is_chosen_deliberately(string[] runtimes, int expected)
     {
         List<(RuntimeFamily, int?)> input = runtimes.Select(r => r.Split(':')).Select(p =>
-            (Enum.Parse<RuntimeFamily>(p[0]), p[1] == "missing" ? (int?)null : int.Parse(p[1]))).ToList();
+            (Enum.Parse<RuntimeFamily>(p[0]), p[1] == "missing" ? (int?)null : int.Parse(p[1], CultureInfo.InvariantCulture))).ToList();
         Assert.Equal(expected, RuntimeSelection.ChoosePrimary(input));
     }
 }

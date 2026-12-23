@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
@@ -85,8 +86,8 @@ public static class TsGenerator
             if (type.IsEnum)
             {
                 List<string> values = Enum.GetNames(type).Select(CamelCase).ToList();
-                sb.AppendLine($"export type {name} = {string.Join(" | ", values.Select(v => $"'{v}'"))};");
-                sb.AppendLine($"export const {name}Values: readonly {name}[] = [{string.Join(", ", values.Select(v => $"'{v}'"))}];");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"export type {name} = {string.Join(" | ", values.Select(v => $"'{v}'"))};");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"export const {name}Values: readonly {name}[] = [{string.Join(", ", values.Select(v => $"'{v}'"))}];");
                 sb.AppendLine();
                 continue;
             }
@@ -94,7 +95,7 @@ public static class TsGenerator
             List<PropertyInfo> props = ContractProperties(type).ToList();
             if (props.Count == 0)
             {
-                sb.AppendLine($"export type {name} = Record<string, never>;");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"export type {name} = Record<string, never>;");
                 sb.AppendLine();
                 continue;
             }
@@ -102,10 +103,10 @@ public static class TsGenerator
             string? summary = type.GetCustomAttribute<TsDocAttribute>()?.Text;
             if (summary is not null)
             {
-                sb.AppendLine($"/** {summary} */");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"/** {summary} */");
             }
 
-            sb.AppendLine($"export interface {name} {{");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"export interface {name} {{");
             foreach (PropertyInfo p in props)
             {
                 // Properties typed by a generic parameter (Page<T>.Items) carry no useful
@@ -113,7 +114,7 @@ public static class TsGenerator
                 bool usesTypeParameter = type.IsGenericType
                     && type.GetGenericTypeDefinition().GetProperty(p.Name)?.PropertyType.ContainsGenericParameters == true;
                 NullabilityInfo? info = usesTypeParameter ? null : Nullability.Create(p);
-                sb.AppendLine($"  {JsonName(p)}: {TsType(p.PropertyType, info)};");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"  {JsonName(p)}: {TsType(p.PropertyType, info)};");
             }
 
             sb.AppendLine("}");
@@ -124,7 +125,7 @@ public static class TsGenerator
         sb.AppendLine("export interface RpcMethods {");
         foreach (RpcMethodInfo m in RpcCatalog.Methods)
         {
-            sb.AppendLine($"  '{m.Name}': {{ params: {TsType(m.Params, null)}; result: {TsType(m.Result, null)} }};");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"  '{m.Name}': {{ params: {TsType(m.Params, null)}; result: {TsType(m.Result, null)} }};");
         }
 
         sb.AppendLine("}");
@@ -135,7 +136,7 @@ public static class TsGenerator
         sb.AppendLine("export interface RpcNotifications {");
         foreach (RpcNotificationInfo n in RpcCatalog.Notifications)
         {
-            sb.AppendLine($"  '{n.Name}': {TsType(n.Payload, null)};");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"  '{n.Name}': {TsType(n.Payload, null)};");
         }
 
         sb.AppendLine("}");

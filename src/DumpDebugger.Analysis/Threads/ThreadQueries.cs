@@ -1,3 +1,4 @@
+using System.Globalization;
 using DumpDebugger.Analysis.Frames;
 using DumpDebugger.Analysis.Locks;
 using DumpDebugger.Core.Contracts;
@@ -85,7 +86,7 @@ public static class ThreadQueries
         }
 
         string s = q.Search.Trim().TrimStart('#');
-        return t.Id.ToString() == s
+        return t.Id.ToString(CultureInfo.InvariantCulture) == s
                || (t.Where?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false)
                || (t.Request?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false)
                || t.Frames.Any(f => f.Display.Contains(s, StringComparison.OrdinalIgnoreCase));

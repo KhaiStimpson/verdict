@@ -106,19 +106,19 @@ internal static partial class Fmt
     {
         if (total == 0)
         {
-            sb.AppendLine($"No {what}.");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"No {what}.");
         }
         else if (shown == 0)
         {
-            sb.AppendLine($"No more {what}: offset {offset} is past the last of {Count(total)}.");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"No more {what}: offset {offset} is past the last of {Count(total)}.");
         }
         else if (offset + shown < total)
         {
-            sb.AppendLine($"Showing {offset + 1}-{offset + shown} of {Count(total)} {what}. Pass offset={offset + shown} for the next page.");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Showing {offset + 1}-{offset + shown} of {Count(total)} {what}. Pass offset={offset + shown} for the next page.");
         }
         else
         {
-            sb.AppendLine($"Showing {offset + 1}-{offset + shown} of {Count(total)} {what} (end of list).");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Showing {offset + 1}-{offset + shown} of {Count(total)} {what} (end of list).");
         }
     }
 

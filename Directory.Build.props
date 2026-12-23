@@ -11,6 +11,11 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
 
+  <!-- Microsoft's recommended analyzers. The ones left as suggestions are in .editorconfig, with the reason. -->
+  <PropertyGroup>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+  </PropertyGroup>
+
   <!-- The style rules in .editorconfig run in the build too, at the severity set there. -->
   <PropertyGroup>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>

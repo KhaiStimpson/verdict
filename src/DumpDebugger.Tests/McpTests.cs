@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
@@ -45,7 +46,7 @@ public class McpToolTests
 
         string groups = await tools.ListThreadGroups(state: "blocked");
         Assert.Contains("[IN DEADLOCK]", groups);
-        int threadId = int.Parse(Regex.Match(graph, @"owned by #(\d+)").Groups[1].Value);
+        int threadId = int.Parse(Regex.Match(graph, @"owned by #(\d+)").Groups[1].Value, CultureInfo.InvariantCulture);
         string thread = await tools.GetThread(threadId);
         Assert.Contains($"Thread #{threadId}", thread);
         Assert.Contains("IN DEADLOCK", thread);
@@ -178,7 +179,7 @@ public class McpToolTests
 
 /// <summary>The HTTP endpoint the app hosts: off by default, loopback, token-gated, closed to browsers.</summary>
 [Collection(WorkspaceCollection.Name)]
-public class McpHostTests : IDisposable
+public sealed class McpHostTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("ddmcp-").FullName;
 

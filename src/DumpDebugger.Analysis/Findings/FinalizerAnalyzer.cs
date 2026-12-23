@@ -43,7 +43,7 @@ public sealed class FinalizerAnalyzer : IFindingAnalyzer
         List<EntityRef> evidence = new();
         if (finalizer is not null)
         {
-            evidence.Add(context.ThreadRef(finalizer));
+            evidence.Add(AnalysisContext.ThreadRef(finalizer));
         }
 
         if (lockRef is not null)
@@ -53,7 +53,7 @@ public sealed class FinalizerAnalyzer : IFindingAnalyzer
 
         if (finalizer?.WaitingOnThread is { } owner && context.ThreadsById.TryGetValue(owner, out ThreadRecord? ot))
         {
-            evidence.Add(context.ThreadRef(ot));
+            evidence.Add(AnalysisContext.ThreadRef(ot));
         }
 
         evidence.Add(EntityUri.TypeRef(top.Key, FrameClassifier.ShortTypeName(top.Key), $"{Count(top.Value)} waiting"));

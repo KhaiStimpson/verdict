@@ -1,3 +1,4 @@
+using System.Globalization;
 using DumpDebugger.Analysis.Frames;
 using DumpDebugger.Analysis.Heap;
 using DumpDebugger.Analysis.Threads;
@@ -138,7 +139,7 @@ public sealed class AsyncLockAnalyzer : IFindingAnalyzer
                 string inner = reentrant[0];
                 int behind = total - 1;
                 yield return new AnalyzerResult(new Finding(
-                    $"async-lock.reentrant.{owner ?? semaphore.Address.ToString("x")}", Name, Severity.Critical, Confidence.High,
+                    $"async-lock.reentrant.{owner ?? semaphore.Address.ToString("x", CultureInfo.InvariantCulture)}", Name, Severity.Critical, Confidence.High,
                     $"Async deadlock on {what}: {Code(holder)} holds it and waits for it again in {Code(inner)}",
                     why,
                     "`SemaphoreSlim` isn't re-entrant: it doesn't know who holds it, so code that holds it and then awaits it again is waiting for itself. No thread shows the problem, because an awaiting method doesn't use one. The operation never finishes, every later caller queues behind it, and the process doesn't recover without a restart.",
@@ -158,7 +159,7 @@ public sealed class AsyncLockAnalyzer : IFindingAnalyzer
 
             Severity severity = total >= WarnWaiters ? Severity.Warning : Severity.Info;
             yield return new AnalyzerResult(new Finding(
-                $"async-lock.queued.{owner ?? semaphore.Address.ToString("x")}", Name, severity, Confidence.Medium,
+                $"async-lock.queued.{owner ?? semaphore.Address.ToString("x", CultureInfo.InvariantCulture)}", Name, severity, Confidence.Medium,
                 $"{Plural(total, "async operation")} {(total == 1 ? "is" : "are")} waiting for {what}" + (top is null ? "" : $", mostly in {Code(top.Key)}"),
                 why,
                 "A `SemaphoreSlim` used as an async lock or throttle has no free slot, and these operations are queued on it. They hold no thread while they wait, so nothing looks blocked: the work simply doesn't finish. If whoever holds the slots is only slow, this is a queue. If a path forgot to call `Release()` (an early return, or an exception outside `try`/`finally`), the slot is gone for good and the waiters never resume.",

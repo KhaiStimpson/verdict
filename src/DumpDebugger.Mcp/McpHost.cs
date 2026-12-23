@@ -68,12 +68,12 @@ public sealed class McpHost : IMcpControl, IAsyncDisposable
         }
     }
 
-    public async Task<McpStatus> ConfigureAsync(McpSettingsParams p, CancellationToken ct)
+    public async Task<McpStatus> ConfigureAsync(McpSettingsParams settings, CancellationToken ct)
     {
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (p.Port is { } port && !McpSettingsStore.ValidPort(port))
+            if (settings.Port is { } port && !McpSettingsStore.ValidPort(port))
             {
                 _error = $"Port {port} isn't usable. Pick one between 1024 and 65535.";
                 return Status;
@@ -81,9 +81,9 @@ public sealed class McpHost : IMcpControl, IAsyncDisposable
 
             McpSettings next = _settings with
             {
-                Enabled = p.Enabled ?? _settings.Enabled,
-                Port = p.Port ?? _settings.Port,
-                AllowDacDownload = p.AllowDacDownload ?? _settings.AllowDacDownload,
+                Enabled = settings.Enabled ?? _settings.Enabled,
+                Port = settings.Port ?? _settings.Port,
+                AllowDacDownload = settings.AllowDacDownload ?? _settings.AllowDacDownload,
             };
             bool restart = next.Port != _settings.Port || next.Enabled != (_app is not null);
             await SaveAsync(next).ConfigureAwait(false);

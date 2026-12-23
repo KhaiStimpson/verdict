@@ -38,7 +38,7 @@ public sealed class ThreadCountAnalyzer : IFindingAnalyzer
                     "Open one of the threads and read the bottom of its stack to find where they are started.",
                 ],
                 [Symptom.SlowCpu, Symptom.HighMemory],
-                group.Take(4).Select(context.ThreadRef).ToList(),
+                group.Take(4).Select(AnalysisContext.ThreadRef).ToList(),
                 Scores.For(severity, Confidence.High, Math.Min(1, n / 500.0))));
         }
     }

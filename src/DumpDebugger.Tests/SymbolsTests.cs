@@ -29,7 +29,7 @@ public sealed class PdbSearchTests : IDisposable
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
-    private SymbolModule Probe(Guid id, params string[] symbolPaths)
+    private static SymbolModule Probe(Guid id, params string[] symbolPaths)
     {
         using SourceLocator locator = new();
         locator.Configure(symbolPaths, []);

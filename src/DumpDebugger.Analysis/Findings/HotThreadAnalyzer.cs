@@ -97,7 +97,7 @@ public sealed class HotThreadAnalyzer : IFindingAnalyzer
             evidence.Add(EntityUri.RequestRef(request, Plural(n, "thread")));
         }
 
-        evidence.AddRange(threads.Take(4).Select(x => context.ThreadRef(x.Thread)));
+        evidence.AddRange(threads.Take(4).Select(x => AnalysisContext.ThreadRef(x.Thread)));
         string are = n == 1 ? "is" : "are";
         double magnitude = Math.Min(1, (cpu.TotalSeconds / 600) + (n / 50.0));
         string chip = Chip(EntityUri.Thread(first.Id));
