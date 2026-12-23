@@ -1,7 +1,7 @@
 # The shared Sagaro code style, from Lumen.
 #
-# Severity: the rules under "Enforced in the build" are errors, because the code already follows them. A rule it does not
-# follow yet is a `suggestion` marked "Cleanup", with its count; the commit that brings the code into line moves it there.
+# Severity: the rules under "Enforced in the build" are errors, because the code already follows them. A rule that is a
+# `suggestion` or off says why. One the code does not follow yet is marked "Cleanup", with its count.
 
 root = true
 
@@ -309,17 +309,14 @@ dotnet_diagnostic.CA1062.severity = none
 dotnet_diagnostic.CA1515.severity = none
 dotnet_diagnostic.CA1852.severity = none
 
-# Disposal, blocking calls in async code, and catch-all handlers.
-# Cleanup, but every place left needs a decision rather than a mechanical fix:
-# - CA2000: 7. Objects passed to a new owner or alive for the whole process. 4 are in DumpGen, which leaks on purpose.
-# - CA2213: 11. 7 semaphores a late call may still be using, 2 cancellation sources, and 2 fields another method closes.
-# - CA1849: 15. 10 in DumpGen, where a fix could change the captured stacks. The other 5 are
-#   CancellationTokenSource.Cancel, and CancelAsync would run the callbacks at a different time.
-# - CA1031: 39. Best-effort reads of dumps and saved files, and the RPC and UI boundaries.
-dotnet_diagnostic.CA2000.severity = suggestion
+# Blocking calls in async code, objects nobody disposes, and catch-all handlers.
+dotnet_diagnostic.CA1849.severity = error
+dotnet_diagnostic.CA2000.severity = error
+dotnet_diagnostic.CA1031.severity = error
+
+# Fields a type doesn't dispose. It stays a suggestion because every report is a false alarm (11): 7 semaphores a late
+# call may still be using, 2 cancellation sources, and 2 fields another method closes.
 dotnet_diagnostic.CA2213.severity = suggestion
-dotnet_diagnostic.CA1849.severity = suggestion
-dotnet_diagnostic.CA1031.severity = suggestion
 
 # Recommended rules that need a decision (AnalysisLevel in Directory.Build.props turns them on):
 # - CA1068: 4. The token isn't last, and moving it changes what the arguments mean at every call.
@@ -329,6 +326,10 @@ dotnet_diagnostic.CA1859.severity = suggestion
 # FirstOrDefault on a list says "the first, if any" better than an index and a count check (11). First, Last and Count
 # are still reported.
 dotnet_code_quality.CA1826.exclude_ordefault_methods = true
+
+[src/DumpDebugger.Analysis/**.cs]
+# CA1031: 24. A dump can be torn anywhere, and one unreadable object must not cost the whole diagnosis.
+dotnet_diagnostic.CA1031.severity = suggestion
 
 [src/DumpDebugger.Core/Contracts/**.cs]
 # CA1720: 7. Object, String, Char and Pointer are names in the JSON contract and in contracts.gen.ts.
@@ -351,8 +352,6 @@ dotnet_diagnostic.CA1861.severity = suggestion
 [src/DumpDebugger.DumpGen/**.cs]
 # The namespaces are a made-up customer's (Contoso.Orders, Contoso.Billing) and show up in dumps and goldens.
 dotnet_diagnostic.IDE0130.severity = none
-# So do its `s_` static fields (20 places): goldens, SavedFormats and test assertions name them.
-dotnet_diagnostic.IDE1006.severity = suggestion
 # The scenarios are bad code on purpose, and their fields, frames and objects show up in dumps and goldens:
 # CA1001: 4, CA1051: 10, CA1805: 1, CA1822: 5, CA5369: 1.
 dotnet_diagnostic.CA1001.severity = suggestion
@@ -360,3 +359,7 @@ dotnet_diagnostic.CA1051.severity = suggestion
 dotnet_diagnostic.CA1805.severity = suggestion
 dotnet_diagnostic.CA1822.severity = suggestion
 dotnet_diagnostic.CA5369.severity = suggestion
+# Blocking is what several scenarios are about, and awaiting instead would change the captured stacks.
+dotnet_diagnostic.CA1849.severity = none
+# Leaks are what others are about.
+dotnet_diagnostic.CA2000.severity = none

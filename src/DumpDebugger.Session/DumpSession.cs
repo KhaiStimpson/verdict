@@ -78,7 +78,9 @@ public sealed class DumpSession : IAsyncDisposable
         await Send(hooks, "dump.progress", new ProgressNotification("Starting worker", 0.02, path)).ConfigureAwait(false);
 
         DumpSession? session = null;
+#pragma warning disable CA2000 // The session on the next line owns the worker, and disposes it if opening fails.
         WorkerSession worker = await WorkerSession.StartAsync(path, (method, payload) => session?.RelayWorkerNotification(method, payload), ct).ConfigureAwait(false);
+#pragma warning restore CA2000
         session = new DumpSession(worker, hooks);
         try
         {
@@ -168,7 +170,9 @@ public sealed class DumpSession : IAsyncDisposable
             {
                 await DebugAsync("analysis stopped", "Cancelled").ConfigureAwait(false);
             }
+#pragma warning disable CA1031 // Nobody awaits this run, so whatever stops it is shown as a failed analysis.
             catch (Exception ex)
+#pragma warning restore CA1031
             {
                 await DebugAsync("analysis failed", ex.Message, true).ConfigureAwait(false);
                 if (!_disposed && !ct.IsCancellationRequested)
@@ -369,7 +373,9 @@ public sealed class DumpSession : IAsyncDisposable
         }
 
         _disposed = true;
+#pragma warning disable CA1849 // The callbacks only end the call and queue its cancel message, which has to go out before the pipe closes.
         _analysisCts?.Cancel();
+#pragma warning restore CA1849
         await Worker.DisposeAsync().ConfigureAwait(false);
         await NotifyAsync("worker.status", new WorkerStatus(WorkerState.Exited, Worker.Architecture.ToString(), null, null)).ConfigureAwait(false);
     }

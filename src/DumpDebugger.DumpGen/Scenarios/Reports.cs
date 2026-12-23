@@ -30,7 +30,9 @@ namespace Contoso.Reports
     /// <summary>Rendered reports, cached forever: there's no eviction.</summary>
     public static class ReportCache
     {
+#pragma warning disable IDE1006 // This name shows up in sample dumps: tests and docs use it.
         private static readonly Dictionary<string, CachedReport> s_entries = [];
+#pragma warning restore IDE1006
 
         public static void Put(string key, byte[] pdf) => s_entries[key] = new CachedReport(key, pdf);
 
@@ -47,7 +49,9 @@ namespace Contoso.Orders
     /// <summary>Snapshots for "resume your cart": added on every page view, never removed.</summary>
     public static class SessionStore
     {
+#pragma warning disable IDE1006 // This name shows up in sample dumps: tests, docs and saved snapshots use it.
         private static readonly List<CartSnapshot> s_snapshots = [];
+#pragma warning restore IDE1006
 
         public static void Capture(CartSnapshot snapshot) => s_snapshots.Add(snapshot);
 

@@ -10,9 +10,9 @@ public static class Db
 /// <summary>Renders invoice PDFs through a shared renderer that has stopped answering.</summary>
 public static class PdfRenderer
 {
-    private static readonly TaskCompletionSource<byte[]> s_stuck = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private static readonly TaskCompletionSource<byte[]> Stuck = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public static Task<byte[]> RenderAsync(string invoiceId, int lines) => s_stuck.Task;
+    public static Task<byte[]> RenderAsync(string invoiceId, int lines) => Stuck.Task;
 }
 
 public sealed class InvoiceExporter

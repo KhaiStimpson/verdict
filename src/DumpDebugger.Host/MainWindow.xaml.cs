@@ -178,7 +178,9 @@ public sealed partial class MainWindow : Window, IHostPlatform
             {
                 Web.CoreWebView2?.PostWebMessageAsString(json);
             }
+#pragma warning disable CA1031 // The page may be gone in ways WebView2 doesn't list, and an escape here would end the app.
             catch (Exception)
+#pragma warning restore CA1031
             {
                 // The page may be mid-navigation; dropping a message then is harmless.
             }
@@ -400,7 +402,9 @@ public sealed partial class MainWindow : Window, IHostPlatform
         {
             await core.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia", $"{{\"features\":{features}}}");
         }
+#pragma warning disable CA1031 // WebView2 doesn't list what this throws. The callers don't wait for it, or go on to load the page.
         catch (Exception)
+#pragma warning restore CA1031
         {
             // The DevTools protocol is unavailable (for example mid-navigation); the next
             // navigation re-applies it.
@@ -413,7 +417,9 @@ public sealed partial class MainWindow : Window, IHostPlatform
         {
             return CoreWebView2Environment.GetAvailableBrowserVersionString();
         }
+#pragma warning disable CA1031 // Only the version shown in About. The window has to open without it.
         catch (Exception)
+#pragma warning restore CA1031
         {
             return null;
         }
@@ -428,7 +434,9 @@ public sealed partial class MainWindow : Window, IHostPlatform
             {
                 tcs.TrySetResult(await work());
             }
+#pragma warning disable CA1031 // Handed to the caller. An escape from this async void callback would end the app.
             catch (Exception ex)
+#pragma warning restore CA1031
             {
                 tcs.TrySetException(ex);
             }

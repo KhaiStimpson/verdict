@@ -41,18 +41,18 @@ public static class WebHost
 /// </summary>
 public static class Arrivals
 {
-    private static int s_count;
+    private static int _count;
 
-    public static void Add() => Interlocked.Increment(ref s_count);
+    public static void Add() => Interlocked.Increment(ref _count);
 
     public static async Task ReachAsync(int count)
     {
         Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
-        while (Volatile.Read(ref s_count) < count)
+        while (Volatile.Read(ref _count) < count)
         {
             if (clock.Elapsed > TimeSpan.FromSeconds(60))
             {
-                throw new TimeoutException($"Only {s_count} of {count} calls arrived within a minute.");
+                throw new TimeoutException($"Only {_count} of {count} calls arrived within a minute.");
             }
 
             await Task.Delay(50);

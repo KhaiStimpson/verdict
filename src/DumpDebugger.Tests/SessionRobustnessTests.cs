@@ -113,7 +113,7 @@ public class SessionRobustnessTests
         DumpOpened opened = await bridge.CallAsync<DumpOpened>("dump.open", new { path = dump });
 
         Assert.Equal(dump, opened.Metadata.DumpPath);
-        busy.Dispose();
+        await busy.DisposeAsync();
         Assert.Contains(await bridge.CallAsync<List<RecentDump>>("recents.list"), r => r.Path == other.Path);
     }
 

@@ -31,7 +31,9 @@ using (CancellationTokenSource giveUp = new(TimeSpan.FromSeconds(patience)))
 // One dump per worker process: it stays loaded for the life of the pipe connection so every
 // query after "dump.open" reuses it. The host kills the process when the dump is closed.
 using WorkerHandlers handlers = new();
+#pragma warning disable CA2000 // It lives as long as the process, which exits as soon as the connection completes.
 RpcConnection connection = new(pipe, handlers.HandleAsync);
+#pragma warning restore CA2000
 connection.Start();
 await connection.Completion;
 return 0;

@@ -90,7 +90,7 @@ public sealed class Workspace
             Diagnosis? diagnosis = Read<Diagnosis>(DiagnosisFile);
             return diagnosis is { SchemaVersion: Diagnosis.CurrentSchemaVersion, Complete: true } ? diagnosis : null;
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             return null; // corrupt or stale cache: recompute
         }
@@ -122,7 +122,7 @@ public sealed class Workspace
 
             return Read<HeapSnapshot>(SnapshotFile) is { SchemaVersion: HeapSnapshot.CurrentSchemaVersion } s ? s : null;
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             return null;
         }
