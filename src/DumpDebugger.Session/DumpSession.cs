@@ -13,7 +13,7 @@ namespace DumpDebugger.Session;
 public sealed record DumpSessionHooks(
     Func<string, JsonElement?, Task>? Notify = null,
     Func<DumpMetadata, CancellationToken, Task<bool>>? RequestDacDownload = null,
-    Action<Workspace, Diagnosis>? AnalysisCompleted = null,
+    Func<Workspace, Diagnosis, Task>? AnalysisCompleted = null,
     Func<SymbolSettings>? Symbols = null);
 
 /// <summary>
@@ -197,7 +197,10 @@ public sealed class DumpSession : IAsyncDisposable
 
         try
         {
-            _hooks.AnalysisCompleted?.Invoke(Workspace, final);
+            if (_hooks.AnalysisCompleted is { } completed)
+            {
+                await completed(Workspace, final).ConfigureAwait(false);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

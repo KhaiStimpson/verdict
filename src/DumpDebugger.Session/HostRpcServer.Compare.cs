@@ -5,8 +5,8 @@ namespace DumpDebugger.Session;
 
 public sealed partial class HostRpcServer
 {
-    private IReadOnlyList<CompareCandidate> CompareCandidates() =>
-        _recents.List()
+    private async Task<IReadOnlyList<CompareCandidate>> CompareCandidatesAsync() =>
+        (await _recents.ListAsync().ConfigureAwait(false))
             .Select(r => new CompareCandidate(r.Path, r.FileName, r.Folder, r.Exists && Workspace.For(r.Path).HasSnapshot, r.Exists, r.OpenedAt, r.Runtime, r.VerdictSeverity, r.VerdictLabel))
             .ToList();
 

@@ -237,10 +237,10 @@ public sealed partial class HostRpcServer : IAsyncDisposable
                 return ContractJson.ToElement(new AnalysisState(_dump?.Latest, _dump?.AnalysisRunning ?? false));
 
             case "recents.list":
-                return ContractJson.ToElement(_recents.List());
+                return ContractJson.ToElement(await _recents.ListAsync().ConfigureAwait(false));
 
             case "recents.remove":
-                _recents.Remove(Params<PathParams>(@params).Path);
+                await _recents.RemoveAsync(Params<PathParams>(@params).Path).ConfigureAwait(false);
                 return ContractJson.ToElement(new Ack());
 
             case "samples.list":
@@ -272,7 +272,7 @@ public sealed partial class HostRpcServer : IAsyncDisposable
                 }
 
             case "compare.candidates":
-                return ContractJson.ToElement(CompareCandidates());
+                return ContractJson.ToElement(await CompareCandidatesAsync().ConfigureAwait(false));
 
             case "compare.run":
                 return ContractJson.ToElement(await CompareAsync(Params<CompareParams>(@params), ct).ConfigureAwait(false));
@@ -382,12 +382,12 @@ public sealed partial class HostRpcServer : IAsyncDisposable
             DumpSession dump = await DumpSession.OpenAsync(path, new DumpSessionHooks(
                 Notify: (method, payload) => SendAsync(RpcMessage.Notification(method, payload)),
                 RequestDacDownload: _platform.RequestDacDownloadAsync,
-                AnalysisCompleted: (workspace, diagnosis) => _recents.UpdateVerdict(workspace.DumpPath, diagnosis),
+                AnalysisCompleted: (workspace, diagnosis) => _recents.UpdateVerdictAsync(workspace.DumpPath, diagnosis),
                 Symbols: _symbols.Load), ct).ConfigureAwait(false);
             _dump = dump;
             try
             {
-                _recents.Touch(dump.Metadata, dump.Latest);
+                await _recents.TouchAsync(dump.Metadata, dump.Latest).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
