@@ -125,7 +125,9 @@ public sealed partial class HostRpcServer : IAsyncDisposable
         {
             response = RpcMessage.Failure(id, new RpcError(RpcError.Cancelled, "Request cancelled."));
         }
+#pragma warning disable CA1031 // The page is waiting for an answer: any failure becomes one.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             response = RpcMessage.Failure(id, new RpcError(RpcError.InternalError, ex.Message, ex.ToString()));
         }

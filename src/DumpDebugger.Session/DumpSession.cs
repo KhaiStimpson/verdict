@@ -170,7 +170,9 @@ public sealed class DumpSession : IAsyncDisposable
             {
                 await DebugAsync("analysis stopped", "Cancelled").ConfigureAwait(false);
             }
+#pragma warning disable CA1031 // Nobody awaits this run, so whatever stops it is shown as a failed analysis.
             catch (Exception ex)
+#pragma warning restore CA1031
             {
                 await DebugAsync("analysis failed", ex.Message, true).ConfigureAwait(false);
                 if (!_disposed && !ct.IsCancellationRequested)

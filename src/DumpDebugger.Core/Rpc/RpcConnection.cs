@@ -126,7 +126,9 @@ public sealed class RpcConnection : IAsyncDisposable
         catch (OperationCanceledException)
         {
         }
+#pragma warning disable CA1031 // Whatever ends the loop, a notification handler included, is passed to the calls still waiting.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             failure = ex;
         }
@@ -217,7 +219,9 @@ public sealed class RpcConnection : IAsyncDisposable
         {
             response = RpcMessage.Failure(id, new RpcError(RpcError.Cancelled, "Request cancelled."));
         }
+#pragma warning disable CA1031 // The caller is waiting for an answer: any failure becomes one.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             response = RpcMessage.Failure(id, new RpcError(RpcError.InternalError, ex.Message, ex.ToString()));
         }
@@ -230,7 +234,9 @@ public sealed class RpcConnection : IAsyncDisposable
         {
             await SendAsync(response).ConfigureAwait(false);
         }
+#pragma warning disable CA1031 // The connection is closing, so the answer has nowhere to go.
         catch (Exception) when (_lifetime.IsCancellationRequested)
+#pragma warning restore CA1031
         {
         }
         catch (IOException)
@@ -249,19 +255,15 @@ public sealed class RpcConnection : IAsyncDisposable
         {
             await _stream.DisposeAsync().ConfigureAwait(false);
         }
+#pragma warning disable CA1031 // Closing goes on to stop the worker, whatever is wrong with its pipe.
         catch
+#pragma warning restore CA1031
         {
         }
 
         if (_readLoop is not null)
         {
-            try
-            {
-                await _readLoop.ConfigureAwait(false);
-            }
-            catch
-            {
-            }
+            await _readLoop.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }
 }

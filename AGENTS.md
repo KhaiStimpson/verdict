@@ -58,7 +58,7 @@ dotnet sagaro-rules check             # findings
 dotnet sagaro-rules baseline status   # should say there are none
 ```
 
-`.editorconfig` holds the shared Sagaro style. Its "Enforced in the build" rules fail the build; the ones marked "Cleanup" are suggestions until the code follows them. Don't reformat code you aren't changing.
+`.editorconfig` holds the shared Sagaro style. Its "Enforced in the build" rules fail the build; a rule that is a suggestion or off says why. So do the "Analyzers" rules below them, and `#pragma` allows one line of those too, with a reason. Don't reformat code you aren't changing.
 
 Every warning fails the build, Microsoft's recommended analyzers included. A new security advisory for a package is a warning too (NU1901 to NU1904), so it stops the build until the package is updated. Package versions live only in `Directory.Packages.props`.
 

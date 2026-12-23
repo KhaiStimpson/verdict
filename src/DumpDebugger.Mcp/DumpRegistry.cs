@@ -77,7 +77,9 @@ public sealed class DumpRegistry : IAsyncDisposable
             {
                 await handle.Session.DisposeAsync().ConfigureAwait(false);
             }
+#pragma warning disable CA1031 // One dump that can't be closed must not keep the others open. It is logged.
             catch (Exception ex)
+#pragma warning restore CA1031
             {
                 _log?.Invoke($"Couldn't close {handle.Session.DumpPath}: {ex.Message}");
             }

@@ -129,6 +129,43 @@ public class WorkspaceCacheTests
         Assert.True(File.Exists(workspace.PathOf("diagnosis.json")));
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("null")]
+    [InlineData("[{")]
+    [InlineData("\0\0\0\0")]
+    [InlineData("""{"schemaVersion":"x","verdict":[]}""")]
+    public void Damaged_cache_files_are_treated_as_missing(string content)
+    {
+        using TempDirectory dir = new();
+        string dump = Path.Combine(dir.Path, "w3wp.dmp");
+        File.WriteAllText(dump, "not a real dump");
+        Workspace workspace = Workspace.For(dump);
+        workspace.SaveDiagnosis(Diagnosis("both"), BothLoaded);
+        workspace.SaveSnapshot(Snapshot(), BothLoaded);
+
+        File.WriteAllText(workspace.PathOf("diagnosis.json"), content);
+        File.WriteAllText(workspace.PathOf("snapshot.json"), content);
+        Assert.Null(workspace.TryLoadDiagnosis(BothLoaded));
+        Assert.False(workspace.HasSnapshotFor(BothLoaded));
+    }
+
+    [Fact]
+    public void Cache_files_another_program_holds_are_treated_as_missing()
+    {
+        using TempDirectory dir = new();
+        string dump = Path.Combine(dir.Path, "w3wp.dmp");
+        File.WriteAllText(dump, "not a real dump");
+        Workspace workspace = Workspace.For(dump);
+        workspace.SaveDiagnosis(Diagnosis("both"), BothLoaded);
+        workspace.SaveSnapshot(Snapshot(), BothLoaded);
+
+        using FileStream diagnosis = File.Open(workspace.PathOf("diagnosis.json"), FileMode.Open, FileAccess.Read, FileShare.None);
+        using FileStream snapshot = File.Open(workspace.PathOf("snapshot.json"), FileMode.Open, FileAccess.Read, FileShare.None);
+        Assert.Null(workspace.TryLoadDiagnosis(BothLoaded));
+        Assert.False(workspace.HasSnapshotFor(BothLoaded));
+    }
+
     [Fact]
     public void A_snapshot_is_tied_to_the_runtime_identity_it_was_built_from()
     {
