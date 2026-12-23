@@ -92,8 +92,8 @@ public sealed partial class HostRpcServer : IAsyncDisposable
 
         if (message is { IsNotification: true, Method: RpcConnection.CancelMethod })
         {
-            var cancel = ContractJson.FromElement<CancelParams>(message.Params);
-            if (cancel is not null && _inflight.TryGetValue(cancel.Id, out var cts))
+            CancelParams? cancel = ContractJson.FromElement<CancelParams>(message.Params);
+            if (cancel is not null && _inflight.TryGetValue(cancel.Id, out CancellationTokenSource? cts))
             {
                 cts.Cancel();
             }
@@ -106,13 +106,13 @@ public sealed partial class HostRpcServer : IAsyncDisposable
             return;
         }
 
-        var id = message.Id!;
-        using var requestCts = new CancellationTokenSource();
+        string id = message.Id!;
+        using CancellationTokenSource requestCts = new();
         _inflight[id] = requestCts;
         RpcMessage response;
         try
         {
-            var result = await DispatchAsync(message.Method!, message.Params, attachedFiles ?? [], requestCts.Token).ConfigureAwait(false);
+            JsonElement? result = await DispatchAsync(message.Method!, message.Params, attachedFiles ?? [], requestCts.Token).ConfigureAwait(false);
             response = RpcMessage.Success(id, result ?? RpcConnection.NullElement);
         }
         catch (RpcException ex)
@@ -146,12 +146,12 @@ public sealed partial class HostRpcServer : IAsyncDisposable
 
     private async Task<JsonElement?> DispatchAsync(string method, JsonElement? @params, IReadOnlyList<string> attachedFiles, CancellationToken ct)
     {
-        var info = RpcCatalog.Find(method)
+        RpcMethodInfo info = RpcCatalog.Find(method)
             ?? throw new RpcException(new RpcError(RpcError.MethodNotFound, $"Unknown method '{method}'."));
 
         if (info.Target == RpcTarget.Worker)
         {
-            var dump = _dump ?? throw new RpcException(new RpcError(RpcError.NoDumpOpen, "No dump is open."));
+            DumpSession dump = _dump ?? throw new RpcException(new RpcError(RpcError.NoDumpOpen, "No dump is open."));
             if (dump.Worker.HasExited)
             {
                 throw WorkerGone();
@@ -176,7 +176,7 @@ public sealed partial class HostRpcServer : IAsyncDisposable
         switch (method)
         {
             case "app.info":
-                var sessionAssembly = typeof(HostRpcServer).Assembly.Location;
+                string sessionAssembly = typeof(HostRpcServer).Assembly.Location;
                 await DebugAsync("build", $"Session DLL: {sessionAssembly}; modified {File.GetLastWriteTimeUtc(sessionAssembly):O}").ConfigureAwait(false);
                 return ContractJson.ToElement(new AppInfo(
                     typeof(HostRpcServer).Assembly.GetName().Version?.ToString(3) ?? "0.0.0",
@@ -193,7 +193,7 @@ public sealed partial class HostRpcServer : IAsyncDisposable
 
             case "settings.set":
                 {
-                    var saved = await _settings.UpdateAsync(Params<SettingsPatch>(@params)).ConfigureAwait(false);
+                    AppSettings saved = await _settings.UpdateAsync(Params<SettingsPatch>(@params)).ConfigureAwait(false);
                     SettingsChanged?.Invoke(saved);
                     return ContractJson.ToElement(saved);
                 }
@@ -201,8 +201,8 @@ public sealed partial class HostRpcServer : IAsyncDisposable
             case "shell.openExternal":
                 {
                     // Only web pages: the page can't be used to start programs or open files.
-                    var url = Params<UrlParams>(@params).Url;
-                    if (!Uri.TryCreate(url, UriKind.Absolute, out var target) || target.Scheme != Uri.UriSchemeHttps)
+                    string url = Params<UrlParams>(@params).Url;
+                    if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? target) || target.Scheme != Uri.UriSchemeHttps)
                     {
                         throw new RpcException(new RpcError(RpcError.InvalidParams, "Only https links can be opened."));
                     }
@@ -224,8 +224,8 @@ public sealed partial class HostRpcServer : IAsyncDisposable
 
             case "dump.open":
                 {
-                    var p = Params<OpenDumpParams>(@params);
-                    var path = string.IsNullOrEmpty(p.Path) && attachedFiles.Count > 0 ? attachedFiles[0] : p.Path;
+                    OpenDumpParams p = Params<OpenDumpParams>(@params);
+                    string path = string.IsNullOrEmpty(p.Path) && attachedFiles.Count > 0 ? attachedFiles[0] : p.Path;
                     return ContractJson.ToElement(await OpenDumpAsync(path, ct).ConfigureAwait(false));
                 }
 
@@ -260,9 +260,9 @@ public sealed partial class HostRpcServer : IAsyncDisposable
 
             case "report.save":
                 {
-                    var p = Params<SaveReportParams>(@params);
-                    var extension = p.Format == ReportFormat.Html ? ".html" : ".md";
-                    var path = await _platform.PickSaveFileAsync(Path.ChangeExtension(p.FileName, extension), extension).ConfigureAwait(false);
+                    SaveReportParams p = Params<SaveReportParams>(@params);
+                    string extension = p.Format == ReportFormat.Html ? ".html" : ".md";
+                    string? path = await _platform.PickSaveFileAsync(Path.ChangeExtension(p.FileName, extension), extension).ConfigureAwait(false);
                     if (path is not null)
                     {
                         await File.WriteAllTextAsync(path, p.Content, ct).ConfigureAwait(false);
@@ -283,13 +283,13 @@ public sealed partial class HostRpcServer : IAsyncDisposable
 
             case "analysis.restart":
                 {
-                    var dump = _dump ?? throw new RpcException(new RpcError(RpcError.NoDumpOpen, "No dump is open."));
+                    DumpSession dump = _dump ?? throw new RpcException(new RpcError(RpcError.NoDumpOpen, "No dump is open."));
                     if (dump.Worker.HasExited)
                     {
                         throw WorkerGone();
                     }
 
-                    var p = ContractJson.FromElement<AnalysisRestartParams>(@params) ?? new AnalysisRestartParams();
+                    AnalysisRestartParams p = ContractJson.FromElement<AnalysisRestartParams>(@params) ?? new AnalysisRestartParams();
                     if (dump.AnalysisTask is { IsCompleted: false } running)
                     {
                         // A cancelled run takes a moment to unwind in the worker; wait so one click is enough.
@@ -310,7 +310,7 @@ public sealed partial class HostRpcServer : IAsyncDisposable
 
             case "symbols.set":
                 {
-                    var saved = await _symbols.SaveAsync(Params<SymbolSettings>(@params)).ConfigureAwait(false);
+                    SymbolSettings saved = await _symbols.SaveAsync(Params<SymbolSettings>(@params)).ConfigureAwait(false);
                     if (_dump is { } dump)
                     {
                         try
@@ -349,11 +349,11 @@ public sealed partial class HostRpcServer : IAsyncDisposable
     /// <summary>The short commit stamped into the informational version ("2.0.0+&lt;sha&gt;"), if any.</summary>
     private static string? BuildCommit()
     {
-        var info = typeof(HostRpcServer).Assembly
+        string? info = typeof(HostRpcServer).Assembly
             .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
             .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
             .FirstOrDefault()?.InformationalVersion;
-        var plus = info?.IndexOf('+') ?? -1;
+        int plus = info?.IndexOf('+') ?? -1;
         return plus < 0 ? null : info![(plus + 1)..][..Math.Min(7, info.Length - plus - 1)];
     }
 
@@ -379,7 +379,7 @@ public sealed partial class HostRpcServer : IAsyncDisposable
         {
             await CloseDumpCoreAsync().ConfigureAwait(false);
 
-            var dump = await DumpSession.OpenAsync(path, new DumpSessionHooks(
+            DumpSession dump = await DumpSession.OpenAsync(path, new DumpSessionHooks(
                 Notify: (method, payload) => SendAsync(RpcMessage.Notification(method, payload)),
                 RequestDacDownload: _platform.RequestDacDownloadAsync,
                 AnalysisCompleted: (workspace, diagnosis) => _recents.UpdateVerdict(workspace.DumpPath, diagnosis),
@@ -435,7 +435,7 @@ public sealed partial class HostRpcServer : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        foreach (var cts in _inflight.Values)
+        foreach (CancellationTokenSource cts in _inflight.Values)
         {
             cts.Cancel();
         }

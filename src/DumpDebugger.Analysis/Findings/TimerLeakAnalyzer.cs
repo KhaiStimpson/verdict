@@ -1,5 +1,7 @@
 using DumpDebugger.Analysis.Frames;
+using DumpDebugger.Analysis.Heap;
 using DumpDebugger.Core.Contracts;
+using Microsoft.Diagnostics.Runtime;
 using static DumpDebugger.Analysis.Findings.Text;
 
 namespace DumpDebugger.Analysis.Findings;
@@ -20,34 +22,34 @@ public sealed class TimerLeakAnalyzer : IFindingAnalyzer
             yield break;
         }
 
-        var index = explorer.Index;
-        var timerType = index.Types.FindIndex(t => t.Name == "System.Threading.TimerQueueTimer");
+        HeapIndex index = explorer.Index;
+        int timerType = index.Types.FindIndex(t => t.Name == "System.Threading.TimerQueueTimer");
         if (timerType < 0)
         {
             yield break;
         }
 
-        var byCallback = new Dictionary<string, (int Count, ulong Sample, long DueMs, bool FirstInQueue)>();
-        var appCallbacks = new HashSet<string>();
-        var total = 0;
-        for (var i = 0; i < index.Count; i++)
+        Dictionary<string, (int Count, ulong Sample, long DueMs, bool FirstInQueue)> byCallback = new();
+        HashSet<string> appCallbacks = new();
+        int total = 0;
+        for (int i = 0; i < index.Count; i++)
         {
             if (index.TypeIds[i] != timerType)
             {
                 continue;
             }
 
-            var timer = context.Runtime.Heap.GetObject(index.Addresses[i]);
-            if (!index.IsLive(i) || (timer.TryReadField<bool>("_canceled", out var canceled) && canceled))
+            ClrObject timer = context.Runtime.Heap.GetObject(index.Addresses[i]);
+            if (!index.IsLive(i) || (timer.TryReadField<bool>("_canceled", out bool canceled) && canceled))
             {
                 continue;
             }
 
             total++;
-            var callback = "?";
-            if (timer.TryReadObjectField("_timerCallback", out var cb) && cb.IsDelegate)
+            string callback = "?";
+            if (timer.TryReadObjectField("_timerCallback", out ClrObject cb) && cb.IsDelegate)
             {
-                var method = cb.AsDelegate().GetDelegateTarget()?.Method;
+                ClrMethod? method = cb.AsDelegate().GetDelegateTarget()?.Method;
                 if (method is not null)
                 {
                     callback = FrameClassifier.DisplayName(method);
@@ -58,12 +60,12 @@ public sealed class TimerLeakAnalyzer : IFindingAnalyzer
                 }
             }
 
-            var due = timer.TryReadField<uint>("_dueTime", out var d) ? d : 0;
+            uint due = timer.TryReadField<uint>("_dueTime", out uint d) ? d : 0;
 
             // The runtime's queue points straight at the first timer in its list, which hides what the
             // app keeps it in; any other timer's shortest root path goes through the owner.
-            var first = timer.TryReadObjectField("_prev", out var previous) && previous.IsNull;
-            var current = byCallback.GetValueOrDefault(callback, (0, timer.Address, due, first));
+            bool first = timer.TryReadObjectField("_prev", out ClrObject previous) && previous.IsNull;
+            (int Count, ulong Sample, long DueMs, bool FirstInQueue) current = byCallback.GetValueOrDefault(callback, (0, timer.Address, due, first));
             byCallback[callback] = current.FirstInQueue && !first
                 ? (current.Count + 1, timer.Address, due, false)
                 : current with { Count = current.Count + 1 };
@@ -74,12 +76,12 @@ public sealed class TimerLeakAnalyzer : IFindingAnalyzer
             yield break;
         }
 
-        var top = byCallback.OrderByDescending(kv => kv.Value.Count).First();
+        KeyValuePair<string, (int Count, ulong Sample, long DueMs, bool FirstInQueue)> top = byCallback.OrderByDescending(kv => kv.Value.Count).First();
 
         // Framework callbacks are timeouts and delays the runtime arms for work in flight
         // (CancelAfter, Task.Delay, WaitAsync, HttpClient's timeout): they scale with load and go
         // away when the work does. Only the app's own timers can pile up.
-        var appOwned = appCallbacks.Contains(top.Key);
+        bool appOwned = appCallbacks.Contains(top.Key);
         if (!appOwned && byCallback.Where(kv => appCallbacks.Contains(kv.Key)).Sum(kv => kv.Value.Count) < MinTimers)
         {
             yield break;
@@ -90,8 +92,8 @@ public sealed class TimerLeakAnalyzer : IFindingAnalyzer
             top = byCallback.Where(kv => appCallbacks.Contains(kv.Key)).OrderByDescending(kv => kv.Value.Count).First();
         }
 
-        var holder = explorer.FindRoots(new RootsQuery(top.Value.Sample, RootPathMode.Shortest), CancellationToken.None).Paths.FirstOrDefault();
-        var owner = holder?.Steps.Select(s => s.TypeName).FirstOrDefault(n => FrameClassifier.IsAppType(n, null) && !n.Contains("<>c", StringComparison.Ordinal));
+        RootPath? holder = explorer.FindRoots(new RootsQuery(top.Value.Sample, RootPathMode.Shortest), CancellationToken.None).Paths.FirstOrDefault();
+        string? owner = holder?.Steps.Select(s => s.TypeName).FirstOrDefault(n => FrameClassifier.IsAppType(n, null) && !n.Contains("<>c", StringComparison.Ordinal));
         yield return new AnalyzerResult(new Finding(
             "timers.leak", Name, Severity.Warning, Confidence.High,
             $"{Count(top.Value.Count)} timers waiting to call {Code(top.Key)}" + (owner is null ? "" : $", kept by {Code(FrameClassifier.ShortTypeName(owner))}"),

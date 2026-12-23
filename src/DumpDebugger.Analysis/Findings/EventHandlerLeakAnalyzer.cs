@@ -28,16 +28,16 @@ public sealed class EventHandlerLeakAnalyzer : IFindingAnalyzer
             yield break;
         }
 
-        var index = explorer.Index;
-        var isDelegate = index.Types.Select(IsDelegateType).ToArray();
+        HeapIndex index = explorer.Index;
+        bool[] isDelegate = index.Types.Select(IsDelegateType).ToArray();
         if (!isDelegate.Any(d => d))
         {
             yield break;
         }
 
-        var clr = context.Runtime.Heap;
-        var events = new List<(ulong Address, int Handlers, ClrObject List)>();
-        for (var i = 0; i < index.Count; i++)
+        ClrHeap clr = context.Runtime.Heap;
+        List<(ulong Address, int Handlers, ClrObject List)> events = new();
+        for (int i = 0; i < index.Count; i++)
         {
             // Every += builds a new delegate; the ones it replaced are garbage sharing the same subscribers.
             if (!isDelegate[index.TypeIds[i]] || !index.IsLive(i))
@@ -47,9 +47,9 @@ public sealed class EventHandlerLeakAnalyzer : IFindingAnalyzer
 
             // _invocationCount means other things on single-target delegates (it can hold a
             // pointer), so only trust it next to an invocation list at least that long.
-            var obj = clr.GetObject(index.Addresses[i], index.Types[index.TypeIds[i]]);
-            if (!obj.TryReadField<nint>("_invocationCount", out var count) || count < MinHandlers || count > int.MaxValue
-                || !obj.TryReadObjectField("_invocationList", out var list) || !list.IsValid || !list.IsArray || list.AsArray().Length < count)
+            ClrObject obj = clr.GetObject(index.Addresses[i], index.Types[index.TypeIds[i]]);
+            if (!obj.TryReadField<nint>("_invocationCount", out nint count) || count < MinHandlers || count > int.MaxValue
+                || !obj.TryReadObjectField("_invocationList", out ClrObject list) || !list.IsValid || !list.IsArray || list.AsArray().Length < count)
             {
                 continue;
             }
@@ -57,15 +57,15 @@ public sealed class EventHandlerLeakAnalyzer : IFindingAnalyzer
             events.Add((obj.Address, (int)count, list));
         }
 
-        foreach (var (address, handlers, list) in events.GroupBy(e => e.List.Address).Select(g => g.First()).OrderByDescending(e => e.Handlers).Take(3))
+        foreach ((ulong address, int handlers, ClrObject list) in events.GroupBy(e => e.List.Address).Select(g => g.First()).OrderByDescending(e => e.Handlers).Take(3))
         {
-            var methods = new Dictionary<string, int>();
-            var targetTypes = new Dictionary<string, int>();
+            Dictionary<string, int> methods = new();
+            Dictionary<string, int> targetTypes = new();
             ulong sampleTarget = 0;
-            var array = list.AsArray();
-            for (var i = 0; i < Math.Min(handlers, SampledHandlers); i++)
+            ClrArray array = list.AsArray();
+            for (int i = 0; i < Math.Min(handlers, SampledHandlers); i++)
             {
-                var handler = array.GetObjectValue(i);
+                ClrObject handler = array.GetObjectValue(i);
                 if (!handler.IsValid || !handler.IsDelegate)
                 {
                     continue;
@@ -73,11 +73,11 @@ public sealed class EventHandlerLeakAnalyzer : IFindingAnalyzer
 
                 if (handler.AsDelegate().GetDelegateTarget()?.Method is { } method)
                 {
-                    var name = FrameClassifier.DisplayName(method);
+                    string name = FrameClassifier.DisplayName(method);
                     methods[name] = methods.GetValueOrDefault(name) + 1;
                 }
 
-                if (handler.TryReadObjectField("_target", out var target) && target.IsValid && target.Type?.Name is { } typeName && !target.IsDelegate)
+                if (handler.TryReadObjectField("_target", out ClrObject target) && target.IsValid && target.Type?.Name is { } typeName && !target.IsDelegate)
                 {
                     targetTypes[typeName] = targetTypes.GetValueOrDefault(typeName) + 1;
                     if (sampleTarget == 0)
@@ -87,12 +87,12 @@ public sealed class EventHandlerLeakAnalyzer : IFindingAnalyzer
                 }
             }
 
-            var topMethod = methods.OrderByDescending(kv => kv.Value).Select(kv => kv.Key).FirstOrDefault();
-            var topTarget = targetTypes.OrderByDescending(kv => kv.Value).Select(kv => kv.Key).FirstOrDefault();
-            var owner = HeapOwner.FieldHolding(explorer, address);
-            var what = owner is null ? "one event" : Code(owner);
-            var severity = handlers >= WarnHandlers ? Severity.Warning : Severity.Info;
-            var evidence = new List<EntityRef> { EntityUri.ObjectRef(address, owner ?? "event delegate", $"{Count(handlers)} handlers") };
+            string? topMethod = methods.OrderByDescending(kv => kv.Value).Select(kv => kv.Key).FirstOrDefault();
+            string? topTarget = targetTypes.OrderByDescending(kv => kv.Value).Select(kv => kv.Key).FirstOrDefault();
+            string? owner = HeapOwner.FieldHolding(explorer, address);
+            string what = owner is null ? "one event" : Code(owner);
+            Severity severity = handlers >= WarnHandlers ? Severity.Warning : Severity.Info;
+            List<EntityRef> evidence = new() { EntityUri.ObjectRef(address, owner ?? "event delegate", $"{Count(handlers)} handlers") };
             if (sampleTarget != 0 && topTarget is not null)
             {
                 evidence.Add(EntityUri.ObjectRef(sampleTarget, FrameClassifier.ShortTypeName(topTarget), "one of the subscribers"));
@@ -119,7 +119,7 @@ public sealed class EventHandlerLeakAnalyzer : IFindingAnalyzer
 
     private static bool IsDelegateType(ClrType type)
     {
-        for (var t = type.BaseType; t is not null; t = t.BaseType)
+        for (ClrType? t = type.BaseType; t is not null; t = t.BaseType)
         {
             if (t.Name == "System.MulticastDelegate")
             {

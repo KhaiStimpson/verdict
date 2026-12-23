@@ -78,7 +78,7 @@ public sealed class DumpSession : IAsyncDisposable
         await Send(hooks, "dump.progress", new ProgressNotification("Starting worker", 0.02, path)).ConfigureAwait(false);
 
         DumpSession? session = null;
-        var worker = await WorkerSession.StartAsync(path, (method, payload) => session?.RelayWorkerNotification(method, payload), ct).ConfigureAwait(false);
+        WorkerSession worker = await WorkerSession.StartAsync(path, (method, payload) => session?.RelayWorkerNotification(method, payload), ct).ConfigureAwait(false);
         session = new DumpSession(worker, hooks);
         try
         {
@@ -94,17 +94,20 @@ public sealed class DumpSession : IAsyncDisposable
 
     private async Task OpenCoreAsync(string path, CancellationToken ct)
     {
-        var arch = Worker.Architecture.ToString();
+        string arch = Worker.Architecture.ToString();
         await DebugAsync("worker started", $"{Worker.Architecture}; pid {Worker.ProcessId}; {WorkerLauncher.FindWorkerExecutable(Worker.Architecture)}").ConfigureAwait(false);
         await NotifyAsync("worker.status", new WorkerStatus(WorkerState.Starting, arch, Worker.ProcessId, null)).ConfigureAwait(false);
 
-        var symbols = _hooks.Symbols?.Invoke() ?? new SymbolSettingsStore().Load();
+        SymbolSettings symbols = _hooks.Symbols?.Invoke() ?? new SymbolSettingsStore().Load();
         Metadata = await DacConsent.OpenAsync(
             async (online, token) =>
             {
                 await DebugAsync("runtime lookup", online ? "Online retry (consent granted)" : "Offline lookup").ConfigureAwait(false);
                 if (online)
+                {
                     await NotifyAsync("dump.progress", new ProgressNotification("Downloading matching DACs", 0.12, "Contacting the Microsoft symbol server…")).ConfigureAwait(false);
+                }
+
                 return await Worker.OpenDumpAsync(path, token, online, symbols).ConfigureAwait(false);
             },
             async (metadata, token) =>
@@ -115,7 +118,7 @@ public sealed class DumpSession : IAsyncDisposable
                 }
 
                 await DebugAsync("consent", "Waiting for a decision on downloading DACs").ConfigureAwait(false);
-                var allowed = await _hooks.RequestDacDownload(metadata, token).ConfigureAwait(false);
+                bool allowed = await _hooks.RequestDacDownload(metadata, token).ConfigureAwait(false);
                 await DebugAsync("consent", allowed ? "Download approved" : "Staying offline").ConfigureAwait(false);
                 return allowed;
             }, ct).ConfigureAwait(false);
@@ -123,7 +126,7 @@ public sealed class DumpSession : IAsyncDisposable
 
         Workspace = Workspace.For(path);
         RuntimeIdentity = Metadata.RuntimeIdentity();
-        var cached = Workspace.TryLoadDiagnosis(RuntimeIdentity);
+        Diagnosis? cached = Workspace.TryLoadDiagnosis(RuntimeIdentity);
         if (cached is not null)
         {
             await DebugAsync("analysis", $"Restoring cached diagnosis for {RuntimeIdentity}").ConfigureAwait(false);
@@ -147,13 +150,13 @@ public sealed class DumpSession : IAsyncDisposable
     private void StartAnalysis()
     {
         _analysisCts = new CancellationTokenSource();
-        var ct = _analysisCts.Token;
+        CancellationToken ct = _analysisCts.Token;
         Latest = null;
         AnalysisTask = Task.Run(async () =>
         {
             try
             {
-                var final = await Connection.CallAsync<Diagnosis>("analysis.run", new AnalysisRunParams(), ct).ConfigureAwait(false);
+                Diagnosis? final = await Connection.CallAsync<Diagnosis>("analysis.run", new AnalysisRunParams(), ct).ConfigureAwait(false);
                 if (final is not null)
                 {
                     Latest = final;
@@ -235,7 +238,7 @@ public sealed class DumpSession : IAsyncDisposable
             return;
         }
 
-        var build = BuildSnapshotOnceAsync(diagnosis);
+        Task<HeapSnapshot> build = BuildSnapshotOnceAsync(diagnosis);
         SnapshotTask = Task.Run(async () =>
         {
             try
@@ -269,7 +272,7 @@ public sealed class DumpSession : IAsyncDisposable
             try
             {
                 await DebugAsync("snapshot", "Capturing the compare snapshot").ConfigureAwait(false);
-                var snapshot = await Connection.CallAsync<HeapSnapshot>("snapshot.build", new SnapshotParams(diagnosis)).ConfigureAwait(false)
+                HeapSnapshot snapshot = await Connection.CallAsync<HeapSnapshot>("snapshot.build", new SnapshotParams(diagnosis)).ConfigureAwait(false)
                     ?? throw new IOException("Worker returned no snapshot.");
                 try
                 {
@@ -311,7 +314,7 @@ public sealed class DumpSession : IAsyncDisposable
             return built;
         }
 
-        var diagnosis = Latest ?? throw new RpcException(new RpcError(RpcError.InternalError, "The open dump hasn't been analyzed yet."));
+        Diagnosis diagnosis = Latest ?? throw new RpcException(new RpcError(RpcError.InternalError, "The open dump hasn't been analyzed yet."));
         if (!diagnosis.Complete)
         {
             // Saved now, it would stand for the whole dump in every later compare.

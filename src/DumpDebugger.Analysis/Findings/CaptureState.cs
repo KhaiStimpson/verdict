@@ -47,8 +47,8 @@ public sealed record CaptureState(
     {
         get
         {
-            var parts = new List<string>();
-            var requests = Math.Max(RequestsOnThreads, RequestsInFlight ?? 0);
+            List<string> parts = new();
+            int requests = Math.Max(RequestsOnThreads, RequestsInFlight ?? 0);
             if (RequestsInFlight is { } heap && heap > RequestsOnThreads)
             {
                 parts.Add($"{Plural(requests, "request")} in flight ({RequestsOnThreads} on threads, {heap - RequestsOnThreads} awaiting I/O"
@@ -80,16 +80,16 @@ public sealed record CaptureState(
 
     public static CaptureState Build(AnalysisContext context, IReadOnlyList<AnalyzerResult> results)
     {
-        var threads = context.Threads;
-        var onThreads = threads.Count(t => t.Request is not null);
-        var workers = threads.Where(t => t.Role is ThreadRole.PoolWorker or ThreadRole.Request).ToList();
-        var busy = workers.Count(t => t.State != ThreadState.Idle);
-        var census = context.InFlight;
-        var queued = context.Pool?.QueuedWorkItems;
-        var isServer = census?.IsServer == true || onThreads > 0;
+        IReadOnlyList<ThreadRecord> threads = context.Threads;
+        int onThreads = threads.Count(t => t.Request is not null);
+        List<ThreadRecord> workers = threads.Where(t => t.Role is ThreadRole.PoolWorker or ThreadRole.Request).ToList();
+        int busy = workers.Count(t => t.State != ThreadState.Idle);
+        InFlightCensus? census = context.InFlight;
+        int? queued = context.Pool?.QueuedWorkItems;
+        bool isServer = census?.IsServer == true || onThreads > 0;
 
         CaptureActivity activity;
-        var confidence = Confidence.High;
+        Confidence confidence = Confidence.High;
         if (context.Metadata.IsCrashDump || results.Any(r => r.Finding.Symptoms.Contains(Symptom.Crash) && r.Finding.Severity == Severity.Critical))
         {
             activity = CaptureActivity.Crashing;

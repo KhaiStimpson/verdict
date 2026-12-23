@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using DumpDebugger.Analysis.Findings;
 using DumpDebugger.Core.Contracts;
 
 namespace DumpDebugger.Tests;
@@ -58,26 +59,26 @@ public class AnalyzerPackTests
     [MemberData(nameof(Scenarios))]
     public async Task Scenario_leads_with_its_analyzer_and_matches_golden(string scenario, string analyzer, Severity severity)
     {
-        var (d, groups) = await Golden.AnalyzeAsync(scenario);
+        (Diagnosis d, ThreadGroupsResult groups) = await Golden.AnalyzeAsync(scenario);
 
-        var top = d.Findings[0];
+        Finding top = d.Findings[0];
         Assert.Equal(analyzer, top.Analyzer);
         Assert.Equal(severity, top.Severity);
         Assert.Equal(top.Id, d.Verdict.FindingId);
         Assert.NotEmpty(top.NextSteps);
         Assert.NotEmpty(top.Evidence);
 
-        var rendered = Golden.Render(d, groups, f => Subjects[scenario].Contains(f.Analyzer));
+        string rendered = Golden.Render(d, groups, f => Subjects[scenario].Contains(f.Analyzer));
         Golden.Assert(scenario, scenario == "hotcpu" ? Golden.AnyNumberOfImportThreads(rendered) : rendered);
     }
 
     [Fact]
     public async Task Thread_pool_queue_is_read_from_the_heap()
     {
-        var (d, _) = await Golden.AnalyzeAsync("threadpool");
-        var vital = d.Vitals.Single(v => v.Key == "threadPool");
+        (Diagnosis d, _) = await Golden.AnalyzeAsync("threadpool");
+        Vital vital = d.Vitals.Single(v => v.Key == "threadPool");
         Assert.Equal("24/24", vital.Value);
-        var queued = int.Parse(Regex.Match(vital.Detail, @"([\d,]+) queued").Groups[1].Value.Replace(",", ""));
+        int queued = int.Parse(Regex.Match(vital.Detail, @"([\d,]+) queued").Groups[1].Value.Replace(",", ""));
         Assert.True(queued >= 200, $"Expected at least the 200 work items the scenario queues, read {queued}.");
     }
 
@@ -90,7 +91,7 @@ public class AnalyzerPackTests
     [InlineData("after-burst")]
     public async Task Healthy_scenarios_raise_nothing_above_info(string scenario)
     {
-        var (d, groups) = await Golden.AnalyzeAsync(scenario);
+        (Diagnosis d, ThreadGroupsResult groups) = await Golden.AnalyzeAsync(scenario);
         Assert.DoesNotContain(d.Findings, f => f.Severity >= Severity.Warning);
         Assert.True(d.Verdict.Severity <= Severity.Info, $"Verdict was {d.Verdict.Severity}: {d.Verdict.Headline}");
         // The last digit of what is still referenced differs from capture to capture.
@@ -101,8 +102,8 @@ public class AnalyzerPackTests
     [Fact]
     public async Task Leaked_connections_are_still_leaks_after_the_gc_takes_them()
     {
-        var (d, _) = await Golden.AnalyzeAsync("connpool-collected");
-        var finding = d.Findings.Single(f => f.Analyzer == "connection-pool");
+        (Diagnosis d, _) = await Golden.AnalyzeAsync("connpool-collected");
+        Finding finding = d.Findings.Single(f => f.Analyzer == "connection-pool");
         Assert.Contains("6 leaked", finding.Why);
         Assert.DoesNotContain("no owner", finding.Why);
         Assert.Contains(finding.NextSteps, s => s.StartsWith("6 connections were opened and never closed", StringComparison.Ordinal));
@@ -112,8 +113,8 @@ public class AnalyzerPackTests
     public async Task Busy_async_server_is_not_reported_idle()
     {
         // 200 requests await a downstream call that never answers: no thread shows them, the heap does.
-        var (d, _) = await Golden.AnalyzeAsync("httpclient");
-        Assert.True(Golden.Captures.TryGetValue(d, out var capture));
+        (Diagnosis d, _) = await Golden.AnalyzeAsync("httpclient");
+        Assert.True(Golden.Captures.TryGetValue(d, out CaptureState? capture));
         Assert.Equal(DumpDebugger.Analysis.Findings.CaptureActivity.Busy, capture.Activity);
         Assert.True(capture.RequestsInFlight >= 200, $"Expected the 200 suspended requests, read {capture.RequestsInFlight}.");
         Assert.True(capture.OutboundHttp >= 200, $"Expected the 200 outbound calls, read {capture.OutboundHttp}.");
@@ -123,8 +124,8 @@ public class AnalyzerPackTests
     [Fact]
     public async Task Hot_threads_finds_most_of_the_four_import_threads()
     {
-        var (d, _) = await Golden.AnalyzeAsync("hotcpu");
-        var regex = Assert.Single(d.Findings, f => f.Id.StartsWith("cpu.regex."));
+        (Diagnosis d, _) = await Golden.AnalyzeAsync("hotcpu");
+        Finding regex = Assert.Single(d.Findings, f => f.Id.StartsWith("cpu.regex."));
         Assert.InRange(regex.Evidence.Count(e => e.Kind == EntityKind.Thread), 2, 4);
     }
 
@@ -134,9 +135,9 @@ public class AnalyzerPackTests
     [InlineData(5)]
     public void Recursion_is_found_as_the_shortest_repeating_run_of_frames(int period)
     {
-        var top = new[] { "[HelperMethodFrame]", "String.Concat" };
-        var cycle = Enumerable.Range(0, period).Select(i => $"Tree.Visit{i}").ToArray();
-        var frames = top.Concat(Enumerable.Range(0, 120).Select(i => cycle[i % period])).Append("Program.Main").ToList();
+        string[] top = new[] { "[HelperMethodFrame]", "String.Concat" };
+        string[] cycle = Enumerable.Range(0, period).Select(i => $"Tree.Visit{i}").ToArray();
+        List<string> frames = top.Concat(Enumerable.Range(0, 120).Select(i => cycle[i % period])).Append("Program.Main").ToList();
 
         Assert.Equal((2, period), DumpDebugger.Analysis.Findings.CrashCauseAnalyzer.FindRecursion(frames));
     }
@@ -144,7 +145,7 @@ public class AnalyzerPackTests
     [Fact]
     public void An_ordinary_stack_is_not_recursion()
     {
-        var frames = Enumerable.Range(0, 60).Select(i => $"Pipeline.Step{i}").ToList();
+        List<string> frames = Enumerable.Range(0, 60).Select(i => $"Pipeline.Step{i}").ToList();
         Assert.Null(DumpDebugger.Analysis.Findings.CrashCauseAnalyzer.FindRecursion(frames));
         Assert.Null(DumpDebugger.Analysis.Findings.CrashCauseAnalyzer.FindRecursion(["A.Run", "A.Run", "A.Run", "Program.Main"]));
     }

@@ -13,17 +13,17 @@ public static class DacCache
     /// <summary>%LOCALAPPDATA%\Sagaro\Verdict\DacCache, or under SAGARO_VERDICT_DATA_ROOT when a test sets it.</summary>
     public static string GetCacheDirectory()
     {
-        var root = Environment.GetEnvironmentVariable("SAGARO_VERDICT_DATA_ROOT") is { Length: > 0 } overridden
+        string root = Environment.GetEnvironmentVariable("SAGARO_VERDICT_DATA_ROOT") is { Length: > 0 } overridden
             ? overridden
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Sagaro", "Verdict");
-        var path = Path.Combine(root, "DacCache");
+        string path = Path.Combine(root, "DacCache");
         Directory.CreateDirectory(path);
         return path;
     }
 
     public static string KeyPath(string cacheDirectory, string fileName, int timestamp, int imageSize)
     {
-        var name = Path.GetFileName(fileName).ToLowerInvariant();
+        string name = Path.GetFileName(fileName).ToLowerInvariant();
         return Path.Combine(cacheDirectory, name, $"{unchecked((uint)timestamp):x8}{unchecked((uint)imageSize):x}", name);
     }
 
@@ -34,7 +34,7 @@ public static class DacCache
     /// </summary>
     public static string? TryGet(string cacheDirectory, string fileName, int timestamp, int imageSize, bool keyIsOwnIdentity, Architecture architecture)
     {
-        var path = KeyPath(cacheDirectory, fileName, timestamp, imageSize);
+        string path = KeyPath(cacheDirectory, fileName, timestamp, imageSize);
         return File.Exists(path) && DacImage.IsUsable(path, architecture, keyIsOwnIdentity ? (timestamp, imageSize) : null) ? path : null;
     }
 }
@@ -51,9 +51,9 @@ public static class DacImage
     {
         try
         {
-            using var stream = File.OpenRead(path);
-            using var pe = new PEReader(stream);
-            var headers = pe.PEHeaders;
+            using FileStream stream = File.OpenRead(path);
+            using PEReader pe = new(stream);
+            PEHeaders headers = pe.PEHeaders;
             if (headers.PEHeader is null || !headers.IsDll || headers.CoffHeader.Machine != MachineFor(architecture))
             {
                 return false;
@@ -65,7 +65,7 @@ public static class DacImage
             }
 
             // A truncated download still has intact headers: every section's raw data must be present.
-            var end = headers.SectionHeaders.Select(s => (long)s.PointerToRawData + s.SizeOfRawData).DefaultIfEmpty(0).Max();
+            long end = headers.SectionHeaders.Select(s => (long)s.PointerToRawData + s.SizeOfRawData).DefaultIfEmpty(0).Max();
             return end <= stream.Length;
         }
         catch (Exception ex) when (ex is IOException or BadImageFormatException or UnauthorizedAccessException)

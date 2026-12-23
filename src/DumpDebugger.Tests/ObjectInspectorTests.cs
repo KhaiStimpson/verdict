@@ -1,5 +1,7 @@
 using DumpDebugger.Analysis;
 using DumpDebugger.Analysis.Heap;
+using DumpDebugger.Analysis.Locks;
+using DumpDebugger.Analysis.Threads;
 using DumpDebugger.Core.Contracts;
 
 namespace DumpDebugger.Tests;
@@ -9,7 +11,7 @@ public class ObjectInspectorTests
 {
     private static async Task WithExplorerAsync(Action<ObjectExplorer> test)
     {
-        using var index = await DumpIndex.OpenAsync(await FixtureDumps.GetAsync("inspector"));
+        using DumpIndex index = await DumpIndex.OpenAsync(await FixtureDumps.GetAsync("inspector"));
         test(await index.EnsureExplorerAsync(null, CancellationToken.None));
     }
 
@@ -22,8 +24,8 @@ public class ObjectInspectorTests
     [Fact]
     public async Task A_hole_in_the_heap_does_not_hide_the_objects_after_it()
     {
-        using var index = await DumpIndex.OpenAsync(await FixtureDumps.GetAsync("torn-heap"));
-        var explorer = await index.EnsureExplorerAsync(null, CancellationToken.None);
+        using DumpIndex index = await DumpIndex.OpenAsync(await FixtureDumps.GetAsync("torn-heap"));
+        ObjectExplorer explorer = await index.EnsureExplorerAsync(null, CancellationToken.None);
         int Orders(string type) => Enumerable.Range(0, explorer.Index.Count).Count(i => explorer.Index.TypeOf(i).Name == type);
 
         Assert.Equal(1000, Orders("Contoso.Torn.OrderBefore"));
@@ -34,8 +36,8 @@ public class ObjectInspectorTests
     public async Task A_hole_in_the_heap_does_not_hide_what_a_thread_points_into()
     {
         // Threads are read before the heap walk, so nothing has found a way past the hole yet.
-        using var index = await DumpIndex.OpenAsync(await FixtureDumps.GetAsync("torn-heap"));
-        var (threads, _) = await index.EnsureThreadsAsync(CancellationToken.None);
+        using DumpIndex index = await DumpIndex.OpenAsync(await FixtureDumps.GetAsync("torn-heap"));
+        (IReadOnlyList<ThreadRecord> threads, _) = await index.EnsureThreadsAsync(CancellationToken.None);
         Assert.Contains(threads.SelectMany(t => t.Roots), r => r.TypeName == "Contoso.Torn.HeldFromInside");
     }
 
@@ -44,8 +46,8 @@ public class ObjectInspectorTests
     [InlineData("Names", "[0,0]=\"a\" [0,1]=\"b\" [1,0]=\"c\" [1,1]=\"d\"")]
     public Task A_two_dimensional_array_lists_its_elements_not_its_bounds(string field, string expected) => WithExplorerAsync(explorer =>
     {
-        var address = Specimen(explorer).Fields.Single(f => f.Name == field).Address!.Value;
-        var elements = explorer.Inspect(new ObjectQuery(address)).Elements!;
+        ulong address = Specimen(explorer).Fields.Single(f => f.Name == field).Address!.Value;
+        IReadOnlyList<FieldValue> elements = explorer.Inspect(new ObjectQuery(address)).Elements!;
         Assert.Equal(expected, string.Join(' ', elements.Select(e => $"{e.Name}={e.Display}")));
     });
 
@@ -65,27 +67,27 @@ public class ObjectInspectorTests
     [InlineData("Contoso.Inspector.InteriorOwner")] // only a ref local points inside it
     public Task An_object_the_gc_would_keep_is_not_called_garbage(string typeName) => WithExplorerAsync(explorer =>
     {
-        var i = Only(explorer, typeName);
+        int i = Only(explorer, typeName);
         Assert.True(explorer.Index.LivenessKnown);
         Assert.True(explorer.Index.IsLive(i));
-        var roots = explorer.FindRoots(new RootsQuery(explorer.Index.Addresses[i], RootPathMode.Shortest), CancellationToken.None);
+        RootPathsResult roots = explorer.FindRoots(new RootsQuery(explorer.Index.Addresses[i], RootPathMode.Shortest), CancellationToken.None);
         Assert.False(roots.Unrooted, roots.Explanation);
     });
 
     [Fact]
     public async Task Long_strings_that_only_share_an_opening_are_not_duplicates()
     {
-        var (diagnosis, _) = await Golden.AnalyzeAsync("inspector");
+        (Diagnosis diagnosis, _) = await Golden.AnalyzeAsync("inspector");
         Assert.DoesNotContain(diagnosis.Findings, f => f.Analyzer == "duplicate-strings");
     }
 
     [Fact]
     public async Task New_symbol_folders_also_refresh_where_a_lock_was_taken()
     {
-        using var index = await DumpIndex.OpenAsync(await FixtureDumps.GetAsync("deadlock"));
-        var (_, locks) = await index.EnsureThreadsAsync(CancellationToken.None);
-        var held = locks.Locks.Values.First(l => l.AcquiredAt is not null);
-        var expected = held.AcquiredAt;
+        using DumpIndex index = await DumpIndex.OpenAsync(await FixtureDumps.GetAsync("deadlock"));
+        (_, LockModel locks) = await index.EnsureThreadsAsync(CancellationToken.None);
+        LockRecord held = locks.Locks.Values.First(l => l.AcquiredAt is not null);
+        string? expected = held.AcquiredAt;
         held.AcquiredAt = "text from before the change";
 
         await index.ConfigureSymbolsAsync(new SymbolSettings([], []), CancellationToken.None);
@@ -103,9 +105,9 @@ public class ObjectInspectorTests
     [Fact]
     public async Task Inspecting_an_object_during_the_heap_walk_does_not_turn_garbage_into_findings()
     {
-        using var index = await DumpIndex.OpenAsync(await FixtureDumps.GetAsync("after-burst"));
+        using DumpIndex index = await DumpIndex.OpenAsync(await FixtureDumps.GetAsync("after-burst"));
         Task<ObjectExplorer>? query = null;
-        var pipeline = new AnalysisPipeline(index, d =>
+        AnalysisPipeline pipeline = new(index, d =>
         {
             if (d.Stages.Any(s => s is { Id: "heap", Status: StageStatus.Running }))
             {
@@ -115,7 +117,7 @@ public class ObjectInspectorTests
             return Task.CompletedTask;
         });
 
-        var diagnosis = await pipeline.RunAsync(true, CancellationToken.None);
+        Diagnosis diagnosis = await pipeline.RunAsync(true, CancellationToken.None);
 
         Assert.NotNull(query);
         await query!;

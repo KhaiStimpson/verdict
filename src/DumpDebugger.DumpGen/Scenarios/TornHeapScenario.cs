@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Contoso.Scenarios;
+using Contoso.Torn;
 
 namespace Contoso.Torn
 {
@@ -18,8 +19,6 @@ namespace Contoso.Torn
 
 namespace Contoso.Scenarios
 {
-    using Contoso.Torn;
-
     /// <summary>
     /// A dump can catch a thread between reserving memory and writing the object's header, which
     /// leaves bytes no heap walk can read. This writes such a hole on purpose. A garbage
@@ -32,7 +31,7 @@ namespace Contoso.Scenarios
 
         public static Task RunAsync()
         {
-            using var torn = new ManualResetEventSlim();
+            using ManualResetEventSlim torn = new();
             new Thread(() => TearAndHold(torn)) { IsBackground = true }.Start();
             torn.Wait();
             return ScenarioCatalog.ReadyAndParkAsync();
@@ -44,24 +43,24 @@ namespace Contoso.Scenarios
         private static void TearAndHold(ManualResetEventSlim torn)
         {
             GC.Collect();
-            var before = new OrderBefore[1000];
-            var after = new OrderAfter[1000];
-            for (var i = 0; i < before.Length; i++)
+            OrderBefore[] before = new OrderBefore[1000];
+            OrderAfter[] after = new OrderAfter[1000];
+            for (int i = 0; i < before.Length; i++)
             {
                 before[i] = new OrderBefore(i);
             }
 
-            var hole = new byte[64];
-            for (var i = 0; i < after.Length; i++)
+            byte[] hole = new byte[64];
+            for (int i = 0; i < after.Length; i++)
             {
                 after[i] = new OrderAfter(i);
             }
 
             (s_before, s_after) = (before, after);
-            ref var inside = ref PointInside();
+            ref long inside = ref PointInside();
 
             // An array's data starts two words after its type pointer.
-            ref var data = ref Unsafe.As<byte, nint>(ref MemoryMarshal.GetArrayDataReference(hole));
+            ref nint data = ref Unsafe.As<byte, nint>(ref MemoryMarshal.GetArrayDataReference(hole));
             Unsafe.Subtract(ref data, 2) = 0;
             torn.Set();
             Thread.Sleep(Timeout.Infinite);

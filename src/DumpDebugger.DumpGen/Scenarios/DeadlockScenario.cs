@@ -15,12 +15,12 @@ public static class DeadlockScenario
     public static async Task RunAsync()
     {
         ThreadPool.SetMinThreads(64, 64);
-        var ledger = new OrderLedger();
-        var inventory = new InventoryCache();
-        var checkout = new CheckoutService(ledger, inventory);
-        var reservations = new InventoryService(ledger, inventory);
+        OrderLedger ledger = new();
+        InventoryCache inventory = new();
+        CheckoutService checkout = new(ledger, inventory);
+        InventoryService reservations = new(ledger, inventory);
 
-        var (_, client) = await WebHost.StartAsync(app =>
+        (_, HttpClient client) = await WebHost.StartAsync(app =>
         {
             app.MapPost("/api/orders/checkout", () => checkout.Commit(new Order("A-88123", new Sku("SKU-1001"), 2)));
             app.MapPost("/api/inventory/reserve", () => reservations.Reserve(new Sku("SKU-1001"), 2));
@@ -34,12 +34,12 @@ public static class DeadlockScenario
         Rendezvous.WaitUntilBothInside();
         await Task.Delay(400);
 
-        for (var i = 0; i < 6; i++)
+        for (int i = 0; i < 6; i++)
         {
             WebHost.Fire(client, HttpMethod.Post, $"/api/orders/A-{88200 + i}/notes");
         }
 
-        for (var i = 0; i < 4; i++)
+        for (int i = 0; i < 4; i++)
         {
             WebHost.Fire(client, HttpMethod.Get, $"/api/inventory/SKU-{2000 + i}");
         }

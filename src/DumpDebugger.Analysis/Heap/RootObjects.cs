@@ -16,13 +16,13 @@ public static class RootObjects
             return root.Object;
         }
 
-        var pointer = heap.Runtime.DataTarget.DataReader.ReadPointer(root.Address);
+        ulong pointer = heap.Runtime.DataTarget.DataReader.ReadPointer(root.Address);
         if (heap.GetSegmentByAddress(pointer) is null)
         {
             return root.Object;
         }
 
-        var before = heap.FindPreviousObjectOnSegment(pointer, carefully: true);
+        ClrObject before = heap.FindPreviousObjectOnSegment(pointer, carefully: true);
         return before.IsValid && pointer < before.Address + before.Size ? before : root.Object;
     }
 }

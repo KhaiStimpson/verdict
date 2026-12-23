@@ -13,7 +13,7 @@ internal static class TestSettingsRoot
     [ModuleInitializer]
     internal static void Redirect()
     {
-        var root = Path.Combine(Path.GetTempPath(), $"verdict-tests-{Environment.ProcessId}");
+        string root = Path.Combine(Path.GetTempPath(), $"verdict-tests-{Environment.ProcessId}");
         Environment.SetEnvironmentVariable(AppPaths.RootOverrideVariable, root);
         AppPaths.SettingsRoot = root;
         AppPaths.DataRoot = root;

@@ -55,13 +55,13 @@ namespace Contoso.Warehouse
     {
         public async Task<string> PrintLabelAsync(string orderId)
         {
-            var label = await WaitForLabelAsync(orderId);
+            string label = await WaitForLabelAsync(orderId);
             return $"{orderId}: {label}";
         }
 
         private Task<string> WaitForLabelAsync(string orderId)
         {
-            var ready = new TaskCompletionSource<string>();
+            TaskCompletionSource<string> ready = new();
             carrier.RequestLabel(orderId, label => ready.TrySetResult(label));
             return ready.Task;
         }
@@ -97,8 +97,8 @@ namespace Contoso.Import
     {
         public static int Run(string[] rows)
         {
-            var valid = 0;
-            foreach (var row in rows)
+            int valid = 0;
+            foreach (string row in rows)
             {
                 if (SkuValidator.IsValid(row))
                 {
@@ -122,7 +122,7 @@ namespace Contoso.Import
             long total = 0;
             while (!s_stop)
             {
-                for (var i = 0; i < amounts.Length; i++)
+                for (int i = 0; i < amounts.Length; i++)
                 {
                     total = unchecked((total * 31) + amounts[i]);
                 }
@@ -153,8 +153,8 @@ namespace Contoso.Org
     {
         public static void Publish()
         {
-            var sales = new Department("Sales");
-            var emea = new Department("EMEA") { Parent = sales };
+            Department sales = new("Sales");
+            Department emea = new("EMEA") { Parent = sales };
             sales.Parent = emea; // bad data: a cycle
             Console.WriteLine(OrgChart.PathOf(emea));
         }
@@ -198,8 +198,8 @@ namespace Contoso.Feeds
         /// <summary>The bug: this XmlSerializer constructor isn't cached, so every call generates a new assembly.</summary>
         public static OrderFeed Parse(string xml)
         {
-            var serializer = new XmlSerializer(typeof(OrderFeed), new XmlRootAttribute("orderFeed"));
-            using var reader = new StringReader(xml);
+            XmlSerializer serializer = new(typeof(OrderFeed), new XmlRootAttribute("orderFeed"));
+            using StringReader reader = new(xml);
             return (OrderFeed)serializer.Deserialize(reader)!;
         }
     }

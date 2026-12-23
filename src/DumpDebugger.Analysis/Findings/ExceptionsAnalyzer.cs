@@ -1,5 +1,6 @@
 using DumpDebugger.Analysis.Frames;
 using DumpDebugger.Analysis.Heap;
+using DumpDebugger.Analysis.Threads;
 using DumpDebugger.Core.Contracts;
 using Microsoft.Diagnostics.Runtime;
 using static DumpDebugger.Analysis.Findings.Text;
@@ -27,9 +28,9 @@ public sealed class ExceptionsAnalyzer : IFindingAnalyzer
         // A minidump exception stream names the crashing thread exactly. Dumps written by the
         // runtime's own crash dumper (createdump) don't carry one; there the crashing thread is
         // the one caught mid-dispatch with no handler run yet, which is strong but not proof.
-        var crashOs = context.Metadata.CrashThreadOsId;
-        var crashThread = crashOs is { } os ? context.Threads.FirstOrDefault(t => t.OsId == os) : null;
-        var confidence = Confidence.High;
+        int? crashOs = context.Metadata.CrashThreadOsId;
+        ThreadRecord? crashThread = crashOs is { } os ? context.Threads.FirstOrDefault(t => t.OsId == os) : null;
+        Confidence confidence = Confidence.High;
         if (crashThread is null && context.Threads.Count(t => t.ExceptionDispatching) == 1)
         {
             crashThread = context.Threads.Single(t => t.ExceptionDispatching);
@@ -38,8 +39,8 @@ public sealed class ExceptionsAnalyzer : IFindingAnalyzer
 
         if (crashThread?.Exception is { } crashType && !FatalMarkers.Contains(crashType))
         {
-            var msg = crashThread.ExceptionMessage;
-            var crashed = confidence == Confidence.High ? "The process crashed" : "The process was crashing";
+            string? msg = crashThread.ExceptionMessage;
+            string crashed = confidence == Confidence.High ? "The process crashed" : "The process was crashing";
             yield return new AnalyzerResult(new Finding(
                 "exceptions.crash", Name, Severity.Critical, confidence,
                 $"{crashed}: unhandled {Code(FrameClassifier.ShortTypeName(crashType))}" + (crashThread.ExceptionThrownIn is { } at ? $" in {Code(at)}" : ""),
@@ -58,14 +59,14 @@ public sealed class ExceptionsAnalyzer : IFindingAnalyzer
 
         // StackOverflowException and ExecutionEngineException on a thread are the runtime's own
         // markers for a fatal error (a stack overflow, a FailFast): the crash analyzer explains those.
-        foreach (var group in context.Threads.Where(t => t.Exception is not null && t != crashThread && !FatalMarkers.Contains(t.Exception))
+        foreach (IGrouping<(string? Exception, string? WhereName), ThreadRecord> group in context.Threads.Where(t => t.Exception is not null && t != crashThread && !FatalMarkers.Contains(t.Exception))
                      .GroupBy(t => (t.Exception, t.WhereName)).OrderByDescending(g => g.Count()))
         {
-            var n = group.Count();
-            var first = group.First();
-            var stuck = group.All(t => t.State is ThreadState.Blocked or ThreadState.Waiting);
-            var severity = stuck && n >= 3 ? Severity.Warning : Severity.Info;
-            var steps = new List<string>();
+            int n = group.Count();
+            ThreadRecord first = group.First();
+            bool stuck = group.All(t => t.State is ThreadState.Blocked or ThreadState.Waiting);
+            Severity severity = stuck && n >= 3 ? Severity.Warning : Severity.Info;
+            List<string> steps = new();
             if (stuck)
             {
                 steps.Add($"These threads are waiting inside the handler ({Code(first.WhereName ?? "?")}): bound the retry or back-off (attempts and total time) and fail the request instead of waiting forever.");
@@ -91,28 +92,28 @@ public sealed class ExceptionsAnalyzer : IFindingAnalyzer
         }
 
         // Exception storm: many exception objects alive on the heap.
-        var heap = context.Heap;
+        HeapModel? heap = context.Heap;
         if (heap is null || context.Explorer is null)
         {
             yield break;
         }
 
-        var exceptionTypes = heap.Types.Where(t => !Preallocated.Contains(t.Name) && IsExceptionType(context.Runtime, t)).ToList();
+        List<TypeAggregate> exceptionTypes = heap.Types.Where(t => !Preallocated.Contains(t.Name) && IsExceptionType(context.Runtime, t)).ToList();
         // Exceptions that were thrown, caught and dropped are garbage until the next gen 2 GC:
         // only the ones something still references are a storm worth reporting.
-        var total = exceptionTypes.Sum(t => t.Live);
+        long total = exceptionTypes.Sum(t => t.Live);
         if (total < 500)
         {
             yield break;
         }
 
-        var top = exceptionTypes.OrderByDescending(t => t.Live).First();
-        var sample = SampleOf(context.Explorer.Index, top.Name, liveOnly: true);
+        TypeAggregate top = exceptionTypes.OrderByDescending(t => t.Live).First();
+        int sample = SampleOf(context.Explorer.Index, top.Name, liveOnly: true);
         string? message = null;
         string? holder = null;
         if (sample >= 0)
         {
-            var obj = context.Runtime.Heap.GetObject(context.Explorer.Index.Addresses[sample]);
+            ClrObject obj = context.Runtime.Heap.GetObject(context.Explorer.Index.Addresses[sample]);
             message = obj.ReadStringField("_message");
             holder = context.Explorer.FindRoots(new RootsQuery(obj.Address, RootPathMode.Shortest), CancellationToken.None).Paths.FirstOrDefault()?.Root.Label;
         }
@@ -136,7 +137,7 @@ public sealed class ExceptionsAnalyzer : IFindingAnalyzer
 
     internal static int SampleOf(HeapIndex index, string typeName, bool liveOnly = false)
     {
-        for (var i = 0; i < index.Count; i++)
+        for (int i = 0; i < index.Count; i++)
         {
             if (index.TypeOf(i).Name == typeName && (!liveOnly || index.IsLive(i)))
             {

@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using DumpDebugger.Analysis;
 using DumpDebugger.Analysis.Dac;
 using DumpDebugger.Core.Dump;
+using Microsoft.Diagnostics.Runtime;
 
 namespace DumpDebugger.Tests;
 
@@ -56,14 +57,14 @@ public class DacResolutionTests
 
     private static (int, int) ReadIdentity(string path)
     {
-        using var pe = new PEReader(File.OpenRead(path));
+        using PEReader pe = new(File.OpenRead(path));
         return (pe.PEHeaders.CoffHeader.TimeDateStamp, pe.PEHeaders.PEHeader!.SizeOfImage);
     }
 
     private static string Place(string cache, byte[] bytes, string name = "mscordaccore.dll", (int, int)? key = null)
     {
-        var (ts, size) = key ?? SampleIdentity;
-        var path = DacCache.KeyPath(cache, name, ts, size);
+        (int ts, int size) = key ?? SampleIdentity;
+        string path = DacCache.KeyPath(cache, name, ts, size);
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path, bytes);
         return path;
@@ -87,27 +88,27 @@ public class DacResolutionTests
     [Fact]
     public void An_intact_cached_dac_is_found_offline()
     {
-        using var cache = new TempDirectory();
-        var path = Place(cache.Path, SampleBytes);
+        using TempDirectory cache = new();
+        string path = Place(cache.Path, SampleBytes);
         Assert.Equal(path, DacCache.TryGet(cache.Path, "mscordaccore.dll", SampleIdentity.Timestamp, SampleIdentity.ImageSize, true, Architecture.X86));
     }
 
     [Fact]
     public void A_truncated_cached_dac_is_rejected_not_handed_to_ClrMD()
     {
-        using var cache = new TempDirectory();
+        using TempDirectory cache = new();
         Place(cache.Path, SampleBytes[..(SampleBytes.Length / 2)]);
         Assert.Null(DacCache.TryGet(cache.Path, "mscordaccore.dll", SampleIdentity.Timestamp, SampleIdentity.ImageSize, true, Architecture.X86));
 
         // ClrMD's own (unvalidated) lookups through the locator reject it too when it asks for validation.
-        var options = DacResolver.BuildOptions(cache.Path);
+        DataTargetOptions options = DacResolver.BuildOptions(cache.Path);
         Assert.Null(options.FileLocator!.FindPEImage("mscordaccore.dll", SampleIdentity.Timestamp, SampleIdentity.ImageSize, true));
     }
 
     [Fact]
     public void A_cached_file_with_the_wrong_identity_or_architecture_is_rejected()
     {
-        using var cache = new TempDirectory();
+        using TempDirectory cache = new();
         Place(cache.Path, SampleBytes, key: (SampleIdentity.Timestamp + 1, SampleIdentity.ImageSize));
         Assert.Null(DacCache.TryGet(cache.Path, "mscordaccore.dll", SampleIdentity.Timestamp + 1, SampleIdentity.ImageSize, true, Architecture.X86));
         Place(cache.Path, SampleBytes);
@@ -118,16 +119,16 @@ public class DacResolutionTests
     public void A_dac_archived_under_the_runtime_key_is_checked_structurally_only()
     {
         // Long-name Framework DACs live under clr.dll's timestamp/size, not their own.
-        using var cache = new TempDirectory();
-        var path = Place(cache.Path, SampleBytes, "mscordacwks_x86_x86_4.8.9339.00.dll", (0x11111111, 0x222000));
+        using TempDirectory cache = new();
+        string path = Place(cache.Path, SampleBytes, "mscordacwks_x86_x86_4.8.9339.00.dll", (0x11111111, 0x222000));
         Assert.Equal(path, DacCache.TryGet(cache.Path, "mscordacwks_x86_x86_4.8.9339.00.dll", 0x11111111, 0x222000, false, Architecture.X86));
     }
 
     [Fact]
     public void ClrMD_gets_an_offline_cache_only_locator()
     {
-        using var cache = new TempDirectory();
-        var options = DacResolver.BuildOptions(cache.Path);
+        using TempDirectory cache = new();
+        DataTargetOptions options = DacResolver.BuildOptions(cache.Path);
         Assert.Empty(options.SymbolPaths);
         Assert.Equal("CachedFileLocator", options.FileLocator!.GetType().Name);
         Assert.Null(options.FileLocator.FindPEImage("mscordaccore.dll", 1, 2, false));
@@ -136,15 +137,15 @@ public class DacResolutionTests
     [Fact]
     public async Task A_download_is_validated_written_atomically_and_reported()
     {
-        using var cache = new TempDirectory();
-        var server = FakeSymbolServer.Serving(SampleBytes);
-        var downloader = new DacDownloader(new Uri("https://symbols.test/download/symbols"), TimeSpan.FromSeconds(10), new HttpClient(server));
-        var progress = new List<long>();
+        using TempDirectory cache = new();
+        FakeSymbolServer server = FakeSymbolServer.Serving(SampleBytes);
+        DacDownloader downloader = new(new Uri("https://symbols.test/download/symbols"), TimeSpan.FromSeconds(10), new HttpClient(server));
+        List<long> progress = new();
 
-        var path = await Download(downloader, cache.Path, progress: progress);
+        string? path = await Download(downloader, cache.Path, progress: progress);
 
         Assert.Equal(DacCache.KeyPath(cache.Path, "mscordaccore.dll", SampleIdentity.Timestamp, SampleIdentity.ImageSize), path);
-        Assert.Equal(SampleBytes, File.ReadAllBytes(path!));
+        Assert.Equal(SampleBytes, await File.ReadAllBytesAsync(path!));
         Assert.Equal($"https://symbols.test/download/symbols/mscordaccore.dll/{(uint)SampleIdentity.Timestamp:x8}{SampleIdentity.ImageSize:x}/mscordaccore.dll",
             Assert.Single(server.Requests).AbsoluteUri);
         Assert.Equal(SampleBytes.Length, progress[^1]);
@@ -154,9 +155,9 @@ public class DacResolutionTests
     [Fact]
     public async Task A_damaged_cache_entry_is_replaced_by_a_good_download()
     {
-        using var cache = new TempDirectory();
-        var damaged = Place(cache.Path, SampleBytes[..1000]);
-        var downloader = new DacDownloader(new Uri("https://symbols.test/"), TimeSpan.FromSeconds(10), new HttpClient(FakeSymbolServer.Serving(SampleBytes)));
+        using TempDirectory cache = new();
+        string damaged = Place(cache.Path, SampleBytes[..1000]);
+        DacDownloader downloader = new(new Uri("https://symbols.test/"), TimeSpan.FromSeconds(10), new HttpClient(FakeSymbolServer.Serving(SampleBytes)));
 
         Assert.Equal(damaged, await Download(downloader, cache.Path));
         Assert.Equal(damaged, DacCache.TryGet(cache.Path, "mscordaccore.dll", SampleIdentity.Timestamp, SampleIdentity.ImageSize, true, Architecture.X86));
@@ -165,8 +166,8 @@ public class DacResolutionTests
     [Fact]
     public async Task A_truncated_download_never_enters_the_cache()
     {
-        using var cache = new TempDirectory();
-        var downloader = new DacDownloader(new Uri("https://symbols.test/"), TimeSpan.FromSeconds(10), new HttpClient(FakeSymbolServer.Serving(SampleBytes[..(SampleBytes.Length - 512)])));
+        using TempDirectory cache = new();
+        DacDownloader downloader = new(new Uri("https://symbols.test/"), TimeSpan.FromSeconds(10), new HttpClient(FakeSymbolServer.Serving(SampleBytes[..(SampleBytes.Length - 512)])));
 
         await Assert.ThrowsAsync<InvalidDataException>(() => Download(downloader, cache.Path));
         Assert.Empty(Directory.GetFiles(cache.Path, "*", SearchOption.AllDirectories));
@@ -175,8 +176,8 @@ public class DacResolutionTests
     [Fact]
     public async Task Not_on_the_server_is_a_miss_not_an_error()
     {
-        using var cache = new TempDirectory();
-        var downloader = new DacDownloader(new Uri("https://symbols.test/"), TimeSpan.FromSeconds(10),
+        using TempDirectory cache = new();
+        DacDownloader downloader = new(new Uri("https://symbols.test/"), TimeSpan.FromSeconds(10),
             new HttpClient(new FakeSymbolServer((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)))));
         Assert.Null(await Download(downloader, cache.Path));
     }
@@ -184,15 +185,15 @@ public class DacResolutionTests
     [Fact]
     public async Task A_stalled_server_times_out_and_later_candidates_fail_fast()
     {
-        using var cache = new TempDirectory();
-        var server = new FakeSymbolServer(async (_, ct) =>
+        using TempDirectory cache = new();
+        FakeSymbolServer server = new(async (_, ct) =>
         {
             await Task.Delay(Timeout.Infinite, ct);
             throw new InvalidOperationException("unreachable");
         });
-        var downloader = new DacDownloader(new Uri("https://symbols.test/"), TimeSpan.FromMilliseconds(200), new HttpClient(server));
+        DacDownloader downloader = new(new Uri("https://symbols.test/"), TimeSpan.FromMilliseconds(200), new HttpClient(server));
 
-        var timeout = await Assert.ThrowsAsync<TimeoutException>(() => Download(downloader, cache.Path));
+        TimeoutException timeout = await Assert.ThrowsAsync<TimeoutException>(() => Download(downloader, cache.Path));
         Assert.Contains("symbols.test", timeout.Message);
         await Assert.ThrowsAsync<HttpRequestException>(() => Download(downloader, cache.Path));
         Assert.Single(server.Requests); // the second candidate didn't wait out another timeout
@@ -201,9 +202,9 @@ public class DacResolutionTests
     [Fact]
     public async Task User_cancellation_is_not_reported_as_a_timeout()
     {
-        using var cache = new TempDirectory();
-        using var cts = new CancellationTokenSource(100);
-        var downloader = new DacDownloader(new Uri("https://symbols.test/"), TimeSpan.FromSeconds(30), new HttpClient(new FakeSymbolServer(async (_, ct) =>
+        using TempDirectory cache = new();
+        using CancellationTokenSource cts = new(100);
+        DacDownloader downloader = new(new Uri("https://symbols.test/"), TimeSpan.FromSeconds(30), new HttpClient(new FakeSymbolServer(async (_, ct) =>
         {
             await Task.Delay(Timeout.Infinite, ct);
             throw new InvalidOperationException("unreachable");
@@ -214,10 +215,10 @@ public class DacResolutionTests
     [Fact]
     public async Task A_server_error_status_is_reported_without_giving_up_on_the_server()
     {
-        using var cache = new TempDirectory();
-        var server = new FakeSymbolServer((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
-        var downloader = new DacDownloader(new Uri("https://symbols.test/"), TimeSpan.FromSeconds(10), new HttpClient(server));
-        var error = await Assert.ThrowsAsync<HttpRequestException>(() => Download(downloader, cache.Path));
+        using TempDirectory cache = new();
+        FakeSymbolServer server = new((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
+        DacDownloader downloader = new(new Uri("https://symbols.test/"), TimeSpan.FromSeconds(10), new HttpClient(server));
+        HttpRequestException error = await Assert.ThrowsAsync<HttpRequestException>(() => Download(downloader, cache.Path));
         Assert.Contains("503", error.Message);
         await Assert.ThrowsAsync<HttpRequestException>(() => Download(downloader, cache.Path));
         Assert.Equal(2, server.Requests.Count);
@@ -226,16 +227,16 @@ public class DacResolutionTests
     [Fact]
     public async Task A_fixture_loads_offline_with_its_real_dac_path_and_provenance_and_no_network()
     {
-        using var cache = new TempDirectory();
-        var dump = await FixtureDumps.GetAsync("deadlock");
-        var events = new List<string>();
-        using var loaded = await DumpLoader.LoadAsync(dump, new DacLookup(cache.Path, null, (stage, detail) =>
+        using TempDirectory cache = new();
+        string dump = await FixtureDumps.GetAsync("deadlock");
+        List<string> events = new();
+        using LoadedDump loaded = await DumpLoader.LoadAsync(dump, new DacLookup(cache.Path, null, (stage, detail) =>
         {
             events.Add($"{stage}: {detail}");
             return Task.CompletedTask;
         }));
 
-        var runtime = Assert.Single(loaded.Metadata.Runtimes);
+        RuntimeInfo runtime = Assert.Single(loaded.Metadata.Runtimes);
         Assert.True(runtime.IsManagedAnalysisAvailable, runtime.DacError);
         Assert.True(runtime.IsPrimary);
         Assert.Equal(runtime, loaded.Metadata.PrimaryRuntime());
@@ -254,13 +255,13 @@ public class DacResolutionTests
     {
         // Seed an isolated cache with the fixture's own DAC under its symbol-server key, then
         // hide the local runtime folder: the DAC must come from the cache and say so.
-        using var cache = new TempDirectory();
-        var dump = await FixtureDumps.GetAsync("deadlock");
+        using TempDirectory cache = new();
+        string dump = await FixtureDumps.GetAsync("deadlock");
         string expected;
-        using (var probe = await DumpLoader.LoadAsync(dump, new DacLookup(cache.Path, null)))
+        using (LoadedDump probe = await DumpLoader.LoadAsync(dump, new DacLookup(cache.Path, null)))
         {
-            var clr = probe.DataTarget.ClrVersions.Single();
-            var keyed = clr.DebuggingLibraries.First(d => d.Kind == Microsoft.Diagnostics.Runtime.DebugLibraryKind.Dac
+            ClrInfo clr = probe.DataTarget.ClrVersions.Single();
+            DebugLibraryInfo keyed = clr.DebuggingLibraries.First(d => d.Kind == Microsoft.Diagnostics.Runtime.DebugLibraryKind.Dac
                                                           && System.IO.Path.GetFileName(d.FileName) == d.FileName && d.IndexTimeStamp != 0
                                                           && d.ArchivedUnder == Microsoft.Diagnostics.Runtime.SymbolProperties.Self);
             expected = DacCache.KeyPath(cache.Path, keyed.FileName, keyed.IndexTimeStamp, keyed.IndexFileSize);
@@ -268,8 +269,8 @@ public class DacResolutionTests
             File.Copy(probe.Metadata.Runtimes[0].DacPath!, expected);
         }
 
-        using var target = Microsoft.Diagnostics.Runtime.DataTarget.LoadDump(dump, DacResolver.BuildOptions(cache.Path));
-        var resolution = await DacResolver.TryCreateRuntimeAsync(target.ClrVersions.Single(), new DacLookup(cache.Path, null),
+        using DataTarget target = Microsoft.Diagnostics.Runtime.DataTarget.LoadDump(dump, DacResolver.BuildOptions(cache.Path));
+        DacResolver.ResolutionResult resolution = await DacResolver.TryCreateRuntimeAsync(target.ClrVersions.Single(), new DacLookup(cache.Path, null),
             d => System.IO.Path.GetFileName(d.FileName) == d.FileName, default);
         Assert.Null(resolution.Error);
         Assert.Equal(DacResolutionTier.AppCache, resolution.Tier);
@@ -281,25 +282,25 @@ public class DacResolutionTests
     [Fact]
     public async Task A_consented_download_loads_the_runtime_and_is_reused_offline_next_time()
     {
-        using var cache = new TempDirectory();
-        var dump = await FixtureDumps.GetAsync("deadlock");
+        using TempDirectory cache = new();
+        string dump = await FixtureDumps.GetAsync("deadlock");
         string localDac;
-        using (var probe = await DumpLoader.LoadAsync(dump, new DacLookup(cache.Path, null)))
+        using (LoadedDump probe = await DumpLoader.LoadAsync(dump, new DacLookup(cache.Path, null)))
         {
             localDac = probe.Metadata.Runtimes[0].DacPath!;
         }
 
         // The "symbol server" hands out the real DAC bytes; the local-folder candidate is excluded.
-        var server = FakeSymbolServer.Serving(File.ReadAllBytes(localDac));
-        bool CacheOrServerOnly(Microsoft.Diagnostics.Runtime.DebugLibraryInfo d) => System.IO.Path.GetFileName(d.FileName) == d.FileName;
-        using var target = Microsoft.Diagnostics.Runtime.DataTarget.LoadDump(dump, DacResolver.BuildOptions(cache.Path));
-        var clr = target.ClrVersions.Single();
+        FakeSymbolServer server = FakeSymbolServer.Serving(await File.ReadAllBytesAsync(localDac));
+        static bool CacheOrServerOnly(Microsoft.Diagnostics.Runtime.DebugLibraryInfo d) => System.IO.Path.GetFileName(d.FileName) == d.FileName;
+        using DataTarget target = Microsoft.Diagnostics.Runtime.DataTarget.LoadDump(dump, DacResolver.BuildOptions(cache.Path));
+        ClrInfo clr = target.ClrVersions.Single();
 
         Assert.NotNull((await DacResolver.TryCreateRuntimeAsync(clr, new DacLookup(cache.Path, null), CacheOrServerOnly, default)).Error); // offline: nothing yet
 
-        var downloader = new DacDownloader(new Uri("https://symbols.test/"), TimeSpan.FromSeconds(10), new HttpClient(server));
-        var events = new List<string>();
-        var online = await DacResolver.TryCreateRuntimeAsync(clr, new DacLookup(cache.Path, downloader, (s, _) =>
+        DacDownloader downloader = new(new Uri("https://symbols.test/"), TimeSpan.FromSeconds(10), new HttpClient(server));
+        List<string> events = new();
+        DacResolver.ResolutionResult online = await DacResolver.TryCreateRuntimeAsync(clr, new DacLookup(cache.Path, downloader, (s, _) =>
         {
             events.Add(s);
             return Task.CompletedTask;
@@ -310,8 +311,8 @@ public class DacResolutionTests
         Assert.Contains("Downloading DAC", events);
         online.Runtime!.Dispose();
 
-        var requests = server.Requests.Count;
-        var offline = await DacResolver.TryCreateRuntimeAsync(clr, new DacLookup(cache.Path, null), CacheOrServerOnly, default);
+        int requests = server.Requests.Count;
+        DacResolver.ResolutionResult offline = await DacResolver.TryCreateRuntimeAsync(clr, new DacLookup(cache.Path, null), CacheOrServerOnly, default);
         Assert.Null(offline.Error);
         Assert.Equal(DacResolutionTier.AppCache, offline.Tier);
         Assert.Equal(online.DacPath, offline.DacPath);
@@ -330,7 +331,7 @@ public class DacResolutionTests
     [InlineData(new string[0], -1)]
     public void The_primary_runtime_is_chosen_deliberately(string[] runtimes, int expected)
     {
-        var input = runtimes.Select(r => r.Split(':')).Select(p =>
+        List<(RuntimeFamily, int?)> input = runtimes.Select(r => r.Split(':')).Select(p =>
             (Enum.Parse<RuntimeFamily>(p[0]), p[1] == "missing" ? (int?)null : int.Parse(p[1]))).ToList();
         Assert.Equal(expected, RuntimeSelection.ChoosePrimary(input));
     }

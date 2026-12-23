@@ -29,7 +29,7 @@ public sealed class FakeSqlServer
 
     public static FakeSqlServer Start()
     {
-        var server = new FakeSqlServer();
+        FakeSqlServer server = new();
         server._listener.Start();
         _ = Task.Run(server.AcceptLoopAsync);
         return server;
@@ -39,7 +39,7 @@ public sealed class FakeSqlServer
     {
         while (true)
         {
-            var client = await _listener.AcceptTcpClientAsync();
+            TcpClient client = await _listener.AcceptTcpClientAsync();
             client.NoDelay = true;
             _ = Task.Run(() => ServeAsync(client));
         }
@@ -49,11 +49,11 @@ public sealed class FakeSqlServer
     {
         try
         {
-            using var _ = client;
-            var stream = client.GetStream();
+            using TcpClient _ = client;
+            NetworkStream stream = client.GetStream();
             while (await ReadMessageAsync(stream) is { } message)
             {
-                var reply = message.Type switch
+                byte[] reply = message.Type switch
                 {
                     PreLogin => PreLoginResponse(),
                     Login7 => LoginResponse(),
@@ -72,8 +72,8 @@ public sealed class FakeSqlServer
 
     private static async Task<(byte Type, byte[] Body)?> ReadMessageAsync(Stream stream)
     {
-        var body = new MemoryStream();
-        var header = new byte[8];
+        MemoryStream body = new();
+        byte[] header = new byte[8];
         byte type;
         while (true)
         {
@@ -83,8 +83,8 @@ public sealed class FakeSqlServer
             }
 
             type = header[0];
-            var length = BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(2));
-            var payload = new byte[length - 8];
+            ushort length = BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(2));
+            byte[] payload = new byte[length - 8];
             if (!await ReadExactlyAsync(stream, payload))
             {
                 return null;
@@ -115,7 +115,7 @@ public sealed class FakeSqlServer
 
     private static async Task WritePacketAsync(Stream stream, byte[] body)
     {
-        var packet = new byte[body.Length + 8];
+        byte[] packet = new byte[body.Length + 8];
         packet[0] = TabularResult;
         packet[1] = 0x01; // end of message
         BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(2), (ushort)packet.Length);
@@ -136,10 +136,10 @@ public sealed class FakeSqlServer
             (0x03, []),
             (0x04, [0x00]),
         ];
-        var headerLength = options.Length * 5 + 1;
-        var ms = new MemoryStream();
-        var offset = headerLength;
-        foreach (var (token, data) in options)
+        int headerLength = options.Length * 5 + 1;
+        MemoryStream ms = new();
+        int offset = headerLength;
+        foreach ((byte token, byte[] data) in options)
         {
             ms.WriteByte(token);
             WriteUInt16BE(ms, offset);
@@ -148,7 +148,7 @@ public sealed class FakeSqlServer
         }
 
         ms.WriteByte(0xFF);
-        foreach (var (_, data) in options)
+        foreach ((_, byte[] data) in options)
         {
             ms.Write(data);
         }
@@ -158,7 +158,7 @@ public sealed class FakeSqlServer
 
     private static byte[] LoginResponse()
     {
-        var ms = new MemoryStream();
+        MemoryStream ms = new();
         EnvChange(ms, 1, "Orders", "master");
         EnvChange(ms, 4, "8000", "4096");
 
@@ -171,7 +171,7 @@ public sealed class FakeSqlServer
         ms.WriteByte(0);
 
         // LOGINACK: interface, TDS 7.4, program name, version.
-        var name = Encoding.Unicode.GetBytes("Microsoft SQL Server");
+        byte[] name = Encoding.Unicode.GetBytes("Microsoft SQL Server");
         ms.WriteByte(0xAD);
         WriteUInt16LE(ms, 1 + 4 + 1 + name.Length + 4);
         ms.WriteByte(1);
@@ -189,7 +189,7 @@ public sealed class FakeSqlServer
     /// <summary>A parameterized command arrives as an RPC (<c>sp_executesql</c>), which ends with a return status and DONEPROC instead of DONE.</summary>
     private static byte[] OneRowResponse(bool rpc)
     {
-        var ms = new MemoryStream();
+        MemoryStream ms = new();
 
         // COLMETADATA: one nullable int column with no name.
         ms.WriteByte(0x81);
@@ -217,15 +217,15 @@ public sealed class FakeSqlServer
 
     private static byte[] DoneOnly()
     {
-        var ms = new MemoryStream();
+        MemoryStream ms = new();
         Done(ms, 0, 0, 0);
         return ms.ToArray();
     }
 
     private static void EnvChange(MemoryStream ms, byte type, string newValue, string oldValue)
     {
-        var n = Encoding.Unicode.GetBytes(newValue);
-        var o = Encoding.Unicode.GetBytes(oldValue);
+        byte[] n = Encoding.Unicode.GetBytes(newValue);
+        byte[] o = Encoding.Unicode.GetBytes(oldValue);
         ms.WriteByte(0xE3);
         WriteUInt16LE(ms, 1 + 1 + n.Length + 1 + o.Length);
         ms.WriteByte(type);

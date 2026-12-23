@@ -23,7 +23,7 @@ public static class ObjectDescriber
             return "null";
         }
 
-        var type = obj.Type;
+        ClrType type = obj.Type;
         try
         {
             if (type.IsString)
@@ -33,10 +33,10 @@ public static class ObjectDescriber
 
             if (type.IsArray)
             {
-                var length = obj.AsArray().Length;
+                int length = obj.AsArray().Length;
                 if (type.ComponentType?.ElementType == ClrElementType.UInt8)
                 {
-                    var sniff = SniffBytes(obj);
+                    string? sniff = SniffBytes(obj);
                     if (sniff is not null)
                     {
                         return $"{sniff} ({Findings.Text.Bytes((long)obj.Size)})";
@@ -46,8 +46,8 @@ public static class ObjectDescriber
                 return $"{FrameClassifier.ShortTypeName(type.ComponentType?.Name)}[{length.ToString("N0", CultureInfo.InvariantCulture)}]";
             }
 
-            var name = type.Name ?? "";
-            var shortName = FrameClassifier.ShortTypeName(name);
+            string name = type.Name ?? "";
+            string shortName = FrameClassifier.ShortTypeName(name);
             if (name.StartsWith("System.Collections.Generic.List<", StringComparison.Ordinal))
             {
                 return $"{shortName} ({Count(obj, "_size")} items)";
@@ -64,7 +64,7 @@ public static class ObjectDescriber
                 return $"{shortName} ({CountInUse(obj, "_count", "_freeCount") ?? CountInUse(obj, "count", "freeCount") ?? "?"} entries)";
             }
 
-            var key = IdentifyingString(obj);
+            string? key = IdentifyingString(obj);
             return key is null ? shortName : $"{shortName} {Quote(key)}";
         }
         catch
@@ -81,16 +81,16 @@ public static class ObjectDescriber
             return null;
         }
 
-        foreach (var hint in IdentityFields)
+        foreach (string hint in IdentityFields)
         {
-            foreach (var f in obj.Type.Fields)
+            foreach (ClrInstanceField f in obj.Type.Fields)
             {
                 if (f.ElementType != ClrElementType.String || f.Name is null)
                 {
                     continue;
                 }
 
-                var clean = LockModelBuilder.CleanFieldName(f.Name).TrimStart('_');
+                string clean = LockModelBuilder.CleanFieldName(f.Name).TrimStart('_');
                 if (!clean.Equals(hint, StringComparison.OrdinalIgnoreCase) && !(hint == "Id" && clean.EndsWith("Id", StringComparison.Ordinal)))
                 {
                     continue;
@@ -98,7 +98,7 @@ public static class ObjectDescriber
 
                 try
                 {
-                    var s = f.ReadString(obj.Address, false);
+                    string? s = f.ReadString(obj.Address, false);
                     if (!string.IsNullOrEmpty(s))
                     {
                         return s.Length > 60 ? s[..59] + "…" : s;
@@ -116,7 +116,7 @@ public static class ObjectDescriber
     /// <summary>What a byte[] holds, judged by its first bytes.</summary>
     public static string? SniffBytes(ClrObject obj)
     {
-        var head = ReadBytes(obj, 16);
+        byte[] head = ReadBytes(obj, 16);
         if (head.Length < 4)
         {
             return null;
@@ -164,8 +164,8 @@ public static class ObjectDescriber
     {
         try
         {
-            var array = obj.AsArray();
-            var n = Math.Min(max, array.Length);
+            ClrArray array = obj.AsArray();
+            int n = Math.Min(max, array.Length);
             return n <= 0 ? [] : array.ReadValues<byte>(0, n) ?? [];
         }
         catch
@@ -176,8 +176,8 @@ public static class ObjectDescriber
 
     public static string HexPreview(byte[] bytes)
     {
-        var hex = string.Join(' ', bytes.Select(b => b.ToString("X2", CultureInfo.InvariantCulture)));
-        var ascii = new string(bytes.Select(b => b is >= 32 and < 127 ? (char)b : '.').ToArray());
+        string hex = string.Join(' ', bytes.Select(b => b.ToString("X2", CultureInfo.InvariantCulture)));
+        string ascii = new(bytes.Select(b => b is >= 32 and < 127 ? (char)b : '.').ToArray());
         return $"{hex}  {ascii}";
     }
 
@@ -193,15 +193,15 @@ public static class ObjectDescriber
 
     public static FieldValue Field(ClrHeap heap, ClrInstanceField f, ulong address, bool interior, int depth)
     {
-        var name = LockModelBuilder.CleanFieldName(f.Name);
-        var typeName = FrameClassifier.ShortTypeName(f.Type?.Name ?? f.ElementType.ToString());
+        string name = LockModelBuilder.CleanFieldName(f.Name);
+        string typeName = FrameClassifier.ShortTypeName(f.Type?.Name ?? f.ElementType.ToString());
         try
         {
             switch (f.ElementType)
             {
                 case ClrElementType.String:
                     {
-                        var s = f.ReadObject(address, interior);
+                        ClrObject s = f.ReadObject(address, interior);
                         return s.IsNull
                             ? new FieldValue(name, "string", "null", ValueKind.Null, null, Note(name, null), null)
                             : new FieldValue(name, "string", Quote(s.AsString(200) ?? ""), ValueKind.String, s.Address, null, null);
@@ -209,7 +209,7 @@ public static class ObjectDescriber
 
                 case ClrElementType.Class or ClrElementType.Object or ClrElementType.Array or ClrElementType.SZArray:
                     {
-                        var child = f.ReadObject(address, interior);
+                        ClrObject child = f.ReadObject(address, interior);
                         if (child.IsNull)
                         {
                             return new FieldValue(name, typeName, "null", ValueKind.Null, null, Note(name, null), null);
@@ -264,17 +264,17 @@ public static class ObjectDescriber
 
     private static FieldValue Struct(ClrHeap heap, ClrInstanceField f, ulong address, bool interior, string name, int depth)
     {
-        var vt = f.ReadStruct(address, interior);
-        var typeFull = f.Type?.Name ?? "";
-        var typeName = FrameClassifier.ShortTypeName(typeFull);
+        ClrValueType vt = f.ReadStruct(address, interior);
+        string typeFull = f.Type?.Name ?? "";
+        string typeName = FrameClassifier.ShortTypeName(typeFull);
         switch (typeFull)
         {
             case "System.DateTime":
                 {
                     // The top two bits are the kind; the ticks of a local time are local, not UTC. .NET Framework names the field dateData.
-                    var data = vt.ReadField<ulong>(f.Type!.GetFieldByName("_dateData") is null ? "dateData" : "_dateData");
-                    var dt = new DateTime((long)(data & 0x3FFFFFFFFFFFFFFF));
-                    var kind = (data >> 62) switch { 0 => "", 1 => "Z", _ => " (local)" };
+                    ulong data = vt.ReadField<ulong>(f.Type!.GetFieldByName("_dateData") is null ? "dateData" : "_dateData");
+                    DateTime dt = new((long)(data & 0x3FFFFFFFFFFFFFFF));
+                    string kind = (data >> 62) switch { 0 => "", 1 => "Z", _ => " (local)" };
                     return new FieldValue(name, "DateTime", dt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + kind, ValueKind.DateTime, null, null, null);
                 }
 
@@ -283,28 +283,28 @@ public static class ObjectDescriber
 
             case "System.Guid":
                 {
-                    var bytes = new byte[16];
-                    var reader = heap.Runtime.DataTarget.DataReader;
+                    byte[] bytes = new byte[16];
+                    IDataReader reader = heap.Runtime.DataTarget.DataReader;
                     reader.Read(vt.Address, bytes);
                     return new FieldValue(name, "Guid", new Guid(bytes).ToString(), ValueKind.String, null, null, null);
                 }
 
             case "System.Decimal":
                 {
-                    var bytes = new byte[16];
+                    byte[] bytes = new byte[16];
                     heap.Runtime.DataTarget.DataReader.Read(vt.Address, bytes);
-                    var flags = BitConverter.ToInt32(bytes, 0);
-                    var hi = BitConverter.ToInt32(bytes, 4);
-                    var lo = BitConverter.ToInt64(bytes, 8);
-                    var d = new decimal((int)(lo & 0xffffffff), (int)(lo >> 32), hi, flags < 0, (byte)((flags >> 16) & 0xff));
+                    int flags = BitConverter.ToInt32(bytes, 0);
+                    int hi = BitConverter.ToInt32(bytes, 4);
+                    long lo = BitConverter.ToInt64(bytes, 8);
+                    decimal d = new((int)(lo & 0xffffffff), (int)(lo >> 32), hi, flags < 0, (byte)((flags >> 16) & 0xff));
                     return new FieldValue(name, "decimal", d.ToString(CultureInfo.InvariantCulture), ValueKind.Number, null, null, null);
                 }
         }
 
         if (typeFull.StartsWith("System.Nullable<", StringComparison.Ordinal))
         {
-            var hasValueField = f.Type!.GetFieldByName("hasValue");
-            var valueField = f.Type.GetFieldByName("value");
+            ClrInstanceField? hasValueField = f.Type!.GetFieldByName("hasValue");
+            ClrInstanceField? valueField = f.Type.GetFieldByName("value");
             if (hasValueField is not null && !hasValueField.Read<bool>(vt.Address, true))
             {
                 return new FieldValue(name, typeName.Replace("Nullable<", "").TrimEnd('>') + "?", "null", ValueKind.Null, null, Note(name, null), null);
@@ -312,12 +312,12 @@ public static class ObjectDescriber
 
             if (valueField is not null)
             {
-                var inner = Field(heap, valueField, vt.Address, true, depth);
+                FieldValue inner = Field(heap, valueField, vt.Address, true, depth);
                 return inner with { Name = name, TypeName = inner.TypeName + "?" };
             }
         }
 
-        var children = depth < 2 && f.Type is not null
+        List<FieldValue>? children = depth < 2 && f.Type is not null
             ? f.Type.Fields.Select(cf => Field(heap, cf, vt.Address, true, depth + 1)).ToList()
             : null;
         return new FieldValue(name, typeName, $"{{{typeName}}}", ValueKind.Struct, null, null, children);
@@ -335,10 +335,10 @@ public static class ObjectDescriber
             return $"[{position}]";
         }
 
-        var indexes = new long[array.Rank];
-        for (var d = array.Rank - 1; d >= 0; d--)
+        long[] indexes = new long[array.Rank];
+        for (int d = array.Rank - 1; d >= 0; d--)
         {
-            var length = Math.Max(1, array.GetLength(d));
+            int length = Math.Max(1, array.GetLength(d));
             indexes[d] = (position % length) + array.GetLowerBound(d);
             position /= length;
         }
@@ -349,19 +349,19 @@ public static class ObjectDescriber
     /// <summary>Elements of an array page. Reference elements are navigable; structs show one level of fields.</summary>
     public static IReadOnlyList<FieldValue> Elements(ClrObject obj, int offset, int limit)
     {
-        var type = obj.Type!;
-        var component = type.ComponentType;
-        var array = obj.AsArray();
-        var reader = type.Heap.Runtime.DataTarget.DataReader;
-        var pointerSize = reader.PointerSize;
-        var dataStart = obj.Address + (ulong)ArrayDataOffset(array, pointerSize);
-        var elementSize = (ulong)type.ComponentSize;
-        var end = Math.Min(array.Length, offset + limit);
-        var result = new List<FieldValue>();
-        for (var i = offset; i < end; i++)
+        ClrType type = obj.Type!;
+        ClrType? component = type.ComponentType;
+        ClrArray array = obj.AsArray();
+        IDataReader reader = type.Heap.Runtime.DataTarget.DataReader;
+        int pointerSize = reader.PointerSize;
+        ulong dataStart = obj.Address + (ulong)ArrayDataOffset(array, pointerSize);
+        ulong elementSize = (ulong)type.ComponentSize;
+        int end = Math.Min(array.Length, offset + limit);
+        List<FieldValue> result = new();
+        for (int i = offset; i < end; i++)
         {
-            var at = dataStart + ((ulong)i * elementSize);
-            var label = ArraySlot(array, i);
+            ulong at = dataStart + ((ulong)i * elementSize);
+            string label = ArraySlot(array, i);
             if (component is null)
             {
                 break;
@@ -369,23 +369,23 @@ public static class ObjectDescriber
 
             if (component.IsObjectReference)
             {
-                var target = reader.ReadPointer(at);
-                var child = target == 0 ? default : type.Heap.GetObject(target);
+                ulong target = reader.ReadPointer(at);
+                ClrObject child = target == 0 ? default : type.Heap.GetObject(target);
                 result.Add(target == 0
                     ? new FieldValue(label, FrameClassifier.ShortTypeName(component.Name), "null", ValueKind.Null, null, null, null)
                     : new FieldValue(label, FrameClassifier.ShortTypeName(child.Type?.Name), Identity(child), child.Type?.IsString == true ? ValueKind.String : ValueKind.Reference, target, null, null));
             }
             else if (component.IsValueType && component.ElementType == ClrElementType.Struct)
             {
-                var children = component.Fields.Select(cf => Field(type.Heap, cf, at, true, 1)).ToList();
-                var summary = string.Join(", ", children.Take(3).Select(c => $"{c.Name}: {c.Display}"));
+                List<FieldValue> children = component.Fields.Select(cf => Field(type.Heap, cf, at, true, 1)).ToList();
+                string summary = string.Join(", ", children.Take(3).Select(c => $"{c.Name}: {c.Display}"));
                 result.Add(new FieldValue(label, FrameClassifier.ShortTypeName(component.Name), summary, ValueKind.Struct, null, null, children));
             }
             else
             {
-                var bytes = new byte[elementSize];
+                byte[] bytes = new byte[elementSize];
                 reader.Read(at, bytes);
-                var display = component.ElementType switch
+                string display = component.ElementType switch
                 {
                     ClrElementType.Int32 => BitConverter.ToInt32(bytes).ToString(CultureInfo.InvariantCulture),
                     ClrElementType.Int64 => BitConverter.ToInt64(bytes).ToString(CultureInfo.InvariantCulture),
@@ -404,7 +404,7 @@ public static class ObjectDescriber
     /// <summary>A plain-English aside for suspicious nulls (the mockup's "null — never expires").</summary>
     private static string? Note(string fieldName, object? value)
     {
-        var n = fieldName.ToLowerInvariant();
+        string n = fieldName.ToLowerInvariant();
         if (value is null && (n.Contains("expir") || n.Contains("ttl") || n.Contains("evict")))
         {
             return "never expires";

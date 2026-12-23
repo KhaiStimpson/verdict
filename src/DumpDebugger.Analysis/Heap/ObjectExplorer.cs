@@ -38,19 +38,19 @@ public sealed class ObjectExplorer
 
     public ObjectView Inspect(ObjectQuery q)
     {
-        var obj = _runtime.Heap.GetObject(q.Address);
+        ClrObject obj = _runtime.Heap.GetObject(q.Address);
         if (!obj.IsValid || obj.Type is null)
         {
             throw new Core.Rpc.RpcException(new Core.Rpc.RpcError(Core.Rpc.RpcError.InvalidParams, $"0x{q.Address:x} is not the start of a live object."));
         }
 
-        var i = _index.IndexOf(q.Address);
-        var type = obj.Type;
+        int i = _index.IndexOf(q.Address);
+        ClrType type = obj.Type;
         string? stringValue = type.IsString ? obj.AsString(4096) : null;
         int? length = type.IsArray ? obj.AsArray().Length : type.IsString ? stringValue?.Length : null;
         string? preview = type.IsArray && type.ComponentType?.ElementType == ClrElementType.UInt8 ? ObjectDescriber.HexPreview(ObjectDescriber.ReadBytes(obj, 16)) : null;
         // Byte arrays get the hex/ASCII preview instead of one row per byte.
-        var elements = type.IsArray && type.ComponentType?.ElementType != ClrElementType.UInt8
+        IReadOnlyList<FieldValue>? elements = type.IsArray && type.ComponentType?.ElementType != ClrElementType.UInt8
             ? ObjectDescriber.Elements(obj, q.ElementOffset, Math.Clamp(q.ElementLimit, 1, 500))
             : null;
 
@@ -72,11 +72,11 @@ public sealed class ObjectExplorer
 
     public Page<Referrer> Referrers(ReferrersQuery q)
     {
-        var i = RequireIndex(q.Address);
-        var sources = _index.ReferrersOf(i).ToArray();
-        var page = sources.Skip(q.Offset).Take(Math.Clamp(q.Limit, 1, 200)).Select(s =>
+        int i = RequireIndex(q.Address);
+        int[] sources = _index.ReferrersOf(i).ToArray();
+        List<Referrer> page = sources.Skip(q.Offset).Take(Math.Clamp(q.Limit, 1, 200)).Select(s =>
         {
-            var obj = _runtime.Heap.GetObject(_index.Addresses[s]);
+            ClrObject obj = _runtime.Heap.GetObject(_index.Addresses[s]);
             return new Referrer(
                 EntityUri.ObjectRef(obj.Address, ObjectDescriber.Identity(obj), obj.Type?.Name),
                 FrameClassifier.ShortTypeName(obj.Type?.Name),
@@ -87,9 +87,9 @@ public sealed class ObjectExplorer
 
     public Page<InstanceRow> Instances(InstancesQuery q)
     {
-        var typeIds = _index.Types.Select((t, id) => (t, id)).Where(x => x.t.Name == q.TypeName).Select(x => x.id).ToHashSet();
-        var matches = new List<int>();
-        for (var i = 0; i < _index.Count; i++)
+        HashSet<int> typeIds = _index.Types.Select((t, id) => (t, id)).Where(x => x.t.Name == q.TypeName).Select(x => x.id).ToHashSet();
+        List<int> matches = new();
+        for (int i = 0; i < _index.Count; i++)
         {
             if (typeIds.Contains(_index.TypeIds[i]))
             {
@@ -97,7 +97,7 @@ public sealed class ObjectExplorer
             }
         }
 
-        var page = matches.OrderByDescending(i => _index.Sizes[i]).Skip(q.Offset).Take(Math.Clamp(q.Limit, 1, 500))
+        List<InstanceRow> page = matches.OrderByDescending(i => _index.Sizes[i]).Skip(q.Offset).Take(Math.Clamp(q.Limit, 1, 500))
             .Select(i => new InstanceRow(
                 EntityUri.Object(_index.Addresses[i]),
                 _index.Addresses[i],
@@ -110,8 +110,8 @@ public sealed class ObjectExplorer
 
     public IReadOnlyList<LargeObject> LargeObjects(int max = 40)
     {
-        var top = new PriorityQueue<int, long>();
-        for (var i = 0; i < _index.Count; i++)
+        PriorityQueue<int, long> top = new();
+        for (int i = 0; i < _index.Count; i++)
         {
             if (_index.Sizes[i] < 85_000)
             {
@@ -125,19 +125,19 @@ public sealed class ObjectExplorer
             }
         }
 
-        var list = new List<int>();
+        List<int> list = new();
         while (top.Count > 0)
         {
             list.Add(top.Dequeue());
         }
 
         list.Reverse();
-        var pinned = Roots().Where(r => r.Value.Kind is RootKind.PinnedHandle or RootKind.AsyncPinned).Select(r => r.Key).ToHashSet();
+        HashSet<int> pinned = Roots().Where(r => r.Value.Kind is RootKind.PinnedHandle or RootKind.AsyncPinned).Select(r => r.Key).ToHashSet();
         return list.Select(i =>
         {
-            var obj = _runtime.Heap.GetObject(_index.Addresses[i]);
-            var owner = FirstAppReferrer(i, 4);
-            var detail = owner is { } o ? $"{FrameClassifier.ShortTypeName(_index.TypeOf(o.Index).Name)}.{o.Field}" : null;
+            ClrObject obj = _runtime.Heap.GetObject(_index.Addresses[i]);
+            (int Index, string Field)? owner = FirstAppReferrer(i, 4);
+            string? detail = owner is { } o ? $"{FrameClassifier.ShortTypeName(_index.TypeOf(o.Index).Name)}.{o.Field}" : null;
             return new LargeObject(
                 EntityUri.Object(obj.Address),
                 obj.Address,
@@ -157,12 +157,12 @@ public sealed class ObjectExplorer
     /// </summary>
     public string OwnerAwareIdentity(int i)
     {
-        var obj = _runtime.Heap.GetObject(_index.Addresses[i]);
-        var type = obj.Type;
-        var isBytes = type?.IsArray == true && type.ComponentType?.ElementType == ClrElementType.UInt8;
-        var what = isBytes ? ObjectDescriber.SniffBytes(obj) : null;
-        var own = ObjectDescriber.IdentifyingString(obj);
-        var owner = FirstAppReferrer(i, 4);
+        ClrObject obj = _runtime.Heap.GetObject(_index.Addresses[i]);
+        ClrType? type = obj.Type;
+        bool isBytes = type?.IsArray == true && type.ComponentType?.ElementType == ClrElementType.UInt8;
+        string? what = isBytes ? ObjectDescriber.SniffBytes(obj) : null;
+        string? own = ObjectDescriber.IdentifyingString(obj);
+        (int Index, string Field)? owner = FirstAppReferrer(i, 4);
 
         string? key = own;
         if (key is null && owner is { } o)
@@ -171,8 +171,8 @@ public sealed class ObjectExplorer
         }
 
         what ??= FrameClassifier.ShortTypeName(type?.Name);
-        var holder = owner is { } ow ? Holder(ow.Index, _index.TypeIds[ow.Index]) : Holder(i, _index.TypeIds[i]);
-        var name = key is null ? what : $"{what} \"{key}\"";
+        string? holder = owner is { } ow ? Holder(ow.Index, _index.TypeIds[ow.Index]) : Holder(i, _index.TypeIds[i]);
+        string name = key is null ? what : $"{what} \"{key}\"";
         if (holder is not null)
         {
             return $"{name} in {holder}";
@@ -184,21 +184,21 @@ public sealed class ObjectExplorer
     /// <summary>The nearest application-type object that references <paramref name="i"/> (through framework collections), and the field it uses.</summary>
     private (int Index, string Field)? FirstAppReferrer(int i, int maxHops)
     {
-        var frontier = new List<int> { i };
-        var seen = new HashSet<int> { i };
-        for (var hop = 0; hop < maxHops && frontier.Count > 0; hop++)
+        List<int> frontier = new() { i };
+        HashSet<int> seen = new() { i };
+        for (int hop = 0; hop < maxHops && frontier.Count > 0; hop++)
         {
-            var next = new List<int>();
-            foreach (var cur in frontier)
+            List<int> next = new();
+            foreach (int cur in frontier)
             {
-                foreach (var s in _index.ReferrersOf(cur))
+                foreach (int s in _index.ReferrersOf(cur))
                 {
                     if (!seen.Add(s))
                     {
                         continue;
                     }
 
-                    var t = _index.TypeOf(s);
+                    ClrType t = _index.TypeOf(s);
                     if (FrameClassifier.IsAppType(t.Name, t.Module))
                     {
                         return (s, FieldPointingAt(_runtime.Heap.GetObject(_index.Addresses[s]), _index.Addresses[cur]));
@@ -221,26 +221,26 @@ public sealed class ObjectExplorer
     private string? Holder(int start, int ownerTypeId)
     {
         Statics();
-        var frontier = new List<int> { start };
-        var seen = new HashSet<int> { start };
-        for (var hop = 0; hop < 6 && frontier.Count > 0; hop++)
+        List<int> frontier = new() { start };
+        HashSet<int> seen = new() { start };
+        for (int hop = 0; hop < 6 && frontier.Count > 0; hop++)
         {
-            var next = new List<int>();
-            foreach (var cur in frontier)
+            List<int> next = new();
+            foreach (int cur in frontier)
             {
-                if (_statics!.TryGetValue(_index.Addresses[cur], out var label))
+                if (_statics!.TryGetValue(_index.Addresses[cur], out string? label))
                 {
                     return label[..label.LastIndexOf('.')];
                 }
 
-                foreach (var s in _index.ReferrersOf(cur))
+                foreach (int s in _index.ReferrersOf(cur))
                 {
                     if (!seen.Add(s))
                     {
                         continue;
                     }
 
-                    var t = _index.TypeOf(s);
+                    ClrType t = _index.TypeOf(s);
                     if (_index.TypeIds[s] != ownerTypeId && FrameClassifier.IsAppType(t.Name, t.Module))
                     {
                         return FrameClassifier.ShortTypeName(t.Name);
@@ -261,34 +261,34 @@ public sealed class ObjectExplorer
 
     public RootPathsResult FindRoots(RootsQuery q, CancellationToken ct)
     {
-        var sw = Stopwatch.StartNew();
-        var target = RequireIndex(q.Address);
-        var roots = Roots();
-        var statics = Statics();
-        var attachedTo = AttachedTo();
-        var n = _index.Count;
+        Stopwatch sw = Stopwatch.StartNew();
+        int target = RequireIndex(q.Address);
+        Dictionary<int, RootInfo> roots = Roots();
+        Dictionary<ulong, string> statics = Statics();
+        ILookup<int, int> attachedTo = AttachedTo();
+        int n = _index.Count;
         _parent ??= new int[n];
         _stamp ??= new int[n];
-        var gen = ++_generation;
+        int gen = ++_generation;
 
-        var paths = new List<RootPath>();
-        var maxPaths = q.Mode == RootPathMode.Shortest ? 1 : Math.Clamp(q.MaxPaths, 1, 50);
-        var queue = new Queue<(int Node, int Depth)>();
+        List<RootPath> paths = new();
+        int maxPaths = q.Mode == RootPathMode.Shortest ? 1 : Math.Clamp(q.MaxPaths, 1, 50);
+        Queue<(int Node, int Depth)> queue = new();
         queue.Enqueue((target, 0));
         _stamp[target] = gen;
         _parent[target] = -1;
-        var visits = 0;
-        var truncated = false;
+        int visits = 0;
+        bool truncated = false;
 
         while (queue.Count > 0 && paths.Count < maxPaths)
         {
-            var (cur, depth) = queue.Dequeue();
+            (int cur, int depth) = queue.Dequeue();
             if (++visits % 4096 == 0)
             {
                 ct.ThrowIfCancellationRequested();
             }
 
-            var root = RootOf(cur, roots, statics);
+            RootInfo? root = RootOf(cur, roots, statics);
             if (root is not null)
             {
                 paths.Add(BuildPath(root, cur));
@@ -304,13 +304,13 @@ public sealed class ObjectExplorer
                 continue;
             }
 
-            foreach (var s in _index.ReferrersOf(cur))
+            foreach (int s in _index.ReferrersOf(cur))
             {
                 Visit(s);
             }
 
             // A dependent handle has no field pointing at its value, but keeps it alive as long as its key.
-            foreach (var key in attachedTo[cur])
+            foreach (int key in attachedTo[cur])
             {
                 Visit(key);
             }
@@ -328,18 +328,18 @@ public sealed class ObjectExplorer
             }
         }
 
-        var unrooted = paths.Count == 0 && !truncated;
+        bool unrooted = paths.Count == 0 && !truncated;
         return new RootPathsResult(paths, truncated, unrooted, sw.Elapsed.TotalSeconds, Explain(paths, unrooted, truncated));
     }
 
     private RootPath BuildPath(RootInfo root, int rootNode)
     {
-        var steps = new List<RootPathStep>();
-        for (var cur = rootNode; cur >= 0; cur = _parent![cur])
+        List<RootPathStep> steps = new();
+        for (int cur = rootNode; cur >= 0; cur = _parent![cur])
         {
-            var obj = _runtime.Heap.GetObject(_index.Addresses[cur]);
-            var next = _parent![cur];
-            var via = next < 0 ? null
+            ClrObject obj = _runtime.Heap.GetObject(_index.Addresses[cur]);
+            int next = _parent![cur];
+            string? via = next < 0 ? null
                 : _index.ReferrersOf(next).Contains(cur) ? FieldPointingAt(obj, _index.Addresses[next])
                 : "ConditionalWeakTable entry";
             steps.Add(new RootPathStep(
@@ -368,8 +368,8 @@ public sealed class ObjectExplorer
             return "No root found within the search limits. The object is referenced through a very long or very wide chain; try a referrer instead.";
         }
 
-        var root = paths[0].Root;
-        var text = root.Kind switch
+        RootInfo root = paths[0].Root;
+        string text = root.Kind switch
         {
             RootKind.Static => $"A static field ({Code(root.Label.Replace("static ", ""))}) keeps this alive for the life of the process. Unless something removes it from there, it will never be collected.",
             RootKind.Stack => $"A local variable ({root.Detail}) keeps this alive until that method returns.",
@@ -383,7 +383,7 @@ public sealed class ObjectExplorer
 
     private RootInfo? RootOf(int i, Dictionary<int, RootInfo> roots, Dictionary<ulong, string> statics)
     {
-        if (statics.TryGetValue(_index.Addresses[i], out var label))
+        if (statics.TryGetValue(_index.Addresses[i], out string? label))
         {
             return new RootInfo(RootKind.Static, $"static {label}", "static field", null);
         }
@@ -398,10 +398,10 @@ public sealed class ObjectExplorer
             return _roots;
         }
 
-        var map = new Dictionary<int, RootInfo>();
-        foreach (var root in _runtime.Heap.EnumerateRoots())
+        Dictionary<int, RootInfo> map = new();
+        foreach (ClrRoot root in _runtime.Heap.EnumerateRoots())
         {
-            var i = _index.IndexOf(_runtime.Heap.ObjectOf(root).Address);
+            int i = _index.IndexOf(_runtime.Heap.ObjectOf(root).Address);
             if (i < 0 || map.ContainsKey(i) && root.RootKind != ClrRootKind.Stack)
             {
                 continue;
@@ -421,7 +421,7 @@ public sealed class ObjectExplorer
                 _ => new RootInfo(RootKind.Other, root.RootKind.ToString(), "GC root", null),
             };
 
-            if (!map.TryGetValue(i, out var existing) || Rank(info.Kind) < Rank(existing.Kind))
+            if (!map.TryGetValue(i, out RootInfo? existing) || Rank(info.Kind) < Rank(existing.Kind))
             {
                 map[i] = info;
             }
@@ -447,10 +447,10 @@ public sealed class ObjectExplorer
 
     private static RootInfo StackRoot(ClrStackRoot sr)
     {
-        var thread = sr.StackFrame?.Thread;
-        var method = sr.StackFrame?.Method;
-        var where = method is null ? "a runtime frame" : FrameClassifier.DisplayName(method);
-        var id = thread?.ManagedThreadId;
+        ClrThread? thread = sr.StackFrame?.Thread;
+        ClrMethod? method = sr.StackFrame?.Method;
+        string where = method is null ? "a runtime frame" : FrameClassifier.DisplayName(method);
+        int? id = thread?.ManagedThreadId;
         return new RootInfo(RootKind.Stack, $"local in {where}", $"a local in {Code(where)} on thread #{id}", id);
     }
 
@@ -460,9 +460,9 @@ public sealed class ObjectExplorer
     /// <summary>Static reference fields across loaded types: value address → "Type.field". Needs no index, so the reachability mark can use it.</summary>
     public static Dictionary<ulong, string> ReadStatics(ClrRuntime runtime)
     {
-        var map = new Dictionary<ulong, string>();
-        var domains = runtime.AppDomains.ToList();
-        foreach (var module in runtime.EnumerateModules())
+        Dictionary<ulong, string> map = new();
+        List<ClrAppDomain> domains = runtime.AppDomains.ToList();
+        foreach (ClrModule module in runtime.EnumerateModules())
         {
             IEnumerable<(ulong MethodTable, int Token)> types;
             try
@@ -474,26 +474,26 @@ public sealed class ObjectExplorer
                 continue;
             }
 
-            foreach (var (mt, _) in types)
+            foreach ((ulong mt, _) in types)
             {
-                var type = runtime.GetTypeByMethodTable(mt);
+                ClrType? type = runtime.GetTypeByMethodTable(mt);
                 if (type is null)
                 {
                     continue;
                 }
 
-                foreach (var sf in type.StaticFields)
+                foreach (ClrStaticField sf in type.StaticFields)
                 {
                     if (!sf.IsObjectReference)
                     {
                         continue;
                     }
 
-                    foreach (var domain in domains)
+                    foreach (ClrAppDomain domain in domains)
                     {
                         try
                         {
-                            var value = sf.ReadObject(domain);
+                            ClrObject value = sf.ReadObject(domain);
                             if (!value.IsNull)
                             {
                                 map.TryAdd(value.Address, $"{FrameClassifier.ShortTypeName(type.Name)}.{LockModelBuilder.CleanFieldName(sf.Name)}");
@@ -519,26 +519,26 @@ public sealed class ObjectExplorer
             // millions of ClrMD references (an Order[4_000_000] took seconds the other way).
             if (parent.Type is { IsArray: true, ComponentType.IsObjectReference: true } arrayType)
             {
-                var index = FindPointerInArray(parent, arrayType, child);
+                long index = FindPointerInArray(parent, arrayType, child);
                 if (index >= 0)
                 {
                     return ObjectDescriber.ArraySlot(parent.AsArray(), index);
                 }
             }
 
-            foreach (var r in parent.EnumerateReferencesWithFields(carefully: false, considerDependantHandles: false))
+            foreach (ClrReference r in parent.EnumerateReferencesWithFields(carefully: false, considerDependantHandles: false))
             {
                 if (r.Object.Address != child)
                 {
                     continue;
                 }
 
-                var inner = r.InnerField is { Field: { } innerField } ? "." + LockModelBuilder.CleanFieldName(innerField.Name) : "";
+                string inner = r.InnerField is { Field: { } innerField } ? "." + LockModelBuilder.CleanFieldName(innerField.Name) : "";
                 if (r.IsArrayElement && parent.Type?.ComponentSize is > 0 and var size)
                 {
-                    var pointerSize = parent.Type.Heap.Runtime.DataTarget.DataReader.PointerSize;
-                    var array = parent.AsArray();
-                    var index = (r.Offset - ObjectDescriber.ArrayDataOffset(array, pointerSize)) / size;
+                    int pointerSize = parent.Type.Heap.Runtime.DataTarget.DataReader.PointerSize;
+                    ClrArray array = parent.AsArray();
+                    int index = (r.Offset - ObjectDescriber.ArrayDataOffset(array, pointerSize)) / size;
                     return ObjectDescriber.ArraySlot(array, index) + inner;
                 }
 
@@ -559,25 +559,25 @@ public sealed class ObjectExplorer
 
     private static long FindPointerInArray(ClrObject array, ClrType type, ulong target)
     {
-        var reader = type.Heap.Runtime.DataTarget.DataReader;
-        var pointerSize = reader.PointerSize;
-        var elements = array.AsArray();
-        var length = elements.Length;
-        var data = array.Address + (ulong)ObjectDescriber.ArrayDataOffset(elements, pointerSize);
+        IDataReader reader = type.Heap.Runtime.DataTarget.DataReader;
+        int pointerSize = reader.PointerSize;
+        ClrArray elements = array.AsArray();
+        int length = elements.Length;
+        ulong data = array.Address + (ulong)ObjectDescriber.ArrayDataOffset(elements, pointerSize);
         const int chunk = 64 * 1024;
-        var buffer = new byte[chunk * pointerSize];
+        byte[] buffer = new byte[chunk * pointerSize];
         for (long start = 0; start < length; start += chunk)
         {
-            var n = (int)Math.Min(chunk, length - start);
-            var span = buffer.AsSpan(0, n * pointerSize);
+            int n = (int)Math.Min(chunk, length - start);
+            Span<byte> span = buffer.AsSpan(0, n * pointerSize);
             if (reader.Read(data + (ulong)(start * pointerSize), span) != span.Length)
             {
                 return -1;
             }
 
-            for (var i = 0; i < n; i++)
+            for (int i = 0; i < n; i++)
             {
-                var value = pointerSize == 8 ? BitConverter.ToUInt64(span.Slice(i * 8, 8)) : BitConverter.ToUInt32(span.Slice(i * 4, 4));
+                ulong value = pointerSize == 8 ? BitConverter.ToUInt64(span.Slice(i * 8, 8)) : BitConverter.ToUInt32(span.Slice(i * 4, 4));
                 if (value == target)
                 {
                     return start + i;
@@ -590,7 +590,7 @@ public sealed class ObjectExplorer
 
     private int RequireIndex(ulong address)
     {
-        var i = _index.IndexOf(address);
+        int i = _index.IndexOf(address);
         return i >= 0
             ? i
             : throw new Core.Rpc.RpcException(new Core.Rpc.RpcError(Core.Rpc.RpcError.InvalidParams, $"0x{address:x} is not a live object in this dump."));

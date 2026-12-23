@@ -24,13 +24,19 @@ public sealed class WorkerSession : IAsyncDisposable
         Architecture = architecture;
         process.Exited += (_, _) =>
         {
-            if (_disposing) return;
+            if (_disposing)
+            {
+                return;
+            }
+
             int exitCode;
             try { exitCode = process.ExitCode; }
             catch (InvalidOperationException) { return; } // Dispose may race the exit callback.
             if (!_disposing)
+            {
                 onNotification("worker.status", ContractJson.ToElement(new WorkerStatus(WorkerState.Exited,
                     architecture.ToString(), null, $"Worker exited unexpectedly (exit code {exitCode}).")));
+            }
         };
         process.EnableRaisingEvents = true;
     }
@@ -50,15 +56,15 @@ public sealed class WorkerSession : IAsyncDisposable
         Action<string, JsonElement?> onNotification,
         CancellationToken ct = default)
     {
-        var architecture = MinidumpArchitectureSniffer.Sniff(dumpPath);
-        var pipeName = $"DumpDebugger-{Guid.NewGuid():N}";
-        var process = WorkerLauncher.Launch(architecture, pipeName);
+        DumpArchitecture architecture = MinidumpArchitectureSniffer.Sniff(dumpPath);
+        string pipeName = $"DumpDebugger-{Guid.NewGuid():N}";
+        Process process = WorkerLauncher.Launch(architecture, pipeName);
 
         try
         {
-            var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            NamedPipeClientStream pipe = new(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
             await pipe.ConnectAsync(15_000, ct).ConfigureAwait(false);
-            var connection = new RpcConnection(pipe);
+            RpcConnection connection = new(pipe);
             connection.NotificationReceived += onNotification;
             connection.Start();
             return new WorkerSession(process, connection, architecture, onNotification);

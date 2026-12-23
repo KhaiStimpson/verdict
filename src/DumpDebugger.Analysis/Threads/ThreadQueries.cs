@@ -9,7 +9,7 @@ public static class ThreadQueries
 {
     public static ThreadGroupsResult Groups(IReadOnlyList<ThreadRecord> threads, ThreadGroupsQuery query)
     {
-        var counts = new List<ThreadStateCount>
+        List<ThreadStateCount> counts = new()
         {
             new(ThreadStateFilter.All, threads.Count),
             new(ThreadStateFilter.Blocked, threads.Count(t => t.State == ThreadState.Blocked)),
@@ -18,7 +18,7 @@ public static class ThreadQueries
             new(ThreadStateFilter.Idle, threads.Count(t => t.State == ThreadState.Idle)),
         };
 
-        var filtered = threads.Where(t => Matches(t, query)).ToList();
+        List<ThreadRecord> filtered = threads.Where(t => Matches(t, query)).ToList();
         IEnumerable<IGrouping<string, ThreadRecord>> grouped = query.GroupBy switch
         {
             ThreadGrouping.Request => filtered.GroupBy(t => t.Request is { } r ? $"request:{r}:{t.StateLabel}" : t.GroupKey),
@@ -26,7 +26,7 @@ public static class ThreadQueries
             _ => filtered.GroupBy(t => t.GroupKey),
         };
 
-        var groups = grouped.Select(g => ToGroup(g.Key, g.ToList()))
+        List<ThreadGroup> groups = grouped.Select(g => ToGroup(g.Key, g.ToList()))
             .OrderByDescending(g => g.InDeadlock)
             .ThenByDescending(g => g.WhereIsApp)
             .ThenBy(g => StateRank(g.State))
@@ -39,11 +39,11 @@ public static class ThreadQueries
 
     private static ThreadGroup ToGroup(string key, List<ThreadRecord> members)
     {
-        var first = members[0];
-        var requests = members.Select(m => m.Request).Distinct().ToList();
-        var request = requests.Count == 1 ? requests[0] : requests.Count(r => r is not null) > 1 ? $"{requests.Count(r => r is not null)} different requests" : requests.FirstOrDefault(r => r is not null);
-        var labels = members.Select(m => m.StateLabel).Distinct().ToList();
-        var where = members.Count == 1 || members.All(m => m.Where == first.Where) ? first.Where ?? "?" : first.Where + " …";
+        ThreadRecord first = members[0];
+        List<string?> requests = members.Select(m => m.Request).Distinct().ToList();
+        string? request = requests.Count == 1 ? requests[0] : requests.Count(r => r is not null) > 1 ? $"{requests.Count(r => r is not null)} different requests" : requests.FirstOrDefault(r => r is not null);
+        List<string> labels = members.Select(m => m.StateLabel).Distinct().ToList();
+        string where = members.Count == 1 || members.All(m => m.Where == first.Where) ? first.Where ?? "?" : first.Where + " …";
         return new ThreadGroup(
             key,
             members.Count,
@@ -66,7 +66,7 @@ public static class ThreadQueries
 
     private static bool Matches(ThreadRecord t, ThreadGroupsQuery q)
     {
-        var stateOk = q.State switch
+        bool stateOk = q.State switch
         {
             ThreadStateFilter.Blocked => t.State == ThreadState.Blocked,
             ThreadStateFilter.Waiting => t.State == ThreadState.Waiting,
@@ -84,7 +84,7 @@ public static class ThreadQueries
             return true;
         }
 
-        var s = q.Search.Trim().TrimStart('#');
+        string s = q.Search.Trim().TrimStart('#');
         return t.Id.ToString() == s
                || (t.Where?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false)
                || (t.Request?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false)
@@ -93,19 +93,19 @@ public static class ThreadQueries
 
     public static ThreadDetail Detail(ThreadRecord t, IReadOnlyList<ThreadRecord> threads, LockModel locks)
     {
-        var holds = t.Holds.Where(locks.Locks.ContainsKey).Select(h => locks.Locks[h].Ref).ToList();
-        EntityRef? waitingFor = t.WaitingOnLock is { } w && locks.Locks.TryGetValue(w, out var wl) ? wl.Ref : null;
+        List<EntityRef> holds = t.Holds.Where(locks.Locks.ContainsKey).Select(h => locks.Locks[h].Ref).ToList();
+        EntityRef? waitingFor = t.WaitingOnLock is { } w && locks.Locks.TryGetValue(w, out LockRecord? wl) ? wl.Ref : null;
         EntityRef? owner = t.WaitingOnThread is { } o ? EntityUri.ThreadRef(o, threads.FirstOrDefault(x => x.Id == o)?.Request) : null;
 
-        var lockAddresses = locks.Locks.Keys.ToHashSet();
-        var stackObjects = t.Roots
+        HashSet<ulong> lockAddresses = locks.Locks.Keys.ToHashSet();
+        List<EntityRef> stackObjects = t.Roots
             .Where(r => r.IsAppType || (r.TypeName?.Contains("HttpContext", StringComparison.Ordinal) ?? false))
             .Where(r => !lockAddresses.Contains(r.Address))
             .Take(12)
             .Select(r => EntityUri.ObjectRef(r.Address, FrameClassifier.ShortTypeName(r.TypeName), r.TypeName))
             .ToList();
 
-        var same = threads.Where(x => x.Id != t.Id && x.GroupKey == t.GroupKey).Select(x => x.Id).ToList();
+        List<int> same = threads.Where(x => x.Id != t.Id && x.GroupKey == t.GroupKey).Select(x => x.Id).ToList();
         return new ThreadDetail(t.ToSummary(), t.Frames, holds, waitingFor, owner, stackObjects, same);
     }
 }

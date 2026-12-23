@@ -9,7 +9,7 @@ using Microsoft.Diagnostics.NETCore.Client;
 // dump of it and kills it.
 if (args is ["--list"])
 {
-    foreach (var s in ScenarioCatalog.All)
+    foreach (Scenario s in ScenarioCatalog.All)
     {
         Console.WriteLine($"{s.Name,-16} {s.Description}");
     }
@@ -29,12 +29,12 @@ if (args.Length < 1)
     return 1;
 }
 
-var outputPath = Path.GetFullPath(args[0]);
-var scenario = args.Length >= 3 && args[1] == "--scenario" ? args[2] : "simple";
-var definition = ScenarioCatalog.Get(scenario); // also validates the name before launching anything
-var crash = definition.Crashes;
+string outputPath = Path.GetFullPath(args[0]);
+string scenario = args.Length >= 3 && args[1] == "--scenario" ? args[2] : "simple";
+Scenario definition = ScenarioCatalog.Get(scenario); // also validates the name before launching anything
+bool crash = definition.Crashes;
 
-var psi = new ProcessStartInfo(Environment.ProcessPath!, $"--victim \"{scenario}\"")
+ProcessStartInfo psi = new(Environment.ProcessPath!, $"--victim \"{scenario}\"")
 {
     UseShellExecute = false,
     RedirectStandardOutput = true,
@@ -57,11 +57,11 @@ if (crash)
     psi.Environment["DOTNET_DbgMiniDumpName"] = outputPath;
 }
 
-using var victim = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start victim process.");
+using Process victim = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start victim process.");
 if (crash)
 {
     await victim.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(90));
-    for (var i = 0; i < 100 && !File.Exists(outputPath); i++)
+    for (int i = 0; i < 100 && !File.Exists(outputPath); i++)
     {
         await Task.Delay(100);
     }
@@ -70,11 +70,11 @@ if (crash)
     return File.Exists(outputPath) ? 0 : 1;
 }
 
-var deadline = Task.Delay(TimeSpan.FromSeconds(90));
+Task deadline = Task.Delay(TimeSpan.FromSeconds(90));
 string? line;
 while (true)
 {
-    var read = victim.StandardOutput.ReadLineAsync();
+    Task<string?> read = victim.StandardOutput.ReadLineAsync();
     if (await Task.WhenAny(read, deadline) == deadline)
     {
         Console.Error.WriteLine("Victim process did not signal readiness within 90 s.");

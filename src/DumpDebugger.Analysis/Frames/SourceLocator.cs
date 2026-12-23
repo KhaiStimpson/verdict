@@ -50,7 +50,7 @@ public sealed class SourceLocator : IDisposable
 
     public SourceLocation Locate(ClrMethod method, int ilOffset)
     {
-        var module = method.Type?.Module;
+        ClrModule? module = method.Type?.Module;
         if (module is null || method.MetadataToken == 0)
         {
             return default;
@@ -58,7 +58,7 @@ public sealed class SourceLocator : IDisposable
 
         lock (_sync)
         {
-            var pdb = Resolve(module);
+            Pdb pdb = Resolve(module);
             if (pdb.Reader is not { } reader)
             {
                 return default;
@@ -66,10 +66,10 @@ public sealed class SourceLocator : IDisposable
 
             try
             {
-                var handle = MetadataTokens.MethodDebugInformationHandle((int)(method.MetadataToken & 0x00ffffff));
-                var info = reader.GetMethodDebugInformation(handle);
+                MethodDebugInformationHandle handle = MetadataTokens.MethodDebugInformationHandle((int)(method.MetadataToken & 0x00ffffff));
+                MethodDebugInformation info = reader.GetMethodDebugInformation(handle);
                 SequencePoint? best = null;
-                foreach (var sp in info.GetSequencePoints())
+                foreach (SequencePoint sp in info.GetSequencePoints())
                 {
                     if (sp.IsHidden || sp.Offset > ilOffset)
                     {
@@ -84,7 +84,7 @@ public sealed class SourceLocator : IDisposable
 
                 if (best is { } point && !point.Document.IsNil)
                 {
-                    var path = reader.GetString(reader.GetDocument(point.Document).Name);
+                    string path = reader.GetString(reader.GetDocument(point.Document).Name);
                     _documents.TryAdd(path, (pdb, point.Document));
                     return new SourceLocation(FileNameOf(path), point.StartLine, path);
                 }
@@ -103,7 +103,7 @@ public sealed class SourceLocator : IDisposable
     {
         lock (_sync)
         {
-            var pdb = Resolve(module);
+            Pdb pdb = Resolve(module);
             return new SymbolModule(
                 Path.GetFileName(module.Name) is { Length: > 0 } name ? name : "(unnamed module)",
                 string.IsNullOrEmpty(module.Name) ? null : module.Name,
@@ -121,18 +121,18 @@ public sealed class SourceLocator : IDisposable
     {
         lock (_sync)
         {
-            if (!_documents.TryGetValue(query.Path, out var known))
+            if (!_documents.TryGetValue(query.Path, out (Pdb Pdb, DocumentHandle Handle) known))
             {
                 return Unavailable(query, "No frame in this dump points at that file.");
             }
 
             byte[]? bytes = null;
-            var origin = SourceOrigin.None;
+            SourceOrigin origin = SourceOrigin.None;
             string? resolved = null;
-            var modified = false;
+            bool modified = false;
             try
             {
-                var reader = known.Pdb.Reader!;
+                MetadataReader reader = known.Pdb.Reader!;
                 bytes = EmbeddedSource(reader, known.Handle);
                 if (bytes is not null)
                 {
@@ -141,7 +141,7 @@ public sealed class SourceLocator : IDisposable
                 else if (FindOnDisk(query.Path) is { } found)
                 {
                     (resolved, origin) = found;
-                    var info = new FileInfo(resolved);
+                    FileInfo info = new(resolved);
                     if (info.Length > MaxSourceBytes)
                     {
                         return Unavailable(query, $"{resolved} is too large to preview.");
@@ -163,12 +163,12 @@ public sealed class SourceLocator : IDisposable
                     : "The file wasn't found at the path recorded by the build or under the source folders.");
             }
 
-            using var text = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-            var context = Math.Clamp(query.Context, 0, 50);
-            var first = Math.Max(1, query.Line - context);
-            var last = query.Line + context;
-            var lines = new List<SourceLine>();
-            for (var number = 1; number <= last && text.ReadLine() is { } line; number++)
+            using StreamReader text = new(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            int context = Math.Clamp(query.Context, 0, 50);
+            int first = Math.Max(1, query.Line - context);
+            int last = query.Line + context;
+            List<SourceLine> lines = new();
+            for (int number = 1; number <= last && text.ReadLine() is { } line; number++)
             {
                 if (number >= first)
                 {
@@ -187,8 +187,8 @@ public sealed class SourceLocator : IDisposable
 
     private Pdb Resolve(ClrModule module)
     {
-        var key = string.IsNullOrEmpty(module.Name) ? $"@{module.Address:x}" : module.Name;
-        if (!_pdbs.TryGetValue(key, out var pdb))
+        string key = string.IsNullOrEmpty(module.Name) ? $"@{module.Address:x}" : module.Name;
+        if (!_pdbs.TryGetValue(key, out Pdb? pdb))
         {
             pdb = Open(module);
             _pdbs[key] = pdb;
@@ -217,7 +217,7 @@ public sealed class SourceLocator : IDisposable
     {
         lock (_sync)
         {
-            var pdb = Open(modulePath, expected);
+            Pdb pdb = Open(modulePath, expected);
             pdb.Provider?.Dispose();
             return new SymbolModule(Path.GetFileName(modulePath) ?? "", modulePath, pdb.State, pdb.Path, pdb.Detail);
         }
@@ -225,7 +225,7 @@ public sealed class SourceLocator : IDisposable
 
     private Pdb Open(string? modulePath, PdbInfo? expected)
     {
-        var pdbName = Path.GetFileName(expected?.Path) is { Length: > 0 } recorded
+        string? pdbName = Path.GetFileName(expected?.Path) is { Length: > 0 } recorded
             ? recorded
             : modulePath is null ? null : Path.ChangeExtension(Path.GetFileName(modulePath), ".pdb");
         if (pdbName is null)
@@ -242,7 +242,7 @@ public sealed class SourceLocator : IDisposable
                 return null;
             }
 
-            var result = embedded ? LoadEmbedded(path, expected) : LoadFile(path, expected);
+            Pdb? result = embedded ? LoadEmbedded(path, expected) : LoadFile(path, expected);
             if (result?.State == SymbolState.Loaded)
             {
                 return result;
@@ -257,7 +257,7 @@ public sealed class SourceLocator : IDisposable
             return null;
         }
 
-        var found = Try(modulePath is null ? null : Path.ChangeExtension(modulePath, ".pdb"))
+        Pdb? found = Try(modulePath is null ? null : Path.ChangeExtension(modulePath, ".pdb"))
             ?? Try(modulePath, embedded: true)
             ?? Try(expected?.Path);
         if (found is not null)
@@ -265,7 +265,7 @@ public sealed class SourceLocator : IDisposable
             return found;
         }
 
-        foreach (var root in _symbolPaths)
+        foreach (string root in _symbolPaths)
         {
             found = Try(Path.Combine(root, pdbName));
             if (found is null && expected is { } id)
@@ -281,9 +281,9 @@ public sealed class SourceLocator : IDisposable
             }
         }
 
-        if (PdbIndex().TryGetValue(pdbName, out var candidates))
+        if (PdbIndex().TryGetValue(pdbName, out List<string>? candidates))
         {
-            foreach (var candidate in candidates)
+            foreach (string candidate in candidates)
             {
                 if (Try(candidate) is { } match)
                 {
@@ -304,7 +304,7 @@ public sealed class SourceLocator : IDisposable
         {
             stream = File.OpenRead(path);
             Span<byte> magic = stackalloc byte[4];
-            var read = stream.Read(magic);
+            int read = stream.Read(magic);
             stream.Position = 0;
             if (read < 4 || magic[0] != (byte)'B' || magic[1] != (byte)'S' || magic[2] != (byte)'J' || magic[3] != (byte)'B')
             {
@@ -313,7 +313,7 @@ public sealed class SourceLocator : IDisposable
                     "This is a Windows (native-format) PDB. Rebuild with <DebugType>portable</DebugType> or <DebugType>embedded</DebugType> to get line numbers.");
             }
 
-            var provider = MetadataReaderProvider.FromPortablePdbStream(stream);
+            MetadataReaderProvider provider = MetadataReaderProvider.FromPortablePdbStream(stream);
             stream = null; // the provider owns it now
             return Accept(provider, path, expected, "Portable PDB");
         }
@@ -328,8 +328,8 @@ public sealed class SourceLocator : IDisposable
     {
         try
         {
-            using var pe = new PEReader(File.OpenRead(modulePath));
-            foreach (var entry in pe.ReadDebugDirectory())
+            using PEReader pe = new(File.OpenRead(modulePath));
+            foreach (DebugDirectoryEntry entry in pe.ReadDebugDirectory())
             {
                 if (entry.Type == DebugDirectoryEntryType.EmbeddedPortablePdb)
                 {
@@ -349,10 +349,10 @@ public sealed class SourceLocator : IDisposable
     {
         try
         {
-            var reader = provider.GetMetadataReader();
+            MetadataReader reader = provider.GetMetadataReader();
             if (expected is { } id && id.Guid != Guid.Empty && reader.DebugMetadataHeader is { } header)
             {
-                var actual = new BlobContentId(header.Id).Guid;
+                Guid actual = new BlobContentId(header.Id).Guid;
                 if (actual != id.Guid)
                 {
                     provider.Dispose();
@@ -378,17 +378,17 @@ public sealed class SourceLocator : IDisposable
             return _pdbIndex;
         }
 
-        var index = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, MaxRecursionDepth = 12, AttributesToSkip = FileAttributes.ReparsePoint };
-        var total = 0;
-        foreach (var root in _symbolPaths)
+        Dictionary<string, List<string>> index = new(StringComparer.OrdinalIgnoreCase);
+        EnumerationOptions options = new() { RecurseSubdirectories = true, IgnoreInaccessible = true, MaxRecursionDepth = 12, AttributesToSkip = FileAttributes.ReparsePoint };
+        int total = 0;
+        foreach (string root in _symbolPaths)
         {
             try
             {
-                foreach (var file in Directory.EnumerateFiles(root, "*.pdb", options))
+                foreach (string file in Directory.EnumerateFiles(root, "*.pdb", options))
                 {
-                    var name = Path.GetFileName(file);
-                    if (!index.TryGetValue(name, out var list))
+                    string name = Path.GetFileName(file);
+                    if (!index.TryGetValue(name, out List<string>? list))
                     {
                         index[name] = list = [];
                     }
@@ -412,7 +412,7 @@ public sealed class SourceLocator : IDisposable
         }
 
         // Newest first: with several builds on disk, the latest is the likeliest match (the id check decides).
-        foreach (var list in index.Values)
+        foreach (List<string> list in index.Values)
         {
             list.Sort((a, b) => File.GetLastWriteTimeUtc(b).CompareTo(File.GetLastWriteTimeUtc(a)));
         }
@@ -422,22 +422,22 @@ public sealed class SourceLocator : IDisposable
 
     private static byte[]? EmbeddedSource(MetadataReader reader, DocumentHandle document)
     {
-        foreach (var handle in reader.GetCustomDebugInformation(document))
+        foreach (CustomDebugInformationHandle handle in reader.GetCustomDebugInformation(document))
         {
-            var info = reader.GetCustomDebugInformation(handle);
+            CustomDebugInformation info = reader.GetCustomDebugInformation(handle);
             if (reader.GetGuid(info.Kind) != EmbeddedSourceKind)
             {
                 continue;
             }
 
-            var blob = reader.GetBlobBytes(info.Value);
+            byte[] blob = reader.GetBlobBytes(info.Value);
             if (blob.Length < sizeof(int))
             {
                 return null;
             }
 
             // int32 uncompressed size, then the bytes: raw when the size is 0, deflate otherwise.
-            var size = BitConverter.ToInt32(blob, 0);
+            int size = BitConverter.ToInt32(blob, 0);
             if (size == 0)
             {
                 return blob[sizeof(int)..];
@@ -448,8 +448,8 @@ public sealed class SourceLocator : IDisposable
                 return null;
             }
 
-            using var deflate = new DeflateStream(new MemoryStream(blob, sizeof(int), blob.Length - sizeof(int)), CompressionMode.Decompress);
-            var output = new byte[size];
+            using DeflateStream deflate = new(new MemoryStream(blob, sizeof(int), blob.Length - sizeof(int)), CompressionMode.Decompress);
+            byte[] output = new byte[size];
             deflate.ReadExactly(output);
             return output;
         }
@@ -466,17 +466,17 @@ public sealed class SourceLocator : IDisposable
 
         // Build paths rarely exist here (/_/src/Orders/Ledger.cs, D:\a\1\s\...): try ever shorter
         // tails of the recorded path under each source folder, longest (most specific) first.
-        var parts = documentPath.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
-        foreach (var root in _sourcePaths)
+        string[] parts = documentPath.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
+        foreach (string root in _sourcePaths)
         {
-            for (var skip = 0; skip < parts.Length; skip++)
+            for (int skip = 0; skip < parts.Length; skip++)
             {
                 if (parts[skip].Contains(':') || parts[skip] == "..")
                 {
                     continue;
                 }
 
-                var candidate = Path.Combine([root, .. parts[skip..]]);
+                string candidate = Path.Combine([root, .. parts[skip..]]);
                 if (File.Exists(candidate))
                 {
                     return (candidate, SourceOrigin.SourceFolder);
@@ -489,14 +489,14 @@ public sealed class SourceLocator : IDisposable
 
     private static bool MatchesChecksum(MetadataReader reader, DocumentHandle handle, byte[] content)
     {
-        var document = reader.GetDocument(handle);
+        Document document = reader.GetDocument(handle);
         if (document.Hash.IsNil || document.HashAlgorithm.IsNil)
         {
             return true;
         }
 
-        var algorithm = reader.GetGuid(document.HashAlgorithm);
-        var recorded = reader.GetBlobBytes(document.Hash);
+        Guid algorithm = reader.GetGuid(document.HashAlgorithm);
+        byte[] recorded = reader.GetBlobBytes(document.Hash);
         byte[]? actual = algorithm == Sha256Algorithm ? SHA256.HashData(content)
             : algorithm == Sha1Algorithm ? SHA1.HashData(content)
             : null;
@@ -505,7 +505,7 @@ public sealed class SourceLocator : IDisposable
 
     private static string FileNameOf(string path)
     {
-        var cut = path.LastIndexOfAny(['/', '\\']);
+        int cut = path.LastIndexOfAny(['/', '\\']);
         return cut >= 0 ? path[(cut + 1)..] : path;
     }
 
@@ -518,7 +518,7 @@ public sealed class SourceLocator : IDisposable
 
     private void Reset()
     {
-        foreach (var pdb in _pdbs.Values)
+        foreach (Pdb pdb in _pdbs.Values)
         {
             pdb.Provider?.Dispose();
         }

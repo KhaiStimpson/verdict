@@ -15,25 +15,25 @@ public static class MinidumpArchitectureSniffer
 
     public static DumpArchitecture Sniff(string dumpPath)
     {
-        using var stream = File.OpenRead(dumpPath);
-        using var reader = new BinaryReader(stream);
+        using FileStream stream = File.OpenRead(dumpPath);
+        using BinaryReader reader = new(stream);
 
-        var signature = reader.ReadUInt32();
+        uint signature = reader.ReadUInt32();
         if (signature != MinidumpSignature)
         {
             throw new InvalidDataException($"'{dumpPath}' is not a MINIDUMP file (bad signature).");
         }
 
         reader.ReadUInt32(); // Version
-        var numberOfStreams = reader.ReadUInt32();
-        var streamDirectoryRva = reader.ReadUInt32();
+        uint numberOfStreams = reader.ReadUInt32();
+        uint streamDirectoryRva = reader.ReadUInt32();
 
-        for (var i = 0; i < numberOfStreams; i++)
+        for (int i = 0; i < numberOfStreams; i++)
         {
             stream.Position = streamDirectoryRva + (i * 12);
-            var streamType = reader.ReadUInt32();
-            var dataSize = reader.ReadUInt32();
-            var rva = reader.ReadUInt32();
+            uint streamType = reader.ReadUInt32();
+            uint dataSize = reader.ReadUInt32();
+            uint rva = reader.ReadUInt32();
 
             if (streamType != SystemInfoStreamType)
             {
@@ -41,7 +41,7 @@ public static class MinidumpArchitectureSniffer
             }
 
             stream.Position = rva;
-            var processorArchitecture = reader.ReadUInt16();
+            ushort processorArchitecture = reader.ReadUInt16();
             return processorArchitecture switch
             {
                 0 => DumpArchitecture.X86,   // PROCESSOR_ARCHITECTURE_INTEL

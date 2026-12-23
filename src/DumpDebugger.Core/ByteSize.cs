@@ -9,7 +9,7 @@ public static class ByteSize
     {
         string[] units = ["B", "KB", "MB", "GB", "TB"];
         double v = bytes;
-        var u = 0;
+        int u = 0;
         while (v >= 1024 && u < units.Length - 1)
         {
             v /= 1024;

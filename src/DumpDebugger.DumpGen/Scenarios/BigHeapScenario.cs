@@ -15,7 +15,7 @@ public static class BigHeapScenario
     {
         const int orders = 4_000_000;
         Archive.Capacity = orders;
-        for (var i = 0; i < orders; i++)
+        for (int i = 0; i < orders; i++)
         {
             Archive.Add(new Order($"A-{i:D10}-{new string((char)('a' + (i % 26)), 200)}", new Sku($"SKU-{i % 5000}"), 1 + (i % 7)));
         }

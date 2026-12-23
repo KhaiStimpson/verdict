@@ -6,7 +6,7 @@ public static class SimpleScenario
 
     public static Task RunAsync()
     {
-        for (var i = 0; i < 10_000; i++)
+        for (int i = 0; i < 10_000; i++)
         {
             Data.Add($"dump-debugger-fixture-object-{i}");
         }

@@ -22,7 +22,7 @@ internal static class FixtureDumps
 
     private static async Task<string> EnsureAsync(string scenario)
     {
-        var path = Repo.Path("fixtures", $"{scenario}.dmp");
+        string path = Repo.Path("fixtures", $"{scenario}.dmp");
         if (File.Exists(path))
         {
             return path;
@@ -40,8 +40,8 @@ internal static class FixtureDumps
     public static async Task GenerateAsync(string scenario, string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var generator = await Generator.Value;
-        var capture = new ProcessStartInfo(generator)
+        string generator = await Generator.Value;
+        ProcessStartInfo capture = new(generator)
         {
             WorkingDirectory = Project,
             ArgumentList = { path, "--scenario", scenario },
@@ -53,8 +53,8 @@ internal static class FixtureDumps
     {
         // Keep the Debug frames used by the golden and source-line tests, even for Release tests.
         // Launch the apphost: DumpGen uses Environment.ProcessPath to start its victim.
-        var appHost = OperatingSystem.IsWindows() ? "DumpDebugger.DumpGen.exe" : "DumpDebugger.DumpGen";
-        var generator = Path.Combine(Project, "bin", "Debug", "net10.0", appHost);
+        string appHost = OperatingSystem.IsWindows() ? "DumpDebugger.DumpGen.exe" : "DumpDebugger.DumpGen";
+        string generator = Path.Combine(Project, "bin", "Debug", "net10.0", appHost);
         await RunAsync(new ProcessStartInfo("dotnet") { ArgumentList = { "build", Project, "-c", "Debug" } },
             "DumpGen build", generator);
         return generator;
@@ -65,9 +65,9 @@ internal static class FixtureDumps
         psi.UseShellExecute = false;
         psi.RedirectStandardOutput = true;
         psi.RedirectStandardError = true;
-        using var process = Process.Start(psi)!;
-        var stdout = process.StandardOutput.ReadToEndAsync();
-        var stderr = process.StandardError.ReadToEndAsync();
+        using Process process = Process.Start(psi)!;
+        Task<string> stdout = process.StandardOutput.ReadToEndAsync();
+        Task<string> stderr = process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync();
         if (process.ExitCode != 0 || !File.Exists(expectedFile))
         {

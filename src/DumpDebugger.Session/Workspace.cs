@@ -36,12 +36,12 @@ public sealed class Workspace
 
     public static Workspace For(string dumpPath)
     {
-        var full = Path.GetFullPath(dumpPath);
-        var beside = full + SidecarExtension;
+        string full = Path.GetFullPath(dumpPath);
+        string beside = full + SidecarExtension;
 
         // Deprecated alias: .dumpdebugger (pre-Sagaro). A dump that already has the old sidecar
         // keeps using it, unmoved, so its cached analysis, pins and notes stay with it.
-        var legacy = full + LegacySidecarExtension;
+        string legacy = full + LegacySidecarExtension;
         if (!System.IO.Directory.Exists(beside) && System.IO.Directory.Exists(legacy) && TryEnsureWritable(legacy))
         {
             return new Workspace(full, legacy);
@@ -52,8 +52,8 @@ public sealed class Workspace
             return new Workspace(full, beside);
         }
 
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(full.ToLowerInvariant())))[..16];
-        var fallback = Path.Combine(AppPaths.Ensure("Workspaces"), $"{Path.GetFileName(full)}-{hash}");
+        string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(full.ToLowerInvariant())))[..16];
+        string fallback = Path.Combine(AppPaths.Ensure("Workspaces"), $"{Path.GetFileName(full)}-{hash}");
         System.IO.Directory.CreateDirectory(fallback);
         return new Workspace(full, fallback);
     }
@@ -74,7 +74,7 @@ public sealed class Workspace
                 return null;
             }
 
-            var diagnosis = Read<Diagnosis>(DiagnosisFile);
+            Diagnosis? diagnosis = Read<Diagnosis>(DiagnosisFile);
             return diagnosis is { SchemaVersion: Diagnosis.CurrentSchemaVersion, Complete: true } ? diagnosis : null;
         }
         catch
@@ -101,7 +101,7 @@ public sealed class Workspace
     {
         try
         {
-            var manifest = Read<WorkspaceManifest>(SnapshotManifestFile);
+            WorkspaceManifest? manifest = Read<WorkspaceManifest>(SnapshotManifestFile);
             if (manifest is null || manifest != CurrentManifest(runtimeIdentity ?? manifest.RuntimeIdentity))
             {
                 return null;
@@ -127,7 +127,7 @@ public sealed class Workspace
 
     public T? Read<T>(string file)
     {
-        var path = PathOf(file);
+        string path = PathOf(file);
         return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path), ContractJson.Options) : default;
     }
 
@@ -138,7 +138,7 @@ public sealed class Workspace
 
     private WorkspaceManifest CurrentManifest(string? runtimeIdentity)
     {
-        var info = new FileInfo(DumpPath);
+        FileInfo info = new(DumpPath);
         return new WorkspaceManifest(Engine.Version, info.Length, info.LastWriteTimeUtc.Ticks, runtimeIdentity);
     }
 
@@ -147,7 +147,7 @@ public sealed class Workspace
         try
         {
             System.IO.Directory.CreateDirectory(directory);
-            var probe = Path.Combine(directory, ".write-test");
+            string probe = Path.Combine(directory, ".write-test");
             File.WriteAllText(probe, "");
             File.Delete(probe);
             return true;

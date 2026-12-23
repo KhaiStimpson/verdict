@@ -13,8 +13,8 @@ public sealed partial class HostRpcServer
     /// <summary>Compares two dumps from their snapshots (see <see cref="DumpComparer"/>). B defaults to the open dump.</summary>
     private Task<CompareResult> CompareAsync(CompareParams p, CancellationToken ct)
     {
-        var dump = _dump;
-        var currentPath = p.CurrentPath ?? dump?.DumpPath
+        DumpSession? dump = _dump;
+        string currentPath = p.CurrentPath ?? dump?.DumpPath
             ?? throw new RpcException(new RpcError(RpcError.InvalidParams, "Pick the current dump (B), or open one first."));
         return DumpComparer.CompareAsync(
             p.BaselinePath,

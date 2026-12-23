@@ -32,12 +32,12 @@ public sealed class AsyncLockAnalyzer : IFindingAnalyzer
             yield break;
         }
 
-        foreach (var result in Semaphores(context, explorer).OrderByDescending(r => r.Finding.Score).Take(3))
+        foreach (AnalyzerResult result in Semaphores(context, explorer).OrderByDescending(r => r.Finding.Score).Take(3))
         {
             yield return result;
         }
 
-        foreach (var result in OrphanedTasks(context, explorer).OrderByDescending(r => r.Finding.Score).Take(3))
+        foreach (AnalyzerResult result in OrphanedTasks(context, explorer).OrderByDescending(r => r.Finding.Score).Take(3))
         {
             yield return result;
         }
@@ -45,40 +45,40 @@ public sealed class AsyncLockAnalyzer : IFindingAnalyzer
 
     private IEnumerable<AnalyzerResult> Semaphores(AnalysisContext context, ObjectExplorer explorer)
     {
-        var index = explorer.Index;
-        var semaphoreType = index.Types.FindIndex(t => t.Name == "System.Threading.SemaphoreSlim");
+        HeapIndex index = explorer.Index;
+        int semaphoreType = index.Types.FindIndex(t => t.Name == "System.Threading.SemaphoreSlim");
         if (semaphoreType < 0)
         {
             yield break;
         }
 
-        var heap = context.Runtime.Heap;
-        for (var i = 0; i < index.Count; i++)
+        ClrHeap heap = context.Runtime.Heap;
+        for (int i = 0; i < index.Count; i++)
         {
             if (index.TypeIds[i] != semaphoreType)
             {
                 continue;
             }
 
-            var semaphore = heap.GetObject(index.Addresses[i], index.Types[semaphoreType]);
-            if (!semaphore.TryReadField<int>("m_currentCount", out var free) || free != 0
-                || !semaphore.TryReadObjectField("m_asyncHead", out var head) || head.IsNull || !head.IsValid)
+            ClrObject semaphore = heap.GetObject(index.Addresses[i], index.Types[semaphoreType]);
+            if (!semaphore.TryReadField<int>("m_currentCount", out int free) || free != 0
+                || !semaphore.TryReadObjectField("m_asyncHead", out ClrObject head) || head.IsNull || !head.IsValid)
             {
                 continue;
             }
 
             // Each async waiter is a task in the semaphore's queue; what awaits that task is the waiting method.
-            var waiters = new List<IReadOnlyList<string>>();
-            var total = 0;
+            List<IReadOnlyList<string>> waiters = new();
+            int total = 0;
             ulong sample = 0;
             string? sampleMethod = null;
-            var seen = new HashSet<ulong>();
-            for (var node = head; !node.IsNull && node.IsValid && seen.Add(node.Address) && total < MaxWaiters;)
+            HashSet<ulong> seen = new();
+            for (ClrObject node = head; !node.IsNull && node.IsValid && seen.Add(node.Address) && total < MaxWaiters;)
             {
                 if (AsyncStackWalker.IsPending(node))
                 {
                     total++;
-                    var (stack, innermost) = AppStack(node);
+                    (IReadOnlyList<string> stack, ulong innermost) = AppStack(node);
                     waiters.Add(stack);
                     if (sample == 0 && stack.Count > 0)
                     {
@@ -88,7 +88,7 @@ public sealed class AsyncLockAnalyzer : IFindingAnalyzer
                 }
 
                 // Into a separate variable: the call reads from `node` after clearing its out argument.
-                if (!node.TryReadObjectField("Next", out var next))
+                if (!node.TryReadObjectField("Next", out ClrObject next))
                 {
                     break;
                 }
@@ -102,26 +102,26 @@ public sealed class AsyncLockAnalyzer : IFindingAnalyzer
             }
 
             // A semaphore nothing roots is garbage along with its waiters: nobody is stuck on it.
-            var roots = explorer.FindRoots(new RootsQuery(semaphore.Address, RootPathMode.Shortest), CancellationToken.None);
+            RootPathsResult roots = explorer.FindRoots(new RootsQuery(semaphore.Address, RootPathMode.Shortest), CancellationToken.None);
             if (roots.Unrooted)
             {
                 continue;
             }
 
-            var owner = HeapOwner.FieldHolding(explorer, semaphore.Address);
-            var named = waiters.Where(w => w.Count > 0).ToList();
+            string? owner = HeapOwner.FieldHolding(explorer, semaphore.Address);
+            List<IReadOnlyList<string>> named = waiters.Where(w => w.Count > 0).ToList();
             if (owner is null && named.Count == 0)
             {
                 continue; // framework plumbing with no application code waiting on it
             }
 
-            var blockedThreads = semaphore.TryReadField<int>("m_waitCount", out var waitCount) ? Math.Max(0, waitCount) : 0;
-            var limit = semaphore.TryReadField<int>("m_maxCount", out var max) && max is > 0 and < int.MaxValue ? max : (int?)null;
-            var what = owner is null ? "a `SemaphoreSlim`" : Code(owner);
-            var top = named.GroupBy(w => w[0]).OrderByDescending(g => g.Count()).FirstOrDefault();
-            var why = (limit is { } l ? $"`SemaphoreSlim` with 0 of {l} {(l == 1 ? "slot" : "slots")} free" : "`SemaphoreSlim` with no free slot")
+            int blockedThreads = semaphore.TryReadField<int>("m_waitCount", out int waitCount) ? Math.Max(0, waitCount) : 0;
+            int? limit = semaphore.TryReadField<int>("m_maxCount", out int max) && max is > 0 and < int.MaxValue ? max : (int?)null;
+            string what = owner is null ? "a `SemaphoreSlim`" : Code(owner);
+            IGrouping<string, IReadOnlyList<string>>? top = named.GroupBy(w => w[0]).OrderByDescending(g => g.Count()).FirstOrDefault();
+            string why = (limit is { } l ? $"`SemaphoreSlim` with 0 of {l} {(l == 1 ? "slot" : "slots")} free" : "`SemaphoreSlim` with no free slot")
                       + $" · {Plural(total, "async waiter")}" + (blockedThreads > 0 ? $" · {Plural(blockedThreads, "blocked thread")}" : " · no thread is blocked on it");
-            var evidence = new List<EntityRef> { EntityUri.ObjectRef(semaphore.Address, owner ?? "SemaphoreSlim", $"{Count(total)} waiting") };
+            List<EntityRef> evidence = new() { EntityUri.ObjectRef(semaphore.Address, owner ?? "SemaphoreSlim", $"{Count(total)} waiting") };
             if (sample != 0)
             {
                 evidence.Add(EntityUri.ObjectRef(sample, sampleMethod ?? "waiter", "one of the waiting operations"));
@@ -130,13 +130,13 @@ public sealed class AsyncLockAnalyzer : IFindingAnalyzer
             // Re-entrancy: a waiter that is itself awaited by a method the other waiters queue in.
             // That outer method got in (it is past the wait the others are stuck at) and is now
             // waiting for the same semaphore again, further down its own call chain.
-            var entries = named.Select(w => w[0]).ToHashSet();
-            var reentrant = named.FirstOrDefault(w => w.Skip(1).Any(m => m != w[0] && entries.Contains(m)));
+            HashSet<string> entries = named.Select(w => w[0]).ToHashSet();
+            IReadOnlyList<string>? reentrant = named.FirstOrDefault(w => w.Skip(1).Any(m => m != w[0] && entries.Contains(m)));
             if (reentrant is not null)
             {
-                var holder = reentrant.Skip(1).First(m => m != reentrant[0] && entries.Contains(m));
-                var inner = reentrant[0];
-                var behind = total - 1;
+                string holder = reentrant.Skip(1).First(m => m != reentrant[0] && entries.Contains(m));
+                string inner = reentrant[0];
+                int behind = total - 1;
                 yield return new AnalyzerResult(new Finding(
                     $"async-lock.reentrant.{owner ?? semaphore.Address.ToString("x")}", Name, Severity.Critical, Confidence.High,
                     $"Async deadlock on {what}: {Code(holder)} holds it and waits for it again in {Code(inner)}",
@@ -156,7 +156,7 @@ public sealed class AsyncLockAnalyzer : IFindingAnalyzer
                 continue;
             }
 
-            var severity = total >= WarnWaiters ? Severity.Warning : Severity.Info;
+            Severity severity = total >= WarnWaiters ? Severity.Warning : Severity.Info;
             yield return new AnalyzerResult(new Finding(
                 $"async-lock.queued.{owner ?? semaphore.Address.ToString("x")}", Name, severity, Confidence.Medium,
                 $"{Plural(total, "async operation")} {(total == 1 ? "is" : "are")} waiting for {what}" + (top is null ? "" : $", mostly in {Code(top.Key)}"),
@@ -183,26 +183,26 @@ public sealed class AsyncLockAnalyzer : IFindingAnalyzer
             yield break;
         }
 
-        var heap = context.Runtime.Heap;
-        var index = explorer.Index;
-        var onStacks = context.Threads.SelectMany(t => t.Roots).Select(r => r.Address).ToHashSet();
-        foreach (var group in stacks.Groups.Where(g => g.Awaiting == AsyncStackWalker.UncompletedTask && g.Samples.Count > 0).Take(MaxOrphanGroups))
+        ClrHeap heap = context.Runtime.Heap;
+        HeapIndex index = explorer.Index;
+        HashSet<ulong> onStacks = context.Threads.SelectMany(t => t.Roots).Select(r => r.Address).ToHashSet();
+        foreach (AsyncStackGroup group in stacks.Groups.Where(g => g.Awaiting == AsyncStackWalker.UncompletedTask && g.Samples.Count > 0).Take(MaxOrphanGroups))
         {
-            var leaf = heap.GetObject(group.Samples[0]);
+            ClrObject leaf = heap.GetObject(group.Samples[0]);
             if (AsyncStackWalker.AwaitedObject(leaf) is not { } task || !IsBarePromise(task))
             {
                 continue;
             }
 
-            var taskIndex = index.IndexOf(task.Address);
+            int taskIndex = index.IndexOf(task.Address);
             if (taskIndex < 0)
             {
                 continue;
             }
 
             // Everything on the waiting side: the chain of state machines that resume when the task completes.
-            var waiting = new HashSet<ulong>();
-            for (var box = leaf; waiting.Count < MaxChain && waiting.Add(box.Address);)
+            HashSet<ulong> waiting = new();
+            for (ClrObject box = leaf; waiting.Count < MaxChain && waiting.Add(box.Address);)
             {
                 if (box.Type?.GetFieldByName("StateMachine") is { IsObjectReference: true } field && field.ReadObject(box.Address, false) is { IsNull: false } machine)
                 {
@@ -220,8 +220,8 @@ public sealed class AsyncLockAnalyzer : IFindingAnalyzer
             // Only its TaskCompletionSource can complete the task. Is one still reachable by
             // anything other than the code that is waiting for it?
             ulong source = 0;
-            var completable = false;
-            foreach (var referrer in index.ReferrersOf(taskIndex))
+            bool completable = false;
+            foreach (int referrer in index.ReferrersOf(taskIndex))
             {
                 if (index.TypeOf(referrer).Name?.StartsWith("System.Threading.Tasks.TaskCompletionSource", StringComparison.Ordinal) != true)
                 {
@@ -231,7 +231,7 @@ public sealed class AsyncLockAnalyzer : IFindingAnalyzer
                 source = index.Addresses[referrer];
                 if (onStacks.Contains(source)
                     || explorer.FindRoots(new RootsQuery(source, RootPathMode.All, 8), CancellationToken.None).Paths
-                        .Any(p => !p.Steps.Any(s => EntityUri.TryGetAddress(s.Object.Uri, out var a) && waiting.Contains(a))))
+                        .Any(p => !p.Steps.Any(s => EntityUri.TryGetAddress(s.Object.Uri, out ulong a) && waiting.Contains(a))))
                 {
                     completable = true;
                     break;
@@ -244,11 +244,11 @@ public sealed class AsyncLockAnalyzer : IFindingAnalyzer
                 continue;
             }
 
-            var where = group.FirstAppFrame ?? group.Frames[0];
-            var result = FrameClassifier.ShortTypeName(task.Type?.Name);
-            var evidence = new List<EntityRef> { EntityUri.ObjectRef(leaf.Address, group.Frames[0], "one of the waiting operations") };
+            string where = group.FirstAppFrame ?? group.Frames[0];
+            string result = FrameClassifier.ShortTypeName(task.Type?.Name);
+            List<EntityRef> evidence = new() { EntityUri.ObjectRef(leaf.Address, group.Frames[0], "one of the waiting operations") };
             evidence.Add(EntityUri.ObjectRef(task.Address, result, "the task that can't complete"));
-            var n = group.Count;
+            int n = group.Count;
             yield return new AnalyzerResult(new Finding(
                 $"async-lock.orphaned.{where}", Name, Severity.Warning, Confidence.High,
                 $"{Plural(n, "async operation")} in {Code(where)} {(n == 1 ? "awaits" : "await")} a task that nothing can complete",
@@ -271,10 +271,10 @@ public sealed class AsyncLockAnalyzer : IFindingAnalyzer
     /// <summary>A plain <c>Task</c>/<c>Task&lt;T&gt;</c> with no delegate to run: the kind a TaskCompletionSource hands out.</summary>
     private static bool IsBarePromise(ClrObject task)
     {
-        var name = task.Type?.Name ?? "";
+        string name = task.Type?.Name ?? "";
         return (name == "System.Threading.Tasks.Task" || (name.StartsWith("System.Threading.Tasks.Task<", StringComparison.Ordinal) && !name.Contains('+')))
                && AsyncStackWalker.IsPending(task)
-               && (!task.TryReadObjectField("m_action", out var action) || action.IsNull);
+               && (!task.TryReadObjectField("m_action", out ClrObject action) || action.IsNull);
     }
 
     /// <summary>
@@ -283,10 +283,10 @@ public sealed class AsyncLockAnalyzer : IFindingAnalyzer
     /// </summary>
     private static (IReadOnlyList<string> Methods, ulong Innermost) AppStack(ClrObject task)
     {
-        var methods = new List<string>();
+        List<string> methods = new();
         ulong innermost = 0;
-        var seen = new HashSet<ulong>();
-        var current = task;
+        HashSet<ulong> seen = new();
+        ClrObject current = task;
         while (seen.Count < MaxChain && seen.Add(current.Address))
         {
             if (AsyncStackWalker.Awaiters(current).FirstOrDefault() is not { IsNull: false } box)

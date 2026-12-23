@@ -18,12 +18,12 @@ public static class LeakScenario
 
     private static Task RunAsync(int snapshots, (string Key, int MegaBytes)[] reports)
     {
-        foreach (var (key, mb) in reports)
+        foreach ((string key, int mb) in reports)
         {
             ReportCache.Put(key, RenderPdf(key, mb * 1024 * 1024));
         }
 
-        for (var i = 0; i < snapshots; i++)
+        for (int i = 0; i < snapshots; i++)
         {
             SessionStore.Capture(new CartSnapshot(
                 $"C-{100_000 + i}",
@@ -38,11 +38,11 @@ public static class LeakScenario
     /// <summary>A buffer that starts like a real PDF and isn't all zeros (so it is committed and dumped).</summary>
     private static byte[] RenderPdf(string title, int size)
     {
-        var buffer = new byte[size];
-        var header = Encoding.ASCII.GetBytes($"%PDF-1.7\n%{title}\n");
+        byte[] buffer = new byte[size];
+        byte[] header = Encoding.ASCII.GetBytes($"%PDF-1.7\n%{title}\n");
         header.CopyTo(buffer, 0);
-        var rng = new Random(title.GetHashCode());
-        for (var i = header.Length; i < size; i += 4096)
+        Random rng = new(title.GetHashCode());
+        for (int i = header.Length; i < size; i += 4096)
         {
             buffer[i] = (byte)rng.Next(256);
         }

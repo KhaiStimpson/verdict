@@ -1,3 +1,4 @@
+using System.Reflection.PortableExecutable;
 using DumpDebugger.Core.Contracts;
 using DumpDebugger.Core.Dump;
 using DumpDebugger.Session;
@@ -34,11 +35,11 @@ public class WorkspaceCacheTests
     public void Runtime_identity_changes_when_a_runtime_becomes_loadable_or_the_primary_changes()
     {
         Assert.NotEqual(FrameworkOnly, BothLoaded);
-        var samePrimaryReordered = Metadata(
+        string samePrimaryReordered = Metadata(
             Runtime(RuntimeFamily.NetFramework, "4.8.9339.0", true),
             Runtime(RuntimeFamily.NetCore, "10.0.1326.1", true, primary: true)).RuntimeIdentity();
         Assert.Equal(BothLoaded, samePrimaryReordered);
-        var otherPrimary = Metadata(
+        string otherPrimary = Metadata(
             Runtime(RuntimeFamily.NetCore, "10.0.1326.1", true),
             Runtime(RuntimeFamily.NetFramework, "4.8.9339.0", true, primary: true)).RuntimeIdentity();
         Assert.NotEqual(BothLoaded, otherPrimary);
@@ -47,18 +48,18 @@ public class WorkspaceCacheTests
     [Fact]
     public void Primary_runtime_is_the_flagged_one_even_when_not_first()
     {
-        var md = Metadata(Runtime(RuntimeFamily.NetFramework, "4.8", true), Runtime(RuntimeFamily.NetCore, "10.0", true, primary: true));
+        DumpMetadata md = Metadata(Runtime(RuntimeFamily.NetFramework, "4.8", true), Runtime(RuntimeFamily.NetCore, "10.0", true, primary: true));
         Assert.Equal(RuntimeFamily.NetCore, md.PrimaryRuntime()!.Family);
     }
 
     [Fact]
     public void A_fresh_dump_gets_a_verdict_sidecar()
     {
-        using var dir = new TempDirectory();
-        var dump = Path.Combine(dir.Path, "w3wp.dmp");
+        using TempDirectory dir = new();
+        string dump = Path.Combine(dir.Path, "w3wp.dmp");
         File.WriteAllText(dump, "not a real dump");
 
-        var workspace = Workspace.For(dump);
+        Workspace workspace = Workspace.For(dump);
 
         Assert.Equal(dump + ".verdict", workspace.Directory);
         Assert.False(Directory.Exists(dump + ".dumpdebugger"));
@@ -67,13 +68,13 @@ public class WorkspaceCacheTests
     [Fact]
     public void An_existing_dumpdebugger_sidecar_is_reused_unmoved()
     {
-        using var dir = new TempDirectory();
-        var dump = Path.Combine(dir.Path, "w3wp.dmp");
+        using TempDirectory dir = new();
+        string dump = Path.Combine(dir.Path, "w3wp.dmp");
         File.WriteAllText(dump, "not a real dump");
-        var legacy = Directory.CreateDirectory(dump + ".dumpdebugger").FullName;
+        string legacy = Directory.CreateDirectory(dump + ".dumpdebugger").FullName;
         File.WriteAllText(Path.Combine(legacy, "pins.json"), "[]");
 
-        var workspace = Workspace.For(dump);
+        Workspace workspace = Workspace.For(dump);
 
         Assert.Equal(legacy, workspace.Directory);
         Assert.True(File.Exists(Path.Combine(legacy, "pins.json")));
@@ -83,8 +84,8 @@ public class WorkspaceCacheTests
     [Fact]
     public void A_dump_with_both_sidecars_uses_the_verdict_one()
     {
-        using var dir = new TempDirectory();
-        var dump = Path.Combine(dir.Path, "w3wp.dmp");
+        using TempDirectory dir = new();
+        string dump = Path.Combine(dir.Path, "w3wp.dmp");
         File.WriteAllText(dump, "not a real dump");
         Directory.CreateDirectory(dump + ".dumpdebugger");
         Directory.CreateDirectory(dump + ".verdict");
@@ -95,10 +96,10 @@ public class WorkspaceCacheTests
     [Fact]
     public void A_diagnosis_from_other_runtimes_is_not_reused_and_pins_survive()
     {
-        using var dir = new TempDirectory();
-        var dump = Path.Combine(dir.Path, "w3wp.dmp");
+        using TempDirectory dir = new();
+        string dump = Path.Combine(dir.Path, "w3wp.dmp");
         File.WriteAllText(dump, "not a real dump");
-        var workspace = Workspace.For(dump);
+        Workspace workspace = Workspace.For(dump);
         workspace.Write("pins.json", new[] { "thread://12" });
 
         workspace.SaveDiagnosis(Diagnosis("framework only"), FrameworkOnly);
@@ -114,12 +115,12 @@ public class WorkspaceCacheTests
     [Fact]
     public void A_pre_identity_workspace_manifest_is_treated_as_stale_not_deleted()
     {
-        using var dir = new TempDirectory();
-        var dump = Path.Combine(dir.Path, "w3wp.dmp");
+        using TempDirectory dir = new();
+        string dump = Path.Combine(dir.Path, "w3wp.dmp");
         File.WriteAllText(dump, "not a real dump");
-        var workspace = Workspace.For(dump);
+        Workspace workspace = Workspace.For(dump);
         workspace.SaveDiagnosis(Diagnosis("old engine"), BothLoaded);
-        var info = new FileInfo(dump);
+        FileInfo info = new(dump);
         // The manifest an earlier build wrote: no runtime identity.
         File.WriteAllText(workspace.PathOf("workspace.json"),
             $$"""{"engineVersion":"{{Engine.Version}}","dumpSize":{{info.Length}},"dumpWriteTicks":{{info.LastWriteTimeUtc.Ticks}}}""");
@@ -131,10 +132,10 @@ public class WorkspaceCacheTests
     [Fact]
     public void A_snapshot_is_tied_to_the_runtime_identity_it_was_built_from()
     {
-        using var dir = new TempDirectory();
-        var dump = Path.Combine(dir.Path, "w3wp.dmp");
+        using TempDirectory dir = new();
+        string dump = Path.Combine(dir.Path, "w3wp.dmp");
         File.WriteAllText(dump, "not a real dump");
-        var workspace = Workspace.For(dump);
+        Workspace workspace = Workspace.For(dump);
 
         workspace.SaveSnapshot(Snapshot(), FrameworkOnly);
         Assert.NotNull(workspace.TryLoadSnapshot(FrameworkOnly));
@@ -151,9 +152,9 @@ public class WorkspaceCacheTests
     [Fact]
     public void The_built_x86_worker_is_large_address_aware()
     {
-        var exe = WorkerLauncher.FindWorkerExecutable(DumpArchitecture.X86);
-        using var stream = File.OpenRead(exe);
-        using var pe = new System.Reflection.PortableExecutable.PEReader(stream);
+        string exe = WorkerLauncher.FindWorkerExecutable(DumpArchitecture.X86);
+        using FileStream stream = File.OpenRead(exe);
+        using PEReader pe = new(stream);
         Assert.Equal(System.Reflection.PortableExecutable.Machine.I386, pe.PEHeaders.CoffHeader.Machine);
         Assert.True(pe.PEHeaders.CoffHeader.Characteristics.HasFlag(System.Reflection.PortableExecutable.Characteristics.LargeAddressAware),
             $"{exe}: characteristics {pe.PEHeaders.CoffHeader.Characteristics}");

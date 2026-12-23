@@ -22,7 +22,7 @@ public sealed class SymbolSettingsStore(string? filePath = null)
 
     public async Task<SymbolSettings> SaveAsync(SymbolSettings settings)
     {
-        var clean = Normalize(settings);
+        SymbolSettings clean = Normalize(settings);
         await _settings.WriteSectionAsync(Section, clean).ConfigureAwait(false);
         return clean;
     }

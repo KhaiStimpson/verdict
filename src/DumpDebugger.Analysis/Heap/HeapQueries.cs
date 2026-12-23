@@ -9,13 +9,13 @@ public static class HeapQueries
 
     public static HeapSummary Summary(HeapModel heap)
     {
-        var total = Math.Max(1, heap.Overview.TotalBytes);
-        var top = heap.Types.Take(TreemapCells).ToList();
-        var cells = top.Select(t => new TreemapCell(t.Name, Findings.Text.Bytes(t.Size), t.Size, (double)t.Size / total, false, 0)).ToList();
-        var rest = heap.Types.Skip(TreemapCells).ToList();
+        long total = Math.Max(1, heap.Overview.TotalBytes);
+        List<TypeAggregate> top = heap.Types.Take(TreemapCells).ToList();
+        List<TreemapCell> cells = top.Select(t => new TreemapCell(t.Name, Findings.Text.Bytes(t.Size), t.Size, (double)t.Size / total, false, 0)).ToList();
+        List<TypeAggregate> rest = heap.Types.Skip(TreemapCells).ToList();
         if (rest.Count > 0)
         {
-            var size = rest.Sum(t => t.Size);
+            long size = rest.Sum(t => t.Size);
             cells.Add(new TreemapCell($"other ({Findings.Text.Count(rest.Count)})", Findings.Text.Bytes(size), size, (double)size / total, true, rest.Count));
         }
 
@@ -24,7 +24,7 @@ public static class HeapQueries
 
     public static Page<TypeRow> Types(HeapModel heap, HeapTypesQuery q)
     {
-        var total = Math.Max(1, heap.Overview.TotalBytes);
+        long total = Math.Max(1, heap.Overview.TotalBytes);
         IEnumerable<TypeRow> rows = q.GroupBy switch
         {
             HeapGrouping.Namespace => heap.Types
@@ -37,7 +37,7 @@ public static class HeapQueries
 
         if (!string.IsNullOrWhiteSpace(q.Filter))
         {
-            var f = q.Filter.Trim();
+            string f = q.Filter.Trim();
             rows = rows.Where(r => r.Name.Contains(f, StringComparison.OrdinalIgnoreCase));
         }
 
@@ -48,22 +48,22 @@ public static class HeapQueries
             _ => rows.OrderByDescending(r => r.Size),
         };
 
-        var list = rows.ToList();
+        List<TypeRow> list = rows.ToList();
         return new Page<TypeRow>(list.Skip(q.Offset).Take(Math.Clamp(q.Limit, 1, 1000)).ToList(), list.Count, q.Offset);
     }
 
     /// <summary>System.Collections.Generic.List&lt;Contoso.X&gt; → System.Collections.Generic</summary>
     public static string Namespace(string typeName)
     {
-        var lt = typeName.IndexOf('<');
-        var head = lt >= 0 ? typeName[..lt] : typeName;
-        var plus = head.IndexOf('+');
+        int lt = typeName.IndexOf('<');
+        string head = lt >= 0 ? typeName[..lt] : typeName;
+        int plus = head.IndexOf('+');
         if (plus >= 0)
         {
             head = head[..plus];
         }
 
-        var dot = head.LastIndexOf('.');
+        int dot = head.LastIndexOf('.');
         return dot > 0 ? head[..dot] : "(global)";
     }
 }

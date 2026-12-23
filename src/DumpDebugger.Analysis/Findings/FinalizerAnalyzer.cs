@@ -1,5 +1,8 @@
 using DumpDebugger.Analysis.Frames;
+using DumpDebugger.Analysis.Locks;
+using DumpDebugger.Analysis.Threads;
 using DumpDebugger.Core.Contracts;
+using Microsoft.Diagnostics.Runtime;
 using static DumpDebugger.Analysis.Findings.Text;
 
 namespace DumpDebugger.Analysis.Findings;
@@ -16,28 +19,28 @@ public sealed class FinalizerAnalyzer : IFindingAnalyzer
 
     public IEnumerable<AnalyzerResult> Analyze(AnalysisContext context)
     {
-        var queue = new Dictionary<string, int>();
-        var total = 0;
-        foreach (var root in context.Runtime.Heap.EnumerateFinalizerRoots())
+        Dictionary<string, int> queue = new();
+        int total = 0;
+        foreach (ClrRoot root in context.Runtime.Heap.EnumerateFinalizerRoots())
         {
-            var name = root.Object.Type?.Name ?? "?";
+            string name = root.Object.Type?.Name ?? "?";
             queue[name] = queue.GetValueOrDefault(name) + 1;
             total++;
         }
 
-        var finalizer = context.Threads.FirstOrDefault(t => t.Role == ThreadRole.Finalizer);
-        var blocked = finalizer is { State: ThreadState.Blocked or ThreadState.Waiting } && finalizer.WhereIsApp;
+        ThreadRecord? finalizer = context.Threads.FirstOrDefault(t => t.Role == ThreadRole.Finalizer);
+        bool blocked = finalizer is { State: ThreadState.Blocked or ThreadState.Waiting } && finalizer.WhereIsApp;
         if (!(blocked && total > 0) && total < 10_000)
         {
             yield break;
         }
 
-        var top = queue.OrderByDescending(kv => kv.Value).First();
-        var lockRef = finalizer?.WaitingOnLock is { } l && context.Locks.Locks.TryGetValue(l, out var lk) ? lk.Ref : null;
-        var why = blocked
+        KeyValuePair<string, int> top = queue.OrderByDescending(kv => kv.Value).First();
+        EntityRef? lockRef = finalizer?.WaitingOnLock is { } l && context.Locks.Locks.TryGetValue(l, out LockRecord? lk) ? lk.Ref : null;
+        string why = blocked
             ? $"Finalizer thread stuck in {Code(finalizer!.WhereName ?? "?")}" + (lockRef is not null ? $" waiting for {Chip(lockRef.Uri)}" + (finalizer.WaitingOnThread is { } o ? $" held by {Chip(EntityUri.Thread(o))}" : "") : $" ({finalizer.StateLabel.ToLowerInvariant()})")
             : "The finalizer thread is running but can't keep up";
-        var evidence = new List<EntityRef>();
+        List<EntityRef> evidence = new();
         if (finalizer is not null)
         {
             evidence.Add(context.ThreadRef(finalizer));
@@ -48,13 +51,13 @@ public sealed class FinalizerAnalyzer : IFindingAnalyzer
             evidence.Add(lockRef);
         }
 
-        if (finalizer?.WaitingOnThread is { } owner && context.ThreadsById.TryGetValue(owner, out var ot))
+        if (finalizer?.WaitingOnThread is { } owner && context.ThreadsById.TryGetValue(owner, out ThreadRecord? ot))
         {
             evidence.Add(context.ThreadRef(ot));
         }
 
         evidence.Add(EntityUri.TypeRef(top.Key, FrameClassifier.ShortTypeName(top.Key), $"{Count(top.Value)} waiting"));
-        var severity = blocked ? Severity.Critical : Severity.Warning;
+        Severity severity = blocked ? Severity.Critical : Severity.Warning;
         yield return new AnalyzerResult(new Finding(
             "finalizer.backlog", Name, severity, Confidence.High,
             blocked

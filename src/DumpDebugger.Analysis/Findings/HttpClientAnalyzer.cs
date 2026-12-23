@@ -39,25 +39,25 @@ public sealed class HttpClientAnalyzer : IFindingAnalyzer
             yield break;
         }
 
-        var index = explorer.Index;
-        var clientType = index.Types.FindIndex(t => t.Name == HttpClientType);
+        HeapIndex index = explorer.Index;
+        int clientType = index.Types.FindIndex(t => t.Name == HttpClientType);
         if (clientType < 0)
         {
             yield break;
         }
 
-        var heap = context.Runtime.Heap;
-        var direct = new List<(int Index, ulong Primary)>();
-        var factoryLive = new List<(int Index, ulong Tracker)>();
-        var factoryTotal = 0;
-        for (var i = 0; i < index.Count; i++)
+        ClrHeap heap = context.Runtime.Heap;
+        List<(int Index, ulong Primary)> direct = new();
+        List<(int Index, ulong Tracker)> factoryLive = new();
+        int factoryTotal = 0;
+        for (int i = 0; i < index.Count; i++)
         {
             if (index.TypeIds[i] != clientType)
             {
                 continue;
             }
 
-            var chain = Chain(heap.GetObject(index.Addresses[i], index.TypeOf(i)));
+            (ulong Primary, ulong Tracker) chain = Chain(heap.GetObject(index.Addresses[i], index.TypeOf(i)));
             if (chain.Tracker != 0)
             {
                 factoryTotal++;
@@ -86,24 +86,24 @@ public sealed class HttpClientAnalyzer : IFindingAnalyzer
     /// <summary>Many clients outside the factory, each owning its primary handler: one connection pool per client.</summary>
     private static AnalyzerResult? PerCall(AnalysisContext context, ObjectExplorer explorer, List<(int Index, ulong Primary)> direct, int factoryClients)
     {
-        var index = explorer.Index;
+        HeapIndex index = explorer.Index;
 
         // Clients that share a handler share its connection pool: that's the recommended way to use
         // HttpClient directly. Only clients alone on their handler are "one pool per client".
-        var perHandler = direct.GroupBy(c => c.Primary).ToDictionary(g => g.Key, g => g.Count());
-        var alone = direct.Where(c => perHandler[c.Primary] == 1).ToList();
+        Dictionary<ulong, int> perHandler = direct.GroupBy(c => c.Primary).ToDictionary(g => g.Key, g => g.Count());
+        List<(int Index, ulong Primary)> alone = direct.Where(c => perHandler[c.Primary] == 1).ToList();
         if (alone.Count < MinPerCall)
         {
             return null;
         }
 
-        var live = alone.Count(c => index.IsLive(c.Index));
-        var garbage = alone.Count - live;
-        var sockets = LiveCount(context, "System.Net.Sockets.Socket");
-        var creator = Creator(context.Runtime, explorer, alone.Select(c => c.Index));
-        var share = (double)alone.Count / Math.Max(1, direct.Count);
-        var confidence = share >= 0.9 ? Confidence.High : Confidence.Medium;
-        var why = new List<string> { $"{Count(alone.Count)} clients each have a handler of their own, so none of them share connections" };
+        int live = alone.Count(c => index.IsLive(c.Index));
+        int garbage = alone.Count - live;
+        long sockets = LiveCount(context, "System.Net.Sockets.Socket");
+        string? creator = Creator(context.Runtime, explorer, alone.Select(c => c.Index));
+        double share = (double)alone.Count / Math.Max(1, direct.Count);
+        Confidence confidence = share >= 0.9 ? Confidence.High : Confidence.Medium;
+        List<string> why = new() { $"{Count(alone.Count)} clients each have a handler of their own, so none of them share connections" };
         if (index.LivenessKnown)
         {
             why.Add(garbage == 0
@@ -121,7 +121,7 @@ public sealed class HttpClientAnalyzer : IFindingAnalyzer
             why.Add($"{Count(factoryClients)} other clients come from `IHttpClientFactory` and are fine");
         }
 
-        var discarded = index.LivenessKnown && garbage > live;
+        bool discarded = index.LivenessKnown && garbage > live;
         return new AnalyzerResult(new Finding(
             "http.client-per-call", "http-sockets", Severity.Warning, confidence,
             $"A new {Code("HttpClient")} per call: {Count(alone.Count)} clients, each with its own handler and connection pool" + (creator is null ? "" : $", created in {Code(creator)}"),
@@ -153,29 +153,29 @@ public sealed class HttpClientAnalyzer : IFindingAnalyzer
     /// </summary>
     private static AnalyzerResult? Captured(AnalysisContext context, ObjectExplorer explorer, List<(int Index, ulong Tracker)> factoryLive)
     {
-        var index = explorer.Index;
+        HeapIndex index = explorer.Index;
         if (factoryLive.Count == 0 || !index.LivenessKnown)
         {
             return null;
         }
 
-        var activeEntry = index.Types.FindIndex(t => t.Name == ActiveEntryType);
+        int activeEntry = index.Types.FindIndex(t => t.Name == ActiveEntryType);
         if (activeEntry < 0)
         {
             return null;
         }
 
-        var stale = new List<int>();
-        foreach (var (client, tracker) in factoryLive)
+        List<int> stale = new();
+        foreach ((int client, ulong tracker) in factoryLive)
         {
-            var t = index.IndexOf(tracker);
+            int t = index.IndexOf(tracker);
             if (t < 0)
             {
                 continue;
             }
 
-            var active = false;
-            foreach (var r in index.ReferrersOf(t))
+            bool active = false;
+            foreach (int r in index.ReferrersOf(t))
             {
                 if (index.TypeIds[r] == activeEntry && index.IsLive(r))
                 {
@@ -195,17 +195,17 @@ public sealed class HttpClientAnalyzer : IFindingAnalyzer
             return null;
         }
 
-        var holders = new Dictionary<string, int>();
-        foreach (var i in stale.Take(12))
+        Dictionary<string, int> holders = new();
+        foreach (int i in stale.Take(12))
         {
-            var holder = NearestAppHolder(explorer, index.Addresses[i]);
+            string? holder = NearestAppHolder(explorer, index.Addresses[i]);
             if (holder is not null)
             {
                 holders[holder] = holders.GetValueOrDefault(holder) + 1;
             }
         }
 
-        var top = holders.OrderByDescending(kv => kv.Value).Select(kv => kv.Key).FirstOrDefault();
+        string? top = holders.OrderByDescending(kv => kv.Value).Select(kv => kv.Key).FirstOrDefault();
         return new AnalyzerResult(new Finding(
             "http.factory-client-captured", "http-sockets", Severity.Info, Confidence.Medium,
             $"{Count(stale.Count)} {Code("IHttpClientFactory")} clients outlived their handler" + (top is null ? "" : $", held by {Code(top)}"),
@@ -231,30 +231,30 @@ public sealed class HttpClientAnalyzer : IFindingAnalyzer
     {
         ulong tracker = 0;
         ulong primary = 0;
-        if (!client.TryReadObjectField("_handler", out var handler))
+        if (!client.TryReadObjectField("_handler", out ClrObject handler))
         {
             return (0, 0);
         }
 
-        for (var depth = 0; depth < 24 && handler.IsValid && !handler.IsNull; depth++)
+        for (int depth = 0; depth < 24 && handler.IsValid && !handler.IsNull; depth++)
         {
-            var name = handler.Type?.Name ?? "";
+            string name = handler.Type?.Name ?? "";
             if (name == LifetimeHandlerType)
             {
                 tracker = handler.Address;
             }
 
             primary = handler.Address;
-            if (handler.Type?.GetFieldByName("_innerHandler") is not null && handler.TryReadObjectField("_innerHandler", out var inner) && !inner.IsNull)
+            if (handler.Type?.GetFieldByName("_innerHandler") is not null && handler.TryReadObjectField("_innerHandler", out ClrObject inner) && !inner.IsNull)
             {
                 handler = inner;
                 continue;
             }
 
             // HttpClientHandler wraps the SocketsHttpHandler that holds the pool.
-            foreach (var field in (string[])["_underlyingHandler", "_socketsHttpHandler"])
+            foreach (string field in (string[])["_underlyingHandler", "_socketsHttpHandler"])
             {
-                if (handler.Type?.GetFieldByName(field) is not null && handler.TryReadObjectField(field, out var sockets) && !sockets.IsNull)
+                if (handler.Type?.GetFieldByName(field) is not null && handler.TryReadObjectField(field, out ClrObject sockets) && !sockets.IsNull)
                 {
                     primary = sockets.Address;
                     break;
@@ -273,19 +273,19 @@ public sealed class HttpClientAnalyzer : IFindingAnalyzer
     /// </summary>
     private static string? NearestAppHolder(ObjectExplorer explorer, ulong address)
     {
-        var path = explorer.FindRoots(new RootsQuery(address, RootPathMode.Shortest), CancellationToken.None).Paths.FirstOrDefault();
+        RootPath? path = explorer.FindRoots(new RootsQuery(address, RootPathMode.Shortest), CancellationToken.None).Paths.FirstOrDefault();
         if (path is null)
         {
             return null;
         }
 
         // Steps run from the root down to the object itself.
-        for (var s = path.Steps.Count - 2; s >= 0; s--)
+        for (int s = path.Steps.Count - 2; s >= 0; s--)
         {
-            var step = path.Steps[s];
+            RootPathStep step = path.Steps[s];
             if (FrameClassifier.IsAppType(step.TypeName, null) && !step.TypeName.Contains("<>c", StringComparison.Ordinal) && !step.TypeName.Contains(">d__", StringComparison.Ordinal))
             {
-                var type = FrameClassifier.ShortTypeName(step.TypeName);
+                string type = FrameClassifier.ShortTypeName(step.TypeName);
                 return step.Via is { Length: > 0 } via && !via.StartsWith('[') ? $"{type}.{Locks.LockModelBuilder.CleanFieldName(via)}" : type;
             }
         }
@@ -299,18 +299,18 @@ public sealed class HttpClientAnalyzer : IFindingAnalyzer
     /// <summary>The app method most of <paramref name="instances"/> are held by: an async method's state machine or an app object's field.</summary>
     internal static string? Creator(ClrRuntime runtime, ObjectExplorer explorer, IEnumerable<int> instances)
     {
-        var index = explorer.Index;
-        var votes = new Dictionary<string, int>();
-        foreach (var i in instances.Take(40))
+        HeapIndex index = explorer.Index;
+        Dictionary<string, int> votes = new();
+        foreach (int i in instances.Take(40))
         {
-            foreach (var s in index.ReferrersOf(i))
+            foreach (int s in index.ReferrersOf(i))
             {
-                var t = index.TypeOf(s);
+                ClrType t = index.TypeOf(s);
                 string? name = null;
                 if (t.Name?.Contains("StateMachineBox<", StringComparison.Ordinal) == true)
                 {
-                    var box = runtime.Heap.GetObject(index.Addresses[s]);
-                    var sm = AsyncStackWalker.StateMachineType(box);
+                    ClrObject box = runtime.Heap.GetObject(index.Addresses[s]);
+                    ClrType? sm = AsyncStackWalker.StateMachineType(box);
                     if (sm is not null && FrameClassifier.IsAppType(sm.Name, sm.Module))
                     {
                         name = AsyncStackWalker.MethodOf(box);

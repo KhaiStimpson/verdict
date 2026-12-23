@@ -13,8 +13,8 @@ public static class WorkerLauncher
 {
     public static Process Launch(DumpArchitecture architecture, string pipeName)
     {
-        var exePath = FindWorkerExecutable(architecture);
-        var psi = new ProcessStartInfo(exePath, pipeName)
+        string exePath = FindWorkerExecutable(architecture);
+        ProcessStartInfo psi = new(exePath, pipeName)
         {
             UseShellExecute = false,
             CreateNoWindow = true,
@@ -33,23 +33,23 @@ public static class WorkerLauncher
 
     public static string FindWorkerExecutable(DumpArchitecture architecture)
     {
-        var rid = RidFor(architecture);
-        var envName = $"DUMPDEBUGGER_WORKER_{rid.ToUpperInvariant().Replace('-', '_')}";
-        var envOverride = Environment.GetEnvironmentVariable(envName);
+        string rid = RidFor(architecture);
+        string envName = $"DUMPDEBUGGER_WORKER_{rid.ToUpperInvariant().Replace('-', '_')}";
+        string? envOverride = Environment.GetEnvironmentVariable(envName);
         if (envOverride is not null && File.Exists(envOverride))
         {
             return envOverride;
         }
 
-        var candidates = new List<string>
+        List<string> candidates = new()
         {
             Path.Combine(AppContext.BaseDirectory, "Workers", rid, "DumpDebugger.Worker.exe"),
         };
 
-        var repoSrc = FindAncestorWith(AppContext.BaseDirectory, "DumpDebugger.Worker");
+        string? repoSrc = FindAncestorWith(AppContext.BaseDirectory, "DumpDebugger.Worker");
         if (repoSrc is not null)
         {
-            foreach (var config in new[] { "Debug", "Release" })
+            foreach (string config in new[] { "Debug", "Release" })
             {
                 candidates.Add(Path.Combine(repoSrc, "DumpDebugger.Worker", "bin", config, "net10.0", rid, "DumpDebugger.Worker.exe"));
             }
@@ -63,14 +63,14 @@ public static class WorkerLauncher
 
     private static string? FindAncestorWith(string start, string childDirectory)
     {
-        for (var dir = new DirectoryInfo(start); dir is not null; dir = dir.Parent)
+        for (DirectoryInfo? dir = new(start); dir is not null; dir = dir.Parent)
         {
             if (Directory.Exists(Path.Combine(dir.FullName, childDirectory)))
             {
                 return dir.FullName;
             }
 
-            var src = Path.Combine(dir.FullName, "src");
+            string src = Path.Combine(dir.FullName, "src");
             if (Directory.Exists(Path.Combine(src, childDirectory)))
             {
                 return src;

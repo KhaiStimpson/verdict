@@ -18,15 +18,15 @@ public sealed class SyncOverAsyncAnalyzer : IFindingAnalyzer
     public IEnumerable<AnalyzerResult> Analyze(AnalysisContext context)
     {
         // A console app's Main blocking on its own top-level task is normal; don't flag it.
-        var blocked = context.Threads.Where(t => t.Wait == WaitKind.Task && t.Role != ThreadRole.Main && t.WhereIsApp).ToList();
-        foreach (var group in blocked.GroupBy(t => t.WhereName).OrderByDescending(g => g.Count()))
+        List<ThreadRecord> blocked = context.Threads.Where(t => t.Wait == WaitKind.Task && t.Role != ThreadRole.Main && t.WhereIsApp).ToList();
+        foreach (IGrouping<string?, ThreadRecord> group in blocked.GroupBy(t => t.WhereName).OrderByDescending(g => g.Count()))
         {
-            var n = group.Count();
-            var where = group.Key ?? "?";
-            var how = group.First().StateLabel;
-            var request = group.Select(t => t.Request).FirstOrDefault(r => r is not null);
-            var severity = n >= 3 ? Severity.Warning : Severity.Info;
-            var evidence = new List<EntityRef>();
+            int n = group.Count();
+            string where = group.Key ?? "?";
+            string how = group.First().StateLabel;
+            string? request = group.Select(t => t.Request).FirstOrDefault(r => r is not null);
+            Severity severity = n >= 3 ? Severity.Warning : Severity.Info;
+            List<EntityRef> evidence = new();
             if (request is not null)
             {
                 evidence.Add(EntityUri.RequestRef(request, $"{n} threads"));

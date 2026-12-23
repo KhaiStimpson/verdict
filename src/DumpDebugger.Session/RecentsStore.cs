@@ -26,11 +26,11 @@ public sealed class RecentsStore(string? filePath = null, TimeProvider? clock = 
     {
         lock (_lock)
         {
-            var items = Load();
-            var existing = items.FirstOrDefault(r => DumpSession.SamePath(r.Path, metadata.DumpPath));
+            List<RecentDump> items = Load();
+            RecentDump? existing = items.FirstOrDefault(r => DumpSession.SamePath(r.Path, metadata.DumpPath));
             items.RemoveAll(r => DumpSession.SamePath(r.Path, metadata.DumpPath));
-            var rt = metadata.PrimaryRuntime();
-            var badge = diagnosis is not null ? Badge(diagnosis) : (existing?.VerdictSeverity, existing?.VerdictLabel);
+            RuntimeInfo? rt = metadata.PrimaryRuntime();
+            (Severity? VerdictSeverity, string? VerdictLabel) badge = diagnosis is not null ? Badge(diagnosis) : (existing?.VerdictSeverity, existing?.VerdictLabel);
             items.Insert(0, new RecentDump(
                 Path.GetFullPath(metadata.DumpPath),
                 Path.GetFileName(metadata.DumpPath),
@@ -39,8 +39,8 @@ public sealed class RecentsStore(string? filePath = null, TimeProvider? clock = 
                 rt is null ? null : $"{(rt.Family == RuntimeFamily.NetFramework ? ".NET Fx" : ".NET")} {ShortVersion(rt.ProductVersion)}",
                 metadata.Architecture.ToString().ToLowerInvariant(),
                 metadata.FileSizeBytes,
-                badge.Item1,
-                badge.Item2,
+                badge.VerdictSeverity,
+                badge.VerdictLabel,
                 true,
                 IsSample(metadata.DumpPath)));
             Save(items.Take(Max).ToList());
@@ -51,11 +51,11 @@ public sealed class RecentsStore(string? filePath = null, TimeProvider? clock = 
     {
         lock (_lock)
         {
-            var items = Load();
-            var i = items.FindIndex(r => DumpSession.SamePath(r.Path, path));
+            List<RecentDump> items = Load();
+            int i = items.FindIndex(r => DumpSession.SamePath(r.Path, path));
             if (i >= 0)
             {
-                var (severity, label) = Badge(diagnosis);
+                (Severity severity, string label) = Badge(diagnosis);
                 items[i] = items[i] with { VerdictSeverity = severity, VerdictLabel = label };
                 Save(items);
             }
@@ -66,7 +66,7 @@ public sealed class RecentsStore(string? filePath = null, TimeProvider? clock = 
     {
         lock (_lock)
         {
-            var items = Load();
+            List<RecentDump> items = Load();
             items.RemoveAll(r => DumpSession.SamePath(r.Path, path));
             Save(items);
         }
@@ -75,7 +75,7 @@ public sealed class RecentsStore(string? filePath = null, TimeProvider? clock = 
     /// <summary>The short badge on Home: "Deadlock", "Heap 3.1 GB", "Healthy".</summary>
     public static (Severity, string) Badge(Diagnosis d)
     {
-        var top = d.Findings.FirstOrDefault();
+        Finding? top = d.Findings.FirstOrDefault();
         if (top is null)
         {
             return (Severity.Ok, "Healthy");
@@ -87,7 +87,7 @@ public sealed class RecentsStore(string? filePath = null, TimeProvider? clock = 
             return top.Analyzer == "heap-dominance" ? (Severity.Info, "Heap " + (d.Vitals.FirstOrDefault(v => v.Key == "heap")?.Value ?? "")) : (Severity.Ok, "Healthy");
         }
 
-        var label = top.Analyzer switch
+        string label = top.Analyzer switch
         {
             "deadlock" => "Deadlock",
             "lock-contention" => "Lock convoy",
@@ -106,7 +106,7 @@ public sealed class RecentsStore(string? filePath = null, TimeProvider? clock = 
 
     private static string ShortVersion(string v)
     {
-        var parts = v.Split('.');
+        string[] parts = v.Split('.');
         return parts.Length >= 2 ? $"{parts[0]}.{parts[1]}" : v;
     }
 

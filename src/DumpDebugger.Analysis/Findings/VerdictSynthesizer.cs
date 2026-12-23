@@ -22,8 +22,8 @@ public static class VerdictSynthesizer
 
     public static Verdict Synthesize(IReadOnlyList<AnalyzerResult> ranked, AnalysisContext context, bool complete, CaptureState? capture = null)
     {
-        var top = ranked.FirstOrDefault();
-        var idleServer = complete && capture is { Activity: CaptureActivity.Idle, IsServer: true };
+        AnalyzerResult? top = ranked.FirstOrDefault();
+        bool idleServer = complete && capture is { Activity: CaptureActivity.Idle, IsServer: true };
         if (idleServer && (top is null || LeadsWithIdle(top.Finding)))
         {
             return Idle(top, capture!);
@@ -31,13 +31,13 @@ public static class VerdictSynthesizer
 
         if (top is null || top.Finding.Severity < Severity.Warning)
         {
-            var blocked = context.Threads.Count(t => t.State == ThreadState.Blocked);
-            var heap = context.Heap?.Overview.TotalBytes;
-            var live = context.Heap?.LiveBytes;
-            var tail = complete
+            int blocked = context.Threads.Count(t => t.State == ThreadState.Blocked);
+            long? heap = context.Heap?.Overview.TotalBytes;
+            long? live = context.Heap?.LiveBytes;
+            string tail = complete
                 ? "Nothing crossed a warning threshold. The views on the left have the detail if you're chasing something specific."
                 : "Deeper analyzers are still running; this may change.";
-            var okHeadline = !complete
+            string okHeadline = !complete
                 ? "Nothing alarming so far."
                 : top is not null
                     ? $"No hang or deadlock found. Worth a look: {StripMarks(top.Finding.Title)}."
@@ -53,9 +53,9 @@ public static class VerdictSynthesizer
                 top?.Finding.Id);
         }
 
-        var f = top.Finding;
-        var headline = top.VerdictHeadline ?? Sentence(StripMarks(f.Title)) + ".";
-        var body = top.VerdictBody ?? f.WhatItMeans;
+        Finding f = top.Finding;
+        string headline = top.VerdictHeadline ?? Sentence(StripMarks(f.Title)) + ".";
+        string body = top.VerdictBody ?? f.WhatItMeans;
         if (idleServer)
         {
             // A finding that holds whenever the dump was taken (a crash, a memory problem) still
@@ -76,7 +76,7 @@ public static class VerdictSynthesizer
 
     private static Verdict Idle(AnalyzerResult? top, CaptureState capture)
     {
-        var worth = top is null ? "" : $" Still worth a look, whatever the load: {StripMarks(top.Finding.Title)}.";
+        string worth = top is null ? "" : $" Still worth a look, whatever the load: {StripMarks(top.Finding.Title)}.";
         return new Verdict(
             top is { Finding.Severity: >= Severity.Warning } ? Severity.Info : Severity.Ok,
             capture.Confidence,

@@ -50,9 +50,9 @@ public sealed class DumpIndex : IDisposable
         CancellationToken ct = default,
         Core.Contracts.SymbolSettings? symbols = null)
     {
-        var sw = Stopwatch.StartNew();
-        var loaded = await DumpLoader.LoadAsync(path, allowSymbolServer, progress, ct).ConfigureAwait(false);
-        var index = new DumpIndex(loaded, sw.Elapsed.TotalSeconds);
+        Stopwatch sw = Stopwatch.StartNew();
+        LoadedDump loaded = await DumpLoader.LoadAsync(path, allowSymbolServer, progress, ct).ConfigureAwait(false);
+        DumpIndex index = new(loaded, sw.Elapsed.TotalSeconds);
         index.Sources.Configure(symbols?.SymbolPaths, symbols?.SourcePaths);
         return index;
     }
@@ -124,8 +124,8 @@ public sealed class DumpIndex : IDisposable
         {
             if (Threads is null || Locks is null)
             {
-                var threads = await WithClrAsync(() => ThreadModelBuilder.Build(Runtime, Sources, ct), ct).ConfigureAwait(false);
-                var locks = await WithClrAsync(() => LockModelBuilder.Build(Runtime, threads, ct), ct).ConfigureAwait(false);
+                IReadOnlyList<ThreadRecord> threads = await WithClrAsync(() => ThreadModelBuilder.Build(Runtime, Sources, ct), ct).ConfigureAwait(false);
+                LockModel locks = await WithClrAsync(() => LockModelBuilder.Build(Runtime, threads, ct), ct).ConfigureAwait(false);
                 Threads = threads;
                 Locks = locks;
             }
@@ -159,7 +159,7 @@ public sealed class DumpIndex : IDisposable
         await _modelGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            var walked = await WithClrAsync(walk, ct).ConfigureAwait(false);
+            HeapModel walked = await WithClrAsync(walk, ct).ConfigureAwait(false);
             return Heap ??= walked;
         }
         finally
@@ -181,11 +181,11 @@ public sealed class DumpIndex : IDisposable
         {
             if (Explorer is null)
             {
-                var heap = await EnsureHeapAsync(ct).ConfigureAwait(false);
-                var (index, statics) = await WithClrAsync(() =>
+                HeapModel heap = await EnsureHeapAsync(ct).ConfigureAwait(false);
+                (HeapIndex index, Dictionary<ulong, string> statics) = await WithClrAsync(() =>
                 {
-                    var statics = ObjectExplorer.ReadStatics(Runtime);
-                    var built = HeapIndex.Build(Runtime.Heap, heap.Table, progress ?? ((_, _) => { }), ct, LivenessRoots.From(Runtime, statics.Keys));
+                    Dictionary<ulong, string> statics = ObjectExplorer.ReadStatics(Runtime);
+                    HeapIndex built = HeapIndex.Build(Runtime.Heap, heap.Table, progress ?? ((_, _) => { }), ct, LivenessRoots.From(Runtime, statics.Keys));
                     return (built, statics);
                 }, ct).ConfigureAwait(false);
                 heap.ApplyLiveness(index);

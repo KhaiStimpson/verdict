@@ -1,4 +1,5 @@
 using DumpDebugger.Analysis.Frames;
+using DumpDebugger.Analysis.Heap;
 using DumpDebugger.Core.Contracts;
 using static DumpDebugger.Analysis.Findings.Text;
 
@@ -21,38 +22,38 @@ public sealed class HeapDominanceAnalyzer : IFindingAnalyzer
 
     public IEnumerable<AnalyzerResult> Analyze(AnalysisContext context)
     {
-        var heap = context.Heap;
+        HeapModel? heap = context.Heap;
         if (heap is null || heap.Overview.TotalBytes < MinHeapBytes)
         {
             yield break;
         }
 
-        foreach (var type in heap.Types.Take(3))
+        foreach (TypeAggregate type in heap.Types.Take(3))
         {
-            var share = (double)type.Size / heap.Overview.TotalBytes;
+            double share = (double)type.Size / heap.Overview.TotalBytes;
             if (share < MinShare)
             {
                 continue;
             }
 
             // Do a handful of identified instances account for most of this type?
-            var big = (context.LargeObjects ?? []).Where(o => o.TypeName == type.Name).Take(5).ToList();
-            var bigBytes = big.Sum(o => o.Size);
-            var concentrated = big.Count > 0 && bigBytes >= type.Size * 0.5;
-            var where = concentrated ? CommonHolder(big) : null;
+            List<LargeObject> big = (context.LargeObjects ?? []).Where(o => o.TypeName == type.Name).Take(5).ToList();
+            long bigBytes = big.Sum(o => o.Size);
+            bool concentrated = big.Count > 0 && bigBytes >= type.Size * 0.5;
+            string? where = concentrated ? CommonHolder(big) : null;
 
-            var title = $"{Code(type.Name)} is {Percent(share)} of the heap";
+            string title = $"{Code(type.Name)} is {Percent(share)} of the heap";
             if (concentrated)
             {
-                var what = big.Select(o => Kind(o.Identity)).Distinct().Count() == 1 ? Kind(big[0].Identity) : "large objects";
+                string what = big.Select(o => Kind(o.Identity)).Distinct().Count() == 1 ? Kind(big[0].Identity) : "large objects";
                 title += $", mostly {big.Count} {Pluralize(what, big.Count)}{(where is null ? "" : $" in {Code(where)}")}";
             }
 
-            var severity = share >= 0.5 && heap.Overview.TotalBytes >= 1L << 30 ? Severity.Warning : Severity.Info;
-            var evidence = new List<EntityRef> { EntityUri.TypeRef(type.Name, FrameClassifier.ShortTypeName(type.Name), $"{Bytes(type.Size)} · {Count(type.Count)} instances") };
+            Severity severity = share >= 0.5 && heap.Overview.TotalBytes >= 1L << 30 ? Severity.Warning : Severity.Info;
+            List<EntityRef> evidence = new() { EntityUri.TypeRef(type.Name, FrameClassifier.ShortTypeName(type.Name), $"{Bytes(type.Size)} · {Count(type.Count)} instances") };
             evidence.AddRange(big.Select(o => EntityUri.ObjectRef(o.Address, o.Identity, $"{o.TypeName} · {Bytes(o.Size)}")));
 
-            var steps = new List<string>();
+            List<string> steps = new();
             if (concentrated)
             {
                 steps.Add($"Open the largest one, {Chip(EntityUri.Object(big[0].Address))}, and check what keeps it alive (its path to a GC root).");
@@ -88,14 +89,14 @@ public sealed class HeapDominanceAnalyzer : IFindingAnalyzer
     /// <summary>"PDF document "Q3" in ReportCache" → "PDF document".</summary>
     private static string Kind(string identity)
     {
-        var quote = identity.IndexOf(" \"", StringComparison.Ordinal);
-        var cut = quote >= 0 ? quote : identity.IndexOf(" in ", StringComparison.Ordinal);
+        int quote = identity.IndexOf(" \"", StringComparison.Ordinal);
+        int cut = quote >= 0 ? quote : identity.IndexOf(" in ", StringComparison.Ordinal);
         return cut > 0 ? identity[..cut] : identity;
     }
 
     private static string? CommonHolder(IReadOnlyList<LargeObject> objects)
     {
-        var holders = objects.Select(o => o.Identity.LastIndexOf(" in ", StringComparison.Ordinal) is var i and >= 0 ? o.Identity[(i + 4)..] : null).Distinct().ToList();
+        List<string?> holders = objects.Select(o => o.Identity.LastIndexOf(" in ", StringComparison.Ordinal) is var i and >= 0 ? o.Identity[(i + 4)..] : null).Distinct().ToList();
         return holders.Count == 1 ? holders[0] : null;
     }
 

@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Builder;
 using Contoso.Feeds;
 using Contoso.Import;
 using Contoso.Invoicing;
@@ -6,6 +5,7 @@ using Contoso.Ledger;
 using Contoso.Org;
 using Contoso.Plugins;
 using Contoso.Warehouse;
+using Microsoft.AspNetCore.Builder;
 
 namespace Contoso.Scenarios;
 
@@ -18,15 +18,15 @@ public static class AsyncLockScenario
 {
     public static async Task RunAsync()
     {
-        var inventory = new InventoryService();
+        InventoryService inventory = new();
         BackgroundJobs.Track(inventory.ReserveAsync("SKU-BOOT-42", 5));
-        for (var i = 0; i < 40; i++)
+        for (int i = 0; i < 40; i++)
         {
             BackgroundJobs.Track(inventory.ReserveAsync($"SKU-{i:D3}", 1));
         }
 
-        var tracker = new ShipmentTracker(new CarrierClient());
-        for (var i = 0; i < 12; i++)
+        ShipmentTracker tracker = new(new CarrierClient());
+        for (int i = 0; i < 12; i++)
         {
             BackgroundJobs.Track(tracker.PrintLabelAsync($"ORD-{i:D4}"));
         }
@@ -43,13 +43,13 @@ public static class HotCpuScenario
     public static Task RunAsync()
     {
         // Valid until the very last character, which is what makes the regex try every split.
-        var rows = new[] { "WAREHOUSE7AISLE14SHELF3BIN22LOT2026X!" };
-        for (var i = 0; i < 4; i++)
+        string[] rows = new[] { "WAREHOUSE7AISLE14SHELF3BIN22LOT2026X!" };
+        for (int i = 0; i < 4; i++)
         {
             new Thread(() => ImportJob.Run(rows)) { IsBackground = true, Name = $"Import-{i}" }.Start();
         }
 
-        var amounts = Enumerable.Range(1, 4096).ToArray();
+        int[] amounts = Enumerable.Range(1, 4096).ToArray();
         new Thread(() => SalesRollup.Recompute(amounts)) { IsBackground = true, Name = "SalesRollup" }.Start();
 
         Thread.Sleep(6000);
@@ -62,7 +62,7 @@ public static class StackOverflowScenario
 {
     public static Task RunAsync()
     {
-        var worker = new Thread(OrgSync.Publish) { IsBackground = true, Name = "OrgSync" };
+        Thread worker = new(OrgSync.Publish) { IsBackground = true, Name = "OrgSync" };
         worker.Start();
         worker.Join();
         return Task.CompletedTask;
@@ -74,7 +74,7 @@ public static class FailFastScenario
 {
     public static Task RunAsync()
     {
-        var worker = new Thread(() => PostingService.PostBatch("B-2026-11")) { IsBackground = true, Name = "LedgerPosting" };
+        Thread worker = new(() => PostingService.PostBatch("B-2026-11")) { IsBackground = true, Name = "LedgerPosting" };
         worker.Start();
         worker.Join();
         return Task.CompletedTask;
@@ -86,13 +86,13 @@ public static class AssembliesScenario
 {
     public static Task RunAsync()
     {
-        for (var i = 0; i < 300; i++)
+        for (int i = 0; i < 300; i++)
         {
             OrderFeedReader.Parse($"<orderFeed><Id>O-{i}</Id><Total>{i}.50</Total></orderFeed>");
         }
 
-        var plugin = typeof(Microsoft.Diagnostics.NETCore.Client.DiagnosticsClient).Assembly.Location;
-        for (var i = 0; i < 60; i++)
+        string plugin = typeof(Microsoft.Diagnostics.NETCore.Client.DiagnosticsClient).Assembly.Location;
+        for (int i = 0; i < 60; i++)
         {
             PluginHost.Reload(plugin);
         }
@@ -134,30 +134,30 @@ public static class ConnectionPoolScenario
     {
         ThreadPool.SetMinThreads(64, 64);
         // The driver hosts the database; started directly (no driver), host it here.
-        var port = int.TryParse(Environment.GetEnvironmentVariable(FakeSqlServer.PortVariable), out var p) ? p : FakeSqlServer.Start().Port;
+        int port = int.TryParse(Environment.GetEnvironmentVariable(FakeSqlServer.PortVariable), out int p) ? p : FakeSqlServer.Start().Port;
         Db.ConnectionString =
             $"Server=tcp:127.0.0.1,{port};Database=Orders;User ID=billing;Password=not-a-secret;Encrypt=False;Max Pool Size={MaxPoolSize};Connect Timeout=600;Application Name=Contoso.Invoicing";
 
-        for (var i = 0; i < Leaks; i++)
+        for (int i = 0; i < Leaks; i++)
         {
             LoyaltyPoints.Balance($"CLOSED-{i:D3}");
         }
 
-        var exporter = new InvoiceExporter();
-        var customers = new CustomerDirectory();
-        var (_, client) = await WebHost.StartAsync(app =>
+        InvoiceExporter exporter = new();
+        CustomerDirectory customers = new();
+        (_, HttpClient client) = await WebHost.StartAsync(app =>
         {
             app.MapPost("/api/invoices/{id}/export", (string id) => exporter.ExportAsync(id));
             app.MapGet("/api/customers/{id}/orders", (string id) => customers.CountOrders(id));
         });
 
-        for (var i = 0; i < Exports; i++)
+        for (int i = 0; i < Exports; i++)
         {
             WebHost.Fire(client, HttpMethod.Post, $"/api/invoices/INV-{i:D4}/export");
         }
 
         await Task.Delay(1500);
-        for (var i = 0; i < Waiting; i++)
+        for (int i = 0; i < Waiting; i++)
         {
             WebHost.Fire(client, HttpMethod.Get, $"/api/customers/C-{i:D3}/orders");
         }

@@ -31,8 +31,8 @@ public sealed class McpSettingsStore(string? filePath = null)
         {
             if (_file.ReadSection<Stored>(Section) is { } stored)
             {
-                var token = Unprotect(stored.Token);
-                var settings = new McpSettings(stored.Enabled, ValidPort(stored.Port) ? stored.Port : McpSettings.DefaultPort, stored.AllowDacDownload, token ?? NewToken());
+                string? token = Unprotect(stored.Token);
+                McpSettings settings = new(stored.Enabled, ValidPort(stored.Port) ? stored.Port : McpSettings.DefaultPort, stored.AllowDacDownload, token ?? NewToken());
                 if (token is null)
                 {
                     TrySave(settings);
@@ -46,7 +46,7 @@ public sealed class McpSettingsStore(string? filePath = null)
             // Unreadable settings: start again from the safe default (off).
         }
 
-        var fresh = new McpSettings(false, McpSettings.DefaultPort, false, NewToken());
+        McpSettings fresh = new(false, McpSettings.DefaultPort, false, NewToken());
         TrySave(fresh);
         return fresh;
     }
@@ -78,7 +78,7 @@ public sealed class McpSettingsStore(string? filePath = null)
 
     private static string Protect(string token)
     {
-        var bytes = Encoding.UTF8.GetBytes(token);
+        byte[] bytes = Encoding.UTF8.GetBytes(token);
         return OperatingSystem.IsWindows()
             ? "dpapi:" + Convert.ToBase64String(ProtectedData.Protect(bytes, null, DataProtectionScope.CurrentUser))
             : "plain:" + Convert.ToBase64String(bytes);

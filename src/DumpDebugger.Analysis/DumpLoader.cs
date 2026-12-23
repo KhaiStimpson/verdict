@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using DumpDebugger.Analysis.Dac;
 using DumpDebugger.Core.Dump;
 using Microsoft.Diagnostics.Runtime;
@@ -25,15 +26,15 @@ public static class DumpLoader
     /// <summary>Opens with the app DAC cache, and the Microsoft symbol server only when <paramref name="allowSymbolServer"/> (user consent).</summary>
     public static Task<LoadedDump> LoadAsync(string dumpPath, bool allowSymbolServer = false, Func<string, string, Task>? progress = null, CancellationToken ct = default)
     {
-        var downloader = allowSymbolServer ? new DacDownloader(DacDownloader.MicrosoftSymbolServer, DacDownloader.DefaultTimeout) : null;
+        DacDownloader? downloader = allowSymbolServer ? new DacDownloader(DacDownloader.MicrosoftSymbolServer, DacDownloader.DefaultTimeout) : null;
         return LoadAsync(dumpPath, new DacLookup(DacCache.GetCacheDirectory(), downloader, progress), ct);
     }
 
     public static async Task<LoadedDump> LoadAsync(string dumpPath, DacLookup lookup, CancellationToken ct = default)
     {
-        var options = DacResolver.BuildOptions(lookup.CacheDirectory);
+        DataTargetOptions options = DacResolver.BuildOptions(lookup.CacheDirectory);
         await lookup.ReportAsync("Opening dump", $"Symbols: {(lookup.Downloader is { } d ? $"{d.Server.Host} allowed" : "offline only")}; cache: {lookup.CacheDirectory}").ConfigureAwait(false);
-        var dataTarget = DataTarget.LoadDump(dumpPath, options);
+        DataTarget dataTarget = DataTarget.LoadDump(dumpPath, options);
         try
         {
             return await DescribeAsync(dumpPath, dataTarget, lookup, ct).ConfigureAwait(false);
@@ -47,20 +48,20 @@ public static class DumpLoader
 
     private static async Task<LoadedDump> DescribeAsync(string dumpPath, DataTarget dataTarget, DacLookup lookup, CancellationToken ct)
     {
-        var architecture = MapArchitecture(dataTarget.DataReader.Architecture);
-        var found = new List<(RuntimeInfo Info, ClrRuntime? Runtime)>();
+        DumpArchitecture architecture = MapArchitecture(dataTarget.DataReader.Architecture);
+        List<(RuntimeInfo Info, ClrRuntime? Runtime)> found = new();
 
-        foreach (var clrInfo in dataTarget.ClrVersions)
+        foreach (ClrInfo clrInfo in dataTarget.ClrVersions)
         {
-            var label = $"{clrInfo.Flavor} {ProductVersion(clrInfo)} (build {clrInfo.Version})";
+            string label = $"{clrInfo.Flavor} {ProductVersion(clrInfo)} (build {clrInfo.Version})";
             await lookup.ReportAsync("Resolving DAC", label).ConfigureAwait(false);
-            var resolution = await DacResolver.TryCreateRuntimeAsync(clrInfo, lookup, ct).ConfigureAwait(false);
-            var threads = resolution.Runtime is { } runtime ? CountThreads(runtime) : (int?)null;
+            DacResolver.ResolutionResult resolution = await DacResolver.TryCreateRuntimeAsync(clrInfo, lookup, ct).ConfigureAwait(false);
+            int? threads = resolution.Runtime is { } runtime ? CountThreads(runtime) : (int?)null;
             await lookup.ReportAsync(resolution.Runtime is not null ? "Runtime loaded" : "DAC resolution failed",
                 resolution.Runtime is not null
                     ? $"{label}: {resolution.Tier} DAC {resolution.DacPath}; {threads} managed threads"
                     : $"{label}: {resolution.Error?.Message}").ConfigureAwait(false);
-            var family = clrInfo.Flavor == ClrFlavor.Desktop ? RuntimeFamily.NetFramework : RuntimeFamily.NetCore;
+            RuntimeFamily family = clrInfo.Flavor == ClrFlavor.Desktop ? RuntimeFamily.NetFramework : RuntimeFamily.NetCore;
 
             found.Add((new RuntimeInfo(
                 family,
@@ -74,19 +75,19 @@ public static class DumpLoader
         }
 
         // Primary first: everything that reads "the" runtime (analysis, labels, the DAC tier) uses it.
-        var primary = RuntimeSelection.ChoosePrimary(found.Select(f => (f.Info.Family, f.Info.ManagedThreadCount)).ToList());
-        var ordered = primary < 0 ? found : found.Skip(primary).Take(1).Concat(found.Where((_, i) => i != primary)).ToList();
-        var runtimeInfos = ordered.Select((f, i) => primary >= 0 && i == 0 ? f.Info with { IsPrimary = true } : f.Info).ToList();
-        var runtimes = ordered.Where(f => f.Runtime is not null).Select(f => f.Runtime!).ToList();
+        int primary = RuntimeSelection.ChoosePrimary(found.Select(f => (f.Info.Family, f.Info.ManagedThreadCount)).ToList());
+        List<(RuntimeInfo Info, ClrRuntime? Runtime)> ordered = primary < 0 ? found : found.Skip(primary).Take(1).Concat(found.Where((_, i) => i != primary)).ToList();
+        List<RuntimeInfo> runtimeInfos = ordered.Select((f, i) => primary >= 0 && i == 0 ? f.Info with { IsPrimary = true } : f.Info).ToList();
+        List<ClrRuntime> runtimes = ordered.Where(f => f.Runtime is not null).Select(f => f.Runtime!).ToList();
         if (primary >= 0)
         {
             await lookup.ReportAsync("Primary runtime", $"{runtimeInfos[0].Family} {runtimeInfos[0].ProductVersion} ({runtimeInfos[0].ManagedThreadCount} managed threads)").ConfigureAwait(false);
         }
 
-        var header = MinidumpHeader.Read(dumpPath);
-        var modules = dataTarget.EnumerateModules().ToList();
-        var exe = modules.FirstOrDefault(m => m.FileName?.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) == true);
-        var metadata = new DumpMetadata(
+        MinidumpHeader.Info header = MinidumpHeader.Read(dumpPath);
+        List<ModuleInfo> modules = dataTarget.EnumerateModules().ToList();
+        ModuleInfo? exe = modules.FirstOrDefault(m => m.FileName?.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) == true);
+        DumpMetadata metadata = new(
             DumpPath: dumpPath,
             FileSizeBytes: new FileInfo(dumpPath).Length,
             Architecture: architecture,
@@ -127,8 +128,8 @@ public static class DumpLoader
     /// </summary>
     private static string ProductVersion(ClrInfo clr)
     {
-        var path = clr.ModuleInfo.FileName ?? "";
-        var match = System.Text.RegularExpressions.Regex.Match(path, @"Microsoft\.NETCore\.App[\\/](\d+\.\d+\.\d+[^\\/]*)");
+        string path = clr.ModuleInfo.FileName ?? "";
+        Match match = System.Text.RegularExpressions.Regex.Match(path, @"Microsoft\.NETCore\.App[\\/](\d+\.\d+\.\d+[^\\/]*)");
         if (match.Success)
         {
             return match.Groups[1].Value;

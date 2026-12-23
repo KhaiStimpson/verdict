@@ -1,4 +1,5 @@
 using DumpDebugger.Analysis.Frames;
+using DumpDebugger.Analysis.Heap;
 using DumpDebugger.Core.Contracts;
 using static DumpDebugger.Analysis.Findings.Text;
 
@@ -20,15 +21,15 @@ public sealed class LohFragmentationAnalyzer : IFindingAnalyzer
             yield break;
         }
 
-        var total = heap.LohBytes + heap.LohFreeBytes;
-        var share = total == 0 ? 0 : (double)heap.LohFreeBytes / total;
+        long total = heap.LohBytes + heap.LohFreeBytes;
+        double share = total == 0 ? 0 : (double)heap.LohFreeBytes / total;
         if (total < MinLohBytes || share < 0.25)
         {
             yield break;
         }
 
-        var severity = share >= 0.4 ? Severity.Warning : Severity.Info;
-        var topTypes = heap.Types.Where(t => t.LohSize > 0).OrderByDescending(t => t.LohSize).Take(3).ToList();
+        Severity severity = share >= 0.4 ? Severity.Warning : Severity.Info;
+        List<TypeAggregate> topTypes = heap.Types.Where(t => t.LohSize > 0).OrderByDescending(t => t.LohSize).Take(3).ToList();
         yield return new AnalyzerResult(new Finding(
             "loh.fragmentation", Name, severity, Confidence.High,
             $"Large Object Heap is {Percent(share)} free space (fragmented)",

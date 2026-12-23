@@ -18,7 +18,7 @@ public static class SyncOverAsyncScenario
         ThreadPool.SetMinThreads(Requests + 40, Requests + 40);
         PricingClient? pricing = null;
 
-        var (_, client) = await WebHost.StartAsync(app =>
+        (_, HttpClient client) = await WebHost.StartAsync(app =>
         {
             app.MapGet("/api/pricing/quote", () => pricing!.GetQuote(new Cart("C-1", 3)));
             app.MapGet("/downstream/rates", async () =>
@@ -32,7 +32,7 @@ public static class SyncOverAsyncScenario
 
         pricing = new PricingClient(new HttpClient { BaseAddress = client.BaseAddress, Timeout = Timeout.InfiniteTimeSpan });
 
-        for (var i = 0; i < Requests; i++)
+        for (int i = 0; i < Requests; i++)
         {
             WebHost.Fire(client, HttpMethod.Get, "/api/pricing/quote");
         }

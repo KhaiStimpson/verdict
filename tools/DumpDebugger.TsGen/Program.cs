@@ -7,8 +7,8 @@ if (args.Length < 1)
     return 1;
 }
 
-var outPath = Path.GetFullPath(args[0]);
-var generated = TsGenerator.Generate();
+string outPath = Path.GetFullPath(args[0]);
+string generated = TsGenerator.Generate();
 
 File.WriteAllText(outPath, generated);
 Console.WriteLine($"Wrote {outPath}");

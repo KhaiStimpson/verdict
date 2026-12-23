@@ -25,7 +25,7 @@ internal static class NativeMethods
     /// </summary>
     public static bool IsHighContrastOn()
     {
-        var hc = new HighContrast { Size = (uint)Marshal.SizeOf<HighContrast>() };
+        HighContrast hc = new() { Size = (uint)Marshal.SizeOf<HighContrast>() };
         return SystemParametersInfo(SpiGetHighContrast, hc.Size, ref hc, 0) && (hc.Flags & HcfHighContrastOn) != 0;
     }
 }

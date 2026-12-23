@@ -51,18 +51,18 @@ public sealed class HeapModel
             return;
         }
 
-        var byMt = Types.ToDictionary(t => t.MethodTable);
-        foreach (var t in Types)
+        Dictionary<ulong, TypeAggregate> byMt = Types.ToDictionary(t => t.MethodTable);
+        foreach (TypeAggregate t in Types)
         {
             t.LiveCount = 0;
             t.LiveSize = 0;
         }
 
-        var stats = index.LiveByType();
+        (long Count, long Size)[] stats = index.LiveByType();
         long bytes = 0;
-        for (var tid = 0; tid < stats.Length; tid++)
+        for (int tid = 0; tid < stats.Length; tid++)
         {
-            if (byMt.TryGetValue(index.Types[tid].MethodTable, out var agg))
+            if (byMt.TryGetValue(index.Types[tid].MethodTable, out TypeAggregate? agg))
             {
                 agg.LiveCount += stats[tid].Count;
                 agg.LiveSize += stats[tid].Size;
@@ -85,12 +85,12 @@ public static class HeapWalker
 {
     public static HeapOverview QuickOverview(ClrHeap heap)
     {
-        var gens = new Dictionary<string, long>();
+        Dictionary<string, long> gens = new();
         long total = 0;
-        foreach (var seg in heap.Segments)
+        foreach (ClrSegment seg in heap.Segments)
         {
             total += (long)seg.ObjectRange.Length;
-            foreach (var (name, bytes) in GenerationsOf(seg))
+            foreach ((string name, long bytes) in GenerationsOf(seg))
             {
                 gens[name] = gens.GetValueOrDefault(name) + bytes;
             }
@@ -106,38 +106,38 @@ public static class HeapWalker
         CancellationToken ct,
         out Dictionary<ulong, string> lockNames)
     {
-        var heap = runtime.Heap;
-        var types = new Dictionary<ulong, TypeAggregate>();
+        ClrHeap heap = runtime.Heap;
+        Dictionary<ulong, TypeAggregate> types = new();
         lockNames = [];
         // Address order, so the object table comes out sorted (segments never overlap).
-        var segments = heap.Segments.OrderBy(s => s.ObjectRange.Start).ToList();
-        var totalBytes = segments.Sum(s => (long)s.ObjectRange.Length);
+        List<ClrSegment> segments = heap.Segments.OrderBy(s => s.ObjectRange.Start).ToList();
+        long totalBytes = segments.Sum(s => (long)s.ObjectRange.Length);
         long done = 0;
         long objects = 0;
         long free = 0;
         long lohFree = 0;
         long lohBytes = 0;
-        var gens = new Dictionary<string, long>();
-        var lastReport = 0L;
-        var genCounts = new long[6];
-        var genSizes = new long[6];
-        var table = new ObjectTable(estimate: (int)Math.Min(int.MaxValue / 2, Math.Max(1024, totalBytes / 96)));
+        Dictionary<string, long> gens = new();
+        long lastReport = 0L;
+        long[] genCounts = new long[6];
+        long[] genSizes = new long[6];
+        ObjectTable table = new(estimate: (int)Math.Min(int.MaxValue / 2, Math.Max(1024, totalBytes / 96)));
 
-        foreach (var seg in segments)
+        foreach (ClrSegment seg in segments)
         {
-            var isLoh = seg.Kind == GCSegmentKind.Large;
-            foreach (var (name, bytes) in GenerationsOf(seg))
+            bool isLoh = seg.Kind == GCSegmentKind.Large;
+            foreach ((string name, long bytes) in GenerationsOf(seg))
             {
                 gens[name] = gens.GetValueOrDefault(name) + bytes;
             }
 
             // Carefully: a thread caught mid-allocation leaves a hole, and the plain walk drops everything after it.
-            foreach (var obj in seg.EnumerateObjects(carefully: true))
+            foreach (ClrObject obj in seg.EnumerateObjects(carefully: true))
             {
                 if ((objects & 0x3fff) == 0)
                 {
                     ct.ThrowIfCancellationRequested();
-                    var position = done + (long)(obj.Address - seg.ObjectRange.Start);
+                    long position = done + (long)(obj.Address - seg.ObjectRange.Start);
                     if (position - lastReport > 4 * 1024 * 1024)
                     {
                         progress(position, totalBytes);
@@ -150,7 +150,7 @@ public static class HeapWalker
                     continue;
                 }
 
-                var size = (long)obj.Size;
+                long size = (long)obj.Size;
                 if (obj.IsFree)
                 {
                     free += size;
@@ -163,7 +163,7 @@ public static class HeapWalker
                 }
 
                 objects++;
-                if (!types.TryGetValue(obj.Type.MethodTable, out var agg))
+                if (!types.TryGetValue(obj.Type.MethodTable, out TypeAggregate? agg))
                 {
                     agg = new TypeAggregate { MethodTable = obj.Type.MethodTable, Name = obj.Type.Name ?? "<unknown type>", IsApp = FrameClassifier.IsAppType(obj.Type.Name, obj.Type.Module) };
                     types[obj.Type.MethodTable] = agg;
@@ -171,7 +171,7 @@ public static class HeapWalker
 
                 agg.Count++;
                 agg.Size += size;
-                var gen = HeapIndex.GenerationOf(seg, obj.Address);
+                byte gen = HeapIndex.GenerationOf(seg, obj.Address);
                 genCounts[gen]++;
                 genSizes[gen] += size;
                 table.Add(obj.Address, obj.Type, size, gen);
@@ -183,7 +183,7 @@ public static class HeapWalker
 
                 if (unnamedLocks.Count > lockNames.Count && obj.Type.ContainsPointers)
                 {
-                    foreach (var reference in obj.EnumerateReferencesWithFields(carefully: true, considerDependantHandles: false))
+                    foreach (ClrReference reference in obj.EnumerateReferencesWithFields(carefully: true, considerDependantHandles: false))
                     {
                         if (unnamedLocks.Contains(reference.Object.Address) && reference.Field is { } field && !lockNames.ContainsKey(reference.Object.Address))
                         {
@@ -197,8 +197,8 @@ public static class HeapWalker
             progress(done, totalBytes);
         }
 
-        var sorted = types.Values.OrderByDescending(t => t.Size).ToList();
-        var walkedTotal = sorted.Sum(t => t.Size);
+        List<TypeAggregate> sorted = types.Values.OrderByDescending(t => t.Size).ToList();
+        long walkedTotal = sorted.Sum(t => t.Size);
         return new HeapModel
         {
             Overview = new HeapOverview(walkedTotal, objects, sorted.Count, OrderGenerations(gens), Walked: true),

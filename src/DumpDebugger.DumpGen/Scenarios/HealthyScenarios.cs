@@ -21,10 +21,10 @@ public static class HealthyScenarios
     public static async Task IdleFactoryAsync()
     {
         Uri? baseAddress = null;
-        var (app, client) = await WebHost.StartAsync(
+        (WebApplication app, HttpClient client) = await WebHost.StartAsync(
             builder =>
             {
-                for (var i = 0; i < NamedClients; i++)
+                for (int i = 0; i < NamedClients; i++)
                 {
                     builder.Services.AddHttpClient($"partner-{i}", c => c.BaseAddress = baseAddress)
                         .SetHandlerLifetime(TimeSpan.FromSeconds(1));
@@ -43,12 +43,12 @@ public static class HealthyScenarios
 
         // A burst of traffic through the factory while handlers rotate every second: every call
         // creates a client, and each rotation a new handler and connection pool.
-        for (var round = 0; round < 6; round++)
+        for (int round = 0; round < 6; round++)
         {
-            var calls = Enumerable.Range(0, NamedClients).Select(n => client.GetStringAsync($"/api/quote/{(round * NamedClients) + n}"));
+            IEnumerable<Task<string>> calls = Enumerable.Range(0, NamedClients).Select(n => client.GetStringAsync($"/api/quote/{(round * NamedClients) + n}"));
             await Task.WhenAll(calls);
-            var factory = app.Services.GetRequiredService<IHttpClientFactory>();
-            for (var n = 0; n < NamedClients; n++)
+            IHttpClientFactory factory = app.Services.GetRequiredService<IHttpClientFactory>();
+            for (int n = 0; n < NamedClients; n++)
             {
                 Burst.Add(factory.CreateClient($"partner-{n}"));
             }
@@ -71,8 +71,8 @@ public static class HealthyScenarios
 
     public static Task AfterBurstAsync()
     {
-        var ticker = new PriceFeed();
-        for (var i = 0; i < 40_000; i++)
+        PriceFeed? ticker = new();
+        for (int i = 0; i < 40_000; i++)
         {
             try
             {
@@ -84,14 +84,14 @@ public static class HealthyScenarios
             }
         }
 
-        for (var i = 0; i < 300_000; i++)
+        for (int i = 0; i < 300_000; i++)
         {
             Burst.Add(new string('x', 40) + "-" + (i % 3 == 0 ? "Pending" : "Shipped"));
         }
 
-        for (var i = 0; i < 5_000; i++)
+        for (int i = 0; i < 5_000; i++)
         {
-            var listener = new PriceListener();
+            PriceListener listener = new();
             ticker.Changed += listener.OnChanged;
             Burst.Add(listener);
         }
@@ -115,7 +115,7 @@ public static class HealthyScenarios
         {
             new Thread(() =>
             {
-                foreach (var item in Queue.GetConsumingEnumerable())
+                foreach (string item in Queue.GetConsumingEnumerable())
                 {
                     _ = item.Length;
                 }

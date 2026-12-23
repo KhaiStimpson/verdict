@@ -99,7 +99,7 @@ namespace Contoso.Rates
         /// <summary>The bug: a new HttpClient (handler, connection pool, socket) for every call.</summary>
         public async Task<string> GetRateAsync(string currency)
         {
-            var http = new HttpClient { BaseAddress = baseAddress, Timeout = Timeout.InfiniteTimeSpan };
+            HttpClient http = new() { BaseAddress = baseAddress, Timeout = Timeout.InfiniteTimeSpan };
             return await http.GetStringAsync($"/downstream/rates/{currency}");
         }
     }
@@ -127,14 +127,14 @@ namespace Contoso.Billing
 
         public static void ExportAll()
         {
-            foreach (var customer in new[] { "C-1001", "C-1002" })
+            foreach (string customer in new[] { "C-1001", "C-1002" })
             {
                 Render(customer);
             }
         }
 
         private static string Render(string customer) =>
-            s_templates.TryGetValue("invoice", out var template)
+            s_templates.TryGetValue("invoice", out string? template)
                 ? template.Replace("{customer}", customer)
                 : throw new InvalidOperationException($"No invoice template is configured (customer {customer}).");
     }
@@ -171,7 +171,7 @@ namespace Contoso.Products
 
         public static void Load(int count)
         {
-            for (var i = 0; i < count; i++)
+            for (int i = 0; i < count; i++)
             {
                 s_rows.Add(new ProductRow(i, ReadColumn(Categories[i % Categories.Length]), ReadColumn(Descriptions[i % Descriptions.Length])));
             }
@@ -229,7 +229,7 @@ namespace Contoso.Imaging
         /// <summary>The bug: buffers are pinned for the native encoder and the handle is never freed.</summary>
         public static FrameBuffer Rent(int size)
         {
-            var buffer = new FrameBuffer(size);
+            FrameBuffer buffer = new(size);
             s_buffers.Add(buffer);
             return buffer;
         }
@@ -260,9 +260,9 @@ namespace Contoso.Devices
 
         public static void Connect(int devices)
         {
-            for (var i = 0; i < devices; i++)
+            for (int i = 0; i < devices; i++)
             {
-                var listener = new DeviceListener(i);
+                DeviceListener listener = new(i);
                 s_listeners.Add(listener);
                 listener.Start();
             }
@@ -285,7 +285,7 @@ namespace Contoso.Pricing
 
         public void Warm(IHttpClientFactory factory)
         {
-            for (var i = 0; i < 4; i++)
+            for (int i = 0; i < 4; i++)
             {
                 _clients.Add(factory.CreateClient($"partner-{i}"));
             }

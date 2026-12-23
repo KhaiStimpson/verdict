@@ -23,7 +23,7 @@ public sealed class PdbSearchTests : IDisposable
     public PdbSearchTests()
     {
         Directory.CreateDirectory(_root);
-        using var provider = MetadataReaderProvider.FromPortablePdbStream(File.OpenRead(_realPdb));
+        using MetadataReaderProvider provider = MetadataReaderProvider.FromPortablePdbStream(File.OpenRead(_realPdb));
         _id = new BlobContentId(provider.GetMetadataReader().DebugMetadataHeader!.Id).Guid;
     }
 
@@ -31,14 +31,14 @@ public sealed class PdbSearchTests : IDisposable
 
     private SymbolModule Probe(Guid id, params string[] symbolPaths)
     {
-        using var locator = new SourceLocator();
+        using SourceLocator locator = new();
         locator.Configure(symbolPaths, []);
         return locator.Probe(GoneModule, new PdbInfo(GonePdb, id, 1));
     }
 
     private string Place(params string[] relative)
     {
-        var path = Path.Combine([_root, .. relative]);
+        string path = Path.Combine([_root, .. relative]);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.Copy(_realPdb, path);
         return path;
@@ -47,7 +47,7 @@ public sealed class PdbSearchTests : IDisposable
     [Fact]
     public void With_no_symbol_folder_a_pdb_that_is_not_beside_the_module_is_not_found()
     {
-        var result = Probe(_id);
+        SymbolModule result = Probe(_id);
         Assert.Equal(SymbolState.NotFound, result.State);
         Assert.Contains("Contoso.Orders.pdb", result.Detail);
         Assert.Contains("Add the folder", result.Detail);
@@ -59,8 +59,8 @@ public sealed class PdbSearchTests : IDisposable
     [InlineData("Contoso.Orders.pdb/{store id}/Contoso.Orders.pdb")] // symbol-store layout
     public void A_pdb_anywhere_in_a_symbol_folder_is_used(string layout)
     {
-        var pdb = Place(layout.Replace("{store id}", $"{_id:N}FFFFFFFF".ToUpperInvariant()).Split('/'));
-        var result = Probe(_id, _root);
+        string pdb = Place(layout.Replace("{store id}", $"{_id:N}FFFFFFFF".ToUpperInvariant()).Split('/'));
+        SymbolModule result = Probe(_id, _root);
         Assert.Equal(SymbolState.Loaded, result.State);
         Assert.Equal(pdb, result.PdbPath);
     }
@@ -69,7 +69,7 @@ public sealed class PdbSearchTests : IDisposable
     public void A_pdb_from_another_build_is_rejected_rather_than_giving_wrong_lines()
     {
         Place("Contoso.Orders.pdb");
-        var result = Probe(Guid.NewGuid(), _root);
+        SymbolModule result = Probe(Guid.NewGuid(), _root);
         Assert.Equal(SymbolState.Mismatched, result.State);
         Assert.Contains("different build", result.Detail);
     }
@@ -78,12 +78,12 @@ public sealed class PdbSearchTests : IDisposable
     public void The_matching_build_wins_when_several_builds_are_on_disk()
     {
         // Same file name, two builds: one is some other assembly's PDB (a different id), one matches.
-        var other = Path.Combine(_root, "old", "Contoso.Orders.pdb");
+        string other = Path.Combine(_root, "old", "Contoso.Orders.pdb");
         Directory.CreateDirectory(Path.GetDirectoryName(other)!);
         File.Copy(Path.Combine(AppContext.BaseDirectory, "DumpDebugger.Analysis.pdb"), other);
-        var match = Place("new", "Contoso.Orders.pdb");
+        string match = Place("new", "Contoso.Orders.pdb");
 
-        var result = Probe(_id, _root);
+        SymbolModule result = Probe(_id, _root);
         Assert.Equal(SymbolState.Loaded, result.State);
         Assert.Equal(match, result.PdbPath);
     }
@@ -92,7 +92,7 @@ public sealed class PdbSearchTests : IDisposable
     public void A_windows_pdb_is_reported_as_unsupported_with_what_to_change()
     {
         File.WriteAllText(Path.Combine(_root, "Contoso.Orders.pdb"), "Microsoft C/C++ MSF 7.00\r\n\u001aDS\0\0\0");
-        var result = Probe(_id, _root);
+        SymbolModule result = Probe(_id, _root);
         Assert.Equal(SymbolState.Unsupported, result.State);
         Assert.Contains("portable", result.Detail);
     }
@@ -100,11 +100,11 @@ public sealed class PdbSearchTests : IDisposable
     [Fact]
     public async Task Settings_keep_absolute_folders_once_each_and_drop_the_rest()
     {
-        var file = Path.Combine(_root, "symbols.json");
-        var store = new SymbolSettingsStore(file);
+        string file = Path.Combine(_root, "symbols.json");
+        SymbolSettingsStore store = new(file);
         Assert.Empty(store.Load().SymbolPaths);
 
-        var saved = await store.SaveAsync(new SymbolSettings([@" ""C:\Symbols\"" ", @"c:\symbols", "relative\\path", ""], [@"D:\src\shop"]));
+        SymbolSettings saved = await store.SaveAsync(new SymbolSettings([@" ""C:\Symbols\"" ", @"c:\symbols", "relative\\path", ""], [@"D:\src\shop"]));
         Assert.Equal([@"C:\Symbols"], saved.SymbolPaths);
         Assert.Equal([@"D:\src\shop"], saved.SourcePaths);
         Assert.Equal(saved.SymbolPaths, new SymbolSettingsStore(file).Load().SymbolPaths);
@@ -134,19 +134,19 @@ public sealed class SourceLineTests : IAsyncLifetime
     [Fact]
     public async Task Frames_carry_file_and_line_and_the_source_around_them_and_survive_a_settings_change()
     {
-        var settingsFile = Path.Combine(_root, "symbols.json");
-        await using var bridge = new BridgeHarness(new HostRpcServerOptions(SymbolSettingsFile: settingsFile));
+        string settingsFile = Path.Combine(_root, "symbols.json");
+        await using BridgeHarness bridge = new(new HostRpcServerOptions(SymbolSettingsFile: settingsFile));
         await bridge.CallAsync<DumpOpened>("dump.open", new { path = _dump });
 
-        var modules = await bridge.CallAsync<List<SymbolModule>>("symbols.modules");
-        var dumpGen = Assert.Single(modules, m => m.Module == "DumpDebugger.DumpGen.dll");
+        List<SymbolModule> modules = await bridge.CallAsync<List<SymbolModule>>("symbols.modules");
+        SymbolModule dumpGen = Assert.Single(modules, m => m.Module == "DumpDebugger.DumpGen.dll");
         Assert.Equal(SymbolState.Loaded, dumpGen.State);
 
-        var frame = await ListenFrameAsync(bridge);
+        StackFrame frame = await ListenFrameAsync(bridge);
         Assert.Equal("AnalyzerDomain.cs", frame.SourceFile);
         Assert.NotNull(frame.SourcePath);
 
-        var snippet = await bridge.CallAsync<SourceSnippet>("source.snippet", new { path = frame.SourcePath, line = frame.Line, context = 3 });
+        SourceSnippet snippet = await bridge.CallAsync<SourceSnippet>("source.snippet", new { path = frame.SourcePath, line = frame.Line, context = 3 });
         Assert.Null(snippet.Unavailable);
         Assert.Equal(SourceOrigin.Disk, snippet.Origin);
         Assert.False(snippet.Modified);
@@ -154,14 +154,14 @@ public sealed class SourceLineTests : IAsyncLifetime
         Assert.Equal(7, snippet.Lines.Count);
 
         // Only files a frame points at can be read through this method.
-        var other = await bridge.CallAsync<SourceSnippet>("source.snippet", new { path = settingsFile, line = 1, context = 3 });
+        SourceSnippet other = await bridge.CallAsync<SourceSnippet>("source.snippet", new { path = settingsFile, line = 1, context = 3 });
         Assert.NotNull(other.Unavailable);
         Assert.Empty(other.Lines);
 
         // Changing the folders re-resolves the open dump's frames in place: no reopen, lines still there.
         bridge.Platform.NextPickedFolder = _root;
-        var picked = await bridge.CallAsync<PickedFolder>("symbols.pickFolder");
-        var saved = await bridge.CallAsync<SymbolSettings>("symbols.set", new { symbolPaths = new[] { picked.Path }, sourcePaths = Array.Empty<string>() });
+        PickedFolder picked = await bridge.CallAsync<PickedFolder>("symbols.pickFolder");
+        SymbolSettings saved = await bridge.CallAsync<SymbolSettings>("symbols.set", new { symbolPaths = new[] { picked.Path }, sourcePaths = Array.Empty<string>() });
         Assert.Equal([_root], saved.SymbolPaths);
         Assert.Equal([_root], (await bridge.CallAsync<SymbolSettings>("symbols.get")).SymbolPaths);
         Assert.Equal(frame, await ListenFrameAsync(bridge));
@@ -169,9 +169,9 @@ public sealed class SourceLineTests : IAsyncLifetime
 
     private static async Task<StackFrame> ListenFrameAsync(BridgeHarness bridge)
     {
-        var groups = await bridge.CallAsync<ThreadGroupsResult>("threads.groups", new { groupBy = "stack", state = "all" });
-        var listeners = Assert.Single(groups.Groups, g => g.Where.StartsWith("DeviceListener.Listen", StringComparison.Ordinal));
-        var thread = await bridge.CallAsync<ThreadDetail>("threads.get", new { id = listeners.ThreadIds[0] });
+        ThreadGroupsResult groups = await bridge.CallAsync<ThreadGroupsResult>("threads.groups", new { groupBy = "stack", state = "all" });
+        ThreadGroup listeners = Assert.Single(groups.Groups, g => g.Where.StartsWith("DeviceListener.Listen", StringComparison.Ordinal));
+        ThreadDetail thread = await bridge.CallAsync<ThreadDetail>("threads.get", new { id = listeners.ThreadIds[0] });
         return Assert.Single(thread.Frames, f => f.Display.StartsWith("DeviceListener.Listen", StringComparison.Ordinal));
     }
 }

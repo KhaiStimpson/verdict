@@ -62,13 +62,13 @@ public static class EntityUri
     public static bool TryGetAddress(string uri, out ulong address)
     {
         address = 0;
-        var slash = uri.IndexOf('/');
+        int slash = uri.IndexOf('/');
         if (slash < 0)
         {
             return false;
         }
 
-        var hex = uri[(slash + 1)..];
+        string hex = uri[(slash + 1)..];
         if (hex.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
         {
             hex = hex[2..];
