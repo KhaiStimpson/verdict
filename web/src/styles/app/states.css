@@ -141,6 +141,7 @@
   box-shadow: inset 2px 0 var(--gauge-sel-edge);
 }
 .trow.sel > *,
+.trow.sel > .fw,
 .bar-row.sel > span,
 .cand.on .n,
 .cand.on .s {
@@ -161,7 +162,8 @@
 .trow.is-current {
   font-weight: 600;
 }
-.trow.is-current > * {
+.trow.is-current > *,
+.trow.is-current > .fw {
   color: var(--gauge-fg-0);
 }
 .find.is-current > .fh {
@@ -247,6 +249,7 @@
   /* forced-color-adjust: none is inherited, so the text inside a highlighted row, segment, nav
      item or palette option must be set to HighlightText too. */
   .trow.sel > *,
+  .trow.sel > .fw,
   .trow.sel > .st-blk,
   .trow.sel > .st-wait,
   .bar-row.sel > span,

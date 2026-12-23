@@ -18,7 +18,7 @@ public sealed class WorkerSession : IAsyncDisposable
     /// <summary>The stage of the <c>debug.event</c> sent when a worker outlives its dump.</summary>
     public const string StillRunningStage = "worker still running";
 
-    private static readonly TimeSpan ExitPatience = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan ExitPatience = TimeSpan.FromSeconds(5);
 
     private readonly Process _process;
     private readonly Action<string, JsonElement?> _onNotification;
@@ -116,41 +116,43 @@ public sealed class WorkerSession : IAsyncDisposable
     private static void KillTree(Process process) => process.Kill(entireProcessTree: true);
 
     /// <summary>
-    /// Kills the worker unless it has already exited. With its pipe closed it is usually exiting by
-    /// itself, and Windows can refuse to kill a process that is part-way through that, so after a
-    /// refusal it gets a moment to finish.
+    /// Kills the worker unless it has already exited, and waits for it to be gone: until then Windows keeps
+    /// the dump open, so it can't be moved or deleted. With its pipe closed the worker is usually exiting by
+    /// itself, and Windows can refuse to kill a process that is part-way through that.
     /// </summary>
     /// <returns>What to log when the worker is still running, or null when it is gone.</returns>
     private static async Task<string?> StopAsync(Process process, Action<Process> kill)
     {
-        string refusal;
+        string problem = $"it didn't exit within {ExitPatience.TotalSeconds:0} seconds";
         try
         {
             if (!process.HasExited)
             {
                 kill(process);
             }
-
-            return null;
         }
         catch (InvalidOperationException)
         {
-            return null; // It exited first.
+            // It exited first.
         }
         catch (Exception ex) when (ex is Win32Exception or AggregateException)
         {
-            refusal = ex.Message;
+            problem = ex.Message;
         }
 
         try
         {
-            using CancellationTokenSource patience = new(ExitPatience);
-            await process.WaitForExitAsync(patience.Token).ConfigureAwait(false);
-            return null;
+            // Not WaitForExitAsync: like HasExited it goes by the exit code, which is set before the files are closed.
+            if (await Task.Run(() => process.WaitForExit(ExitPatience)).ConfigureAwait(false))
+            {
+                return null;
+            }
         }
-        catch (Exception ex) when (ex is OperationCanceledException or Win32Exception)
+        catch (Win32Exception ex)
         {
-            return $"Worker {process.Id} couldn't be stopped and is still running: {refusal}";
+            problem = ex.Message;
         }
+
+        return $"Worker {process.Id} couldn't be stopped and is still running: {problem}";
     }
 }

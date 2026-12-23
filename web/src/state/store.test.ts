@@ -67,7 +67,7 @@ describe('switching dumps', () => {
 
   it('ignores a pin saved for a dump that has since been closed', async () => {
     useApp.setState({ dump: opened('C:\\a.dmp') });
-    await applyPins('thread/1', async () => {
+    await applyPins({ uri: 'thread/1' }, async () => {
       useApp.setState({ dump: opened('C:\\b.dmp') });
       return [pin('thread/1')];
     });
@@ -75,30 +75,57 @@ describe('switching dumps', () => {
   });
 });
 
+const failed = () => Promise.reject(new Error('disk full'));
+
 it('says when a pin could not be saved', async () => {
   useApp.setState({ dump: opened('C:\\a.dmp') });
-  await applyPins('thread/1', async () => {
-    throw new Error('disk full');
-  });
-  expect(useApp.getState().pinError?.message).toBe("Couldn't save the pin: disk full");
+  await applyPins({ uri: 'thread/1' }, failed);
+  expect(useApp.getState().pinError?.message).toBe("Couldn't save the pin in a.dmp: disk full");
   // `error` would make the Analyzing screen say that the analysis failed.
   expect(useApp.getState().error).toBeNull();
 });
 
 it('keeps a failed pin on screen until that pin is saved', async () => {
   useApp.setState({ dump: opened('C:\\a.dmp') });
-  await applyPins('thread/1', () => Promise.reject(new Error('disk full')));
+  await applyPins({ uri: 'thread/1' }, failed);
 
-  await applyPins('thread/2', async () => [pin('thread/2')]);
+  await applyPins({ uri: 'thread/2' }, async () => [pin('thread/2')]);
   expect(useApp.getState().pinError?.uri).toBe('thread/1');
 
-  await applyPins('thread/1', async () => [pin('thread/1'), pin('thread/2')]);
+  // The same thread number in another dump is another pin.
+  useApp.setState({ dump: opened('C:\\b.dmp') });
+  await applyPins({ uri: 'thread/1' }, async () => [pin('thread/1')]);
+  expect(useApp.getState().pinError?.uri).toBe('thread/1');
+
+  useApp.setState({ dump: opened('c:\\A.dmp') });
+  await applyPins({ uri: 'thread/1' }, async () => [pin('thread/1'), pin('thread/2')]);
   expect(useApp.getState().pinError).toBeNull();
 });
 
-it("doesn't carry a failed pin over to the next dump", async () => {
-  useApp.setState({ dump: opened('C:\\a.dmp') });
-  await applyPins('thread/1', () => Promise.reject(new Error('disk full')));
-  await useApp.getState().closeDump();
-  expect(useApp.getState().pinError).toBeNull();
+describe('a note that fails to save as its dump goes away', () => {
+  const note = { uri: 'thread/1', note: 'Ask the billing team' };
+  const lost = { note: note.note, message: "Couldn't save the note in a.dmp: disk full" };
+
+  it.each([
+    ['closing it', () => useApp.getState().closeDump()],
+    ['opening another', () => useApp.getState().openDump('C:\\b.dmp')],
+  ])('is still reported, with its text, after %s', async (_, leave) => {
+    answers['dump.open'] = () => opened('C:\\b.dmp');
+    answers['analysis.get'] = () => ({});
+    answers['pins.list'] = () => [];
+
+    useApp.setState({ dump: opened('C:\\a.dmp') });
+    await applyPins(note, failed);
+    await leave();
+    expect(useApp.getState().pinError).toMatchObject(lost);
+
+    // The same, when the answer only comes once the dump is gone.
+    useApp.setState({ dump: opened('C:\\a.dmp'), pinError: null });
+    let fail = (_: Error) => {};
+    const saving = applyPins(note, () => new Promise((_, reject) => (fail = reject)));
+    await leave();
+    fail(new Error('disk full'));
+    await saving;
+    expect(useApp.getState().pinError).toMatchObject(lost);
+  });
 });

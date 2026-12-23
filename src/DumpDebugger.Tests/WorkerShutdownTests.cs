@@ -37,6 +37,54 @@ public class WorkerShutdownTests
     }
 
     [Fact]
+    public async Task A_closed_dump_can_be_moved_or_deleted_at_once()
+    {
+        using TempDirectory dir = new();
+        string dump = Path.Combine(dir.Path, "closed.dmp");
+        File.Copy(await FixtureDumps.GetAsync("deadlock"), dump);
+        WorkerSession session = await WorkerSession.StartAsync(dump, (_, _) => { });
+        await session.OpenDumpAsync(dump);
+
+        // Windows ends a process some time after it is told to, more so on a busy machine.
+        using Process worker = Process.GetProcessById(session.ProcessId);
+        NativeSuspend.Suspend(worker); // so that it doesn't end by itself first
+        Task killed = Task.CompletedTask;
+        session.Kill = _ => killed = Task.Delay(500).ContinueWith(_ => worker.Kill(), TaskScheduler.Default);
+
+        try
+        {
+            await session.DisposeAsync();
+
+            using FileStream alone = File.Open(dump, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        }
+        finally
+        {
+            await killed;
+            await worker.WaitForExitAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Shutting_down_while_a_request_finishes_still_closes_the_dump()
+    {
+        string dump = await FixtureDumps.GetAsync("deadlock");
+        BridgeHarness bridge = new();
+        await bridge.CallAsync<DumpOpened>("dump.open", new { path = dump });
+        using Process worker = Process.GetProcessById(bridge.Server.Session!.ProcessId);
+        FinishTogether requests = new();
+        bridge.Server.Mcp = requests;
+        Task first = bridge.CallAsync("mcp.regenerateToken");
+        Task second = bridge.CallAsync("mcp.regenerateToken");
+
+        // On the pool, where cancelling the first request finishes the second before it returns.
+        await Task.Run(async () => await bridge.DisposeAsync());
+
+        await Task.WhenAll(first, second);
+        Assert.Null(bridge.Server.CurrentDump);
+        Assert.True(worker.HasExited);
+    }
+
+    [Fact]
     public async Task Turning_off_mcp_closes_every_dump_and_logs_a_worker_that_survives()
     {
         List<string> log = [];
@@ -79,6 +127,22 @@ public class WorkerShutdownTests
         finally
         {
             worker.Kill();
+        }
+    }
+
+    /// <summary>Cancelling any of its calls finishes all of them.</summary>
+    private sealed class FinishTogether : IMcpControl
+    {
+        private readonly TaskCompletionSource<McpStatus> _done = new();
+
+        public McpStatus Status { get; } = new(true, true, true, 0, "", "", false, null);
+
+        public Task<McpStatus> ConfigureAsync(McpSettingsParams settings, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<McpStatus> RegenerateTokenAsync(CancellationToken ct)
+        {
+            ct.Register(() => _done.TrySetResult(Status));
+            return _done.Task;
         }
     }
 
