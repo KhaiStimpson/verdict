@@ -71,7 +71,7 @@ public class SessionRobustnessTests
     {
         using TempDirectory dir = new();
         string file = Path.Combine(dir.Path, "notes.txt");
-        File.WriteAllText(file, "not a dump");
+        await File.WriteAllTextAsync(file, "not a dump");
 
         await Assert.ThrowsAnyAsync<Exception>(() => DumpComparer.CompareAsync(file, file, [], null, null, CancellationToken.None));
 

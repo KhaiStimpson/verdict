@@ -88,7 +88,7 @@ public class RecoveryTests
     {
         string dump = await FixtureDumps.GetAsync("deadlock");
         string cache = Workspace.For(dump).PathOf("diagnosis.json");
-        byte[]? kept = File.Exists(cache) ? File.ReadAllBytes(cache) : null;
+        byte[]? kept = File.Exists(cache) ? await File.ReadAllBytesAsync(cache) : null;
         File.Delete(cache);
         Directory.CreateDirectory(cache); // a directory where the file should go: the write fails
         try
@@ -108,7 +108,7 @@ public class RecoveryTests
             Directory.Delete(cache, recursive: true);
             if (kept is not null)
             {
-                File.WriteAllBytes(cache, kept);
+                await File.WriteAllBytesAsync(cache, kept);
             }
         }
     }

@@ -49,7 +49,7 @@ public class SavedFormatTests
         await new SymbolSettingsStore(file).SaveAsync(new SymbolSettings(["C:\\pdbs"], ["C:\\src"]));
         await new McpSettingsStore(file).SaveAsync(new McpSettings(true, McpSettings.DefaultPort, false, "tok"));
 
-        JsonNode saved = JsonNode.Parse(File.ReadAllText(file))!;
+        JsonNode saved = JsonNode.Parse(await File.ReadAllTextAsync(file))!;
         AssertContains(JsonNode.Parse("""{"SymbolPaths":["C:\\pdbs"],"SourcePaths":["C:\\src"]}""")!, saved["Symbols"], "Symbols");
         AssertContains(JsonNode.Parse("""{"Enabled":true,"Port":47600,"AllowDacDownload":false}""")!, saved["Mcp"], "Mcp");
         Assert.StartsWith(OperatingSystem.IsWindows() ? "dpapi:" : "plain:", (string?)saved["Mcp"]!["Token"]);

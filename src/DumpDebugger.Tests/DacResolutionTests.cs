@@ -145,7 +145,7 @@ public class DacResolutionTests
         string? path = await Download(downloader, cache.Path, progress: progress);
 
         Assert.Equal(DacCache.KeyPath(cache.Path, "mscordaccore.dll", SampleIdentity.Timestamp, SampleIdentity.ImageSize), path);
-        Assert.Equal(SampleBytes, File.ReadAllBytes(path!));
+        Assert.Equal(SampleBytes, await File.ReadAllBytesAsync(path!));
         Assert.Equal($"https://symbols.test/download/symbols/mscordaccore.dll/{(uint)SampleIdentity.Timestamp:x8}{SampleIdentity.ImageSize:x}/mscordaccore.dll",
             Assert.Single(server.Requests).AbsoluteUri);
         Assert.Equal(SampleBytes.Length, progress[^1]);
@@ -291,7 +291,7 @@ public class DacResolutionTests
         }
 
         // The "symbol server" hands out the real DAC bytes; the local-folder candidate is excluded.
-        FakeSymbolServer server = FakeSymbolServer.Serving(File.ReadAllBytes(localDac));
+        FakeSymbolServer server = FakeSymbolServer.Serving(await File.ReadAllBytesAsync(localDac));
         static bool CacheOrServerOnly(Microsoft.Diagnostics.Runtime.DebugLibraryInfo d) => System.IO.Path.GetFileName(d.FileName) == d.FileName;
         using DataTarget target = Microsoft.Diagnostics.Runtime.DataTarget.LoadDump(dump, DacResolver.BuildOptions(cache.Path));
         ClrInfo clr = target.ClrVersions.Single();

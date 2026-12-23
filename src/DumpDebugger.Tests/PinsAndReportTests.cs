@@ -98,7 +98,7 @@ public class PinsAndReportTests
         await server.HandleWebMessageAsync("""{"id":"1","method":"report.save","params":{"format":"html","fileName":"incident","content":"<!doctype html><p>ok</p>"}}""");
 
         Assert.Contains(target.Replace("\\", "\\\\"), response);
-        Assert.Equal("<!doctype html><p>ok</p>", File.ReadAllText(target));
+        Assert.Equal("<!doctype html><p>ok</p>", await File.ReadAllTextAsync(target));
         File.Delete(target);
     }
 }

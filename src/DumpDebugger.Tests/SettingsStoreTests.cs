@@ -38,15 +38,15 @@ public class SettingsStoreTests
         // What the pre-Sagaro build wrote: a port, a token and two folders.
         McpSettingsStore old = new(Path.Combine(dir.Path, "old-settings.json"));
         await old.SaveAsync(new McpSettings(true, 48123, true, "tok_carried_over_0123456789abcdefghijklmn"));
-        JsonObject oldMcp = JsonNode.Parse(File.ReadAllText(Path.Combine(dir.Path, "old-settings.json")))!["Mcp"]!.AsObject();
-        File.WriteAllText(Path.Combine(legacy, "mcp.json"), new JsonObject
+        JsonObject oldMcp = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(dir.Path, "old-settings.json")))!["Mcp"]!.AsObject();
+        await File.WriteAllTextAsync(Path.Combine(legacy, "mcp.json"), new JsonObject
         {
             ["enabled"] = true,
             ["port"] = 48123,
             ["allowDacDownload"] = true,
             ["token"] = (string?)oldMcp["Token"],
         }.ToJsonString());
-        File.WriteAllText(Path.Combine(legacy, "symbols.json"), """{"symbolPaths":["C:\\pdbs"],"sourcePaths":["C:\\src"]}""");
+        await File.WriteAllTextAsync(Path.Combine(legacy, "symbols.json"), """{"symbolPaths":["C:\\pdbs"],"sourcePaths":["C:\\src"]}""");
 
         new SettingsStore(file, legacy).Load();
 
@@ -82,7 +82,7 @@ public class SettingsStoreTests
         await new SettingsStore(file, legacy).UpdateAsync(new SettingsPatch(Theme: ThemePreference.Light));
 
         // An old file that appears later must not overwrite what the user has chosen since.
-        File.WriteAllText(Path.Combine(legacy, "symbols.json"), """{"symbolPaths":["C:\\late"],"sourcePaths":[]}""");
+        await File.WriteAllTextAsync(Path.Combine(legacy, "symbols.json"), """{"symbolPaths":["C:\\late"],"sourcePaths":[]}""");
         SettingsStore again = new(file, legacy);
 
         Assert.Equal(ThemePreference.Light, again.Load().Theme);
@@ -112,7 +112,7 @@ public class SettingsStoreTests
         using TempDirectory dir = new();
         (string file, _) = Paths(dir);
         await new SymbolSettingsStore(file).SaveAsync(new SymbolSettings(["C:\\pdbs"], []));
-        string before = File.ReadAllText(file);
+        string before = await File.ReadAllTextAsync(file);
 
         // Another program holds it: reading fails, though replacing it would work.
         using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Delete))
@@ -121,7 +121,7 @@ public class SettingsStoreTests
             Assert.Equal(McpSettings.DefaultPort, new McpSettingsStore(file).Load().Port); // starting up still works
         }
 
-        Assert.Equal(before, File.ReadAllText(file));
+        Assert.Equal(before, await File.ReadAllTextAsync(file));
     }
 
     [Fact]

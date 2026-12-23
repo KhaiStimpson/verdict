@@ -4,7 +4,7 @@ using DumpDebugger.Worker;
 
 if (args.Length < 1)
 {
-    Console.Error.WriteLine("Usage: DumpDebugger.Worker <pipeName>");
+    await Console.Error.WriteLineAsync("Usage: DumpDebugger.Worker <pipeName>");
     return 1;
 }
 

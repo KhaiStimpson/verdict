@@ -207,7 +207,7 @@ public class McpHostTests : IDisposable
 
         // The token is not readable from the settings file, and the next launch starts the server again with the same one.
         string token = Store.Load().Token;
-        Assert.DoesNotContain(token, File.ReadAllText(Path.Combine(_dir, "mcp.json")));
+        Assert.DoesNotContain(token, await File.ReadAllTextAsync(Path.Combine(_dir, "mcp.json")));
         await using McpHost relaunched = new(() => null, Store);
         McpStatus status = await relaunched.StartIfEnabledAsync();
         Assert.True(status.Running);
