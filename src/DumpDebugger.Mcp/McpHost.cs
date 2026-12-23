@@ -86,7 +86,7 @@ public sealed class McpHost : IMcpControl, IAsyncDisposable
             };
             var restart = next.Port != _settings.Port || next.Enabled != (_app is not null);
             _settings = next;
-            _store.Save(next);
+            await _store.SaveAsync(next).ConfigureAwait(false);
 
             if (restart)
             {
@@ -112,7 +112,7 @@ public sealed class McpHost : IMcpControl, IAsyncDisposable
         try
         {
             _settings = _settings with { Token = McpSettingsStore.NewToken() };
-            _store.Save(_settings);
+            await _store.SaveAsync(_settings).ConfigureAwait(false);
             return Status;
         }
         finally

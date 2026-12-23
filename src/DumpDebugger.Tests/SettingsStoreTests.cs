@@ -30,14 +30,14 @@ public class SettingsStoreTests
     }
 
     [Fact]
-    public void The_old_mcp_and_symbol_settings_carry_over_and_the_old_files_stay()
+    public async Task The_old_mcp_and_symbol_settings_carry_over_and_the_old_files_stay()
     {
         using var dir = new TempDirectory();
         var (file, legacy) = Paths(dir);
 
         // What the pre-Sagaro build wrote: a port, a token and two folders.
         var old = new McpSettingsStore(Path.Combine(dir.Path, "old-settings.json"));
-        old.Save(new McpSettings(true, 48123, true, "tok_carried_over_0123456789abcdefghijklmn"));
+        await old.SaveAsync(new McpSettings(true, 48123, true, "tok_carried_over_0123456789abcdefghijklmn"));
         var oldMcp = JsonNode.Parse(File.ReadAllText(Path.Combine(dir.Path, "old-settings.json")))!["Mcp"]!.AsObject();
         File.WriteAllText(Path.Combine(legacy, "mcp.json"), new JsonObject
         {
@@ -75,11 +75,11 @@ public class SettingsStoreTests
     }
 
     [Fact]
-    public void A_second_run_does_not_migrate_again()
+    public async Task A_second_run_does_not_migrate_again()
     {
         using var dir = new TempDirectory();
         var (file, legacy) = Paths(dir);
-        new SettingsStore(file, legacy).Update(new SettingsPatch(Theme: ThemePreference.Light));
+        await new SettingsStore(file, legacy).UpdateAsync(new SettingsPatch(Theme: ThemePreference.Light));
 
         // An old file that appears later must not overwrite what the user has chosen since.
         File.WriteAllText(Path.Combine(legacy, "symbols.json"), """{"symbolPaths":["C:\\late"],"sourcePaths":[]}""");
@@ -90,14 +90,14 @@ public class SettingsStoreTests
     }
 
     [Fact]
-    public void A_patch_changes_only_its_fields_and_keeps_the_sections()
+    public async Task A_patch_changes_only_its_fields_and_keeps_the_sections()
     {
         using var dir = new TempDirectory();
         var (file, _) = Paths(dir);
         var store = new SettingsStore(file);
-        new SymbolSettingsStore(file).Save(new SymbolSettings(["C:\\pdbs"], []));
+        await new SymbolSettingsStore(file).SaveAsync(new SymbolSettings(["C:\\pdbs"], []));
 
-        var saved = store.Update(new SettingsPatch(ReducedMotion: ReducedMotionPreference.On, InspectorWidth: 120, ThemeMigrated: true));
+        var saved = await store.UpdateAsync(new SettingsPatch(ReducedMotion: ReducedMotionPreference.On, InspectorWidth: 120, ThemeMigrated: true));
 
         Assert.Equal(ThemePreference.System, saved.Theme);
         Assert.Equal(ReducedMotionPreference.On, saved.ReducedMotion);
@@ -107,21 +107,43 @@ public class SettingsStoreTests
     }
 
     [Fact]
-    public void A_file_that_cannot_be_read_right_now_is_not_replaced_with_defaults()
+    public async Task A_file_that_cannot_be_read_right_now_is_not_replaced_with_defaults()
     {
         using var dir = new TempDirectory();
         var (file, _) = Paths(dir);
-        new SymbolSettingsStore(file).Save(new SymbolSettings(["C:\\pdbs"], []));
+        await new SymbolSettingsStore(file).SaveAsync(new SymbolSettings(["C:\\pdbs"], []));
         var before = File.ReadAllText(file);
 
         // Another program holds it: reading fails, though replacing it would work.
         using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Delete))
         {
-            Assert.ThrowsAny<IOException>(() => new SettingsStore(file).Update(new SettingsPatch(Theme: ThemePreference.Dark)));
+            await Assert.ThrowsAnyAsync<IOException>(() => new SettingsStore(file).UpdateAsync(new SettingsPatch(Theme: ThemePreference.Dark)));
             Assert.Equal(McpSettings.DefaultPort, new McpSettingsStore(file).Load().Port); // starting up still works
         }
 
         Assert.Equal(before, File.ReadAllText(file));
+    }
+
+    [Fact]
+    public async Task Changes_wait_for_a_busy_file_without_blocking_and_apply_in_order()
+    {
+        using var dir = new TempDirectory();
+        var (file, _) = Paths(dir);
+        new SettingsStore(file).Load();
+
+        Task<AppSettings> first, second;
+        using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Delete))
+        {
+            first = new SettingsStore(file).UpdateAsync(new SettingsPatch(Theme: ThemePreference.Dark, InspectorWidth: 420));
+            second = new SettingsStore(file).UpdateAsync(new SettingsPatch(Theme: ThemePreference.Light));
+            Assert.False(first.IsCompleted);
+            Assert.False(second.IsCompleted);
+        }
+
+        await first;
+        var saved = await second;
+        Assert.Equal(ThemePreference.Light, saved.Theme);
+        Assert.Equal(420, saved.InspectorWidth);
     }
 
     [Theory]

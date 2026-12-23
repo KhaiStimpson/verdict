@@ -43,15 +43,15 @@ public sealed class DumpIndex : IDisposable
 
     public HeapModel? Heap { get; private set; }
 
-    public static DumpIndex Open(
+    public static async Task<DumpIndex> OpenAsync(
         string path,
         bool allowSymbolServer = false,
-        Action<string, string>? progress = null,
+        Func<string, string, Task>? progress = null,
         CancellationToken ct = default,
         Core.Contracts.SymbolSettings? symbols = null)
     {
         var sw = Stopwatch.StartNew();
-        var loaded = DumpLoader.Load(path, allowSymbolServer, progress, ct);
+        var loaded = await DumpLoader.LoadAsync(path, allowSymbolServer, progress, ct).ConfigureAwait(false);
         var index = new DumpIndex(loaded, sw.Elapsed.TotalSeconds);
         index.Sources.Configure(symbols?.SymbolPaths, symbols?.SourcePaths);
         return index;

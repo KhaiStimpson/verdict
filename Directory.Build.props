@@ -11,8 +11,8 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
 
-  <!-- Sagaro Rules and its Essentials pack, for every project. New findings fail the build; baselined ones stay hidden.
-       AGENTS.md says how to suppress, baseline and run them. -->
+  <!-- Sagaro Rules and its Essentials pack, for every project. Findings fail the build.
+       AGENTS.md says how to suppress and run them. -->
   <PropertyGroup>
     <WarningsAsErrors>$(WarningsAsErrors);SR5000;SR5010;SR5011;SR5020;SR5030</WarningsAsErrors>
   </PropertyGroup>

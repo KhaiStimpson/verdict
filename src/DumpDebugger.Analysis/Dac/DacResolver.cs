@@ -5,7 +5,10 @@ using Microsoft.Diagnostics.Runtime;
 namespace DumpDebugger.Analysis.Dac;
 
 /// <summary>Where DACs may come from for one load: the app cache always; a symbol server only after consent.</summary>
-public sealed record DacLookup(string CacheDirectory, DacDownloader? Downloader, Action<string, string>? Progress = null);
+public sealed record DacLookup(string CacheDirectory, DacDownloader? Downloader, Func<string, string, Task>? Progress = null)
+{
+    public Task ReportAsync(string stage, string detail) => Progress?.Invoke(stage, detail) ?? Task.CompletedTask;
+}
 
 /// <summary>
 /// Implements the DAC resolution chain from PLAN.md §2.3 over ClrMD's own candidate list
@@ -22,7 +25,7 @@ public static class DacResolver
 
     /// <summary>
     /// ClrMD's own file locator: offline and cache-only, so nothing ClrMD does internally reaches
-    /// the network. DAC downloads go through <see cref="TryCreateRuntime"/> only.
+    /// the network. DAC downloads go through TryCreateRuntimeAsync only.
     /// </summary>
     public static DataTargetOptions BuildOptions(string cacheDirectory) => new()
     {
@@ -31,11 +34,11 @@ public static class DacResolver
         FileLocator = new CachedFileLocator(cacheDirectory),
     };
 
-    public static ResolutionResult TryCreateRuntime(ClrInfo clrInfo, DacLookup lookup, CancellationToken ct = default) =>
-        TryCreateRuntime(clrInfo, lookup, _ => true, ct);
+    public static Task<ResolutionResult> TryCreateRuntimeAsync(ClrInfo clrInfo, DacLookup lookup, CancellationToken ct = default) =>
+        TryCreateRuntimeAsync(clrInfo, lookup, _ => true, ct);
 
     /// <param name="include">Tests narrow ClrMD's candidates (e.g. drop the local-folder one to exercise the cache).</param>
-    internal static ResolutionResult TryCreateRuntime(ClrInfo clrInfo, DacLookup lookup, Func<DebugLibraryInfo, bool> include, CancellationToken ct)
+    internal static async Task<ResolutionResult> TryCreateRuntimeAsync(ClrInfo clrInfo, DacLookup lookup, Func<DebugLibraryInfo, bool> include, CancellationToken ct)
     {
         Exception? firstError = null;
         var label = $"{clrInfo.Flavor} {clrInfo.Version}";
@@ -46,7 +49,7 @@ public static class DacResolver
             DacResolutionTier tier;
             try
             {
-                (path, tier) = Locate(candidate, lookup, label, ct);
+                (path, tier) = await LocateAsync(candidate, lookup, label, ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is HttpRequestException or TimeoutException or InvalidDataException or IOException)
             {
@@ -66,7 +69,7 @@ public static class DacResolver
             }
             catch (Exception ex)
             {
-                lookup.Progress?.Invoke("DAC candidate failed", $"{label}: {path}: {ex.Message}");
+                await lookup.ReportAsync("DAC candidate failed", $"{label}: {path}: {ex.Message}").ConfigureAwait(false);
                 firstError ??= ex;
             }
         }
@@ -82,7 +85,7 @@ public static class DacResolver
                                                && d.Platform == OSPlatform.Windows
                                                && d.TargetArchitecture == RuntimeInformation.ProcessArchitecture);
 
-    private static (string? Path, DacResolutionTier Tier) Locate(DebugLibraryInfo candidate, DacLookup lookup, string label, CancellationToken ct)
+    private static async Task<(string? Path, DacResolutionTier Tier)> LocateAsync(DebugLibraryInfo candidate, DacLookup lookup, string label, CancellationToken ct)
     {
         if (Path.GetFileName(candidate.FileName) != candidate.FileName)
         {
@@ -102,7 +105,7 @@ public static class DacResolver
 
         if (File.Exists(DacCache.KeyPath(lookup.CacheDirectory, candidate.FileName, candidate.IndexTimeStamp, candidate.IndexFileSize)))
         {
-            lookup.Progress?.Invoke("DAC cache entry rejected", $"{label}: cached {candidate.FileName} is damaged or doesn't match; it will be replaced if downloaded");
+            await lookup.ReportAsync("DAC cache entry rejected", $"{label}: cached {candidate.FileName} is damaged or doesn't match; it will be replaced if downloaded").ConfigureAwait(false);
         }
 
         if (lookup.Downloader is not { } downloader)
@@ -110,15 +113,15 @@ public static class DacResolver
             return (null, DacResolutionTier.None);
         }
 
-        lookup.Progress?.Invoke("Downloading DAC", $"{candidate.FileName} for {label} from {downloader.Server.Host}");
-        var downloaded = downloader.DownloadAsync(lookup.CacheDirectory, candidate.FileName, candidate.IndexTimeStamp, candidate.IndexFileSize,
+        await lookup.ReportAsync("Downloading DAC", $"{candidate.FileName} for {label} from {downloader.Server.Host}").ConfigureAwait(false);
+        var downloaded = await downloader.DownloadAsync(lookup.CacheDirectory, candidate.FileName, candidate.IndexTimeStamp, candidate.IndexFileSize,
                 ownIdentity, candidate.TargetArchitecture,
-                (done, total) => lookup.Progress?.Invoke("Downloading DAC",
+                (done, total) => lookup.ReportAsync("Downloading DAC",
                     $"{candidate.FileName} for {label}: {Megabytes(done)}{(total is { } t ? $" of {Megabytes(t)}" : "")}"), ct)
-            .GetAwaiter().GetResult();
+            .ConfigureAwait(false);
         if (downloaded is null)
         {
-            lookup.Progress?.Invoke("DAC not on server", $"{candidate.FileName} for {label}");
+            await lookup.ReportAsync("DAC not on server", $"{candidate.FileName} for {label}").ConfigureAwait(false);
         }
 
         return (downloaded, DacResolutionTier.SymbolServer);

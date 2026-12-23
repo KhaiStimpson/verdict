@@ -98,13 +98,13 @@ public sealed class PdbSearchTests : IDisposable
     }
 
     [Fact]
-    public void Settings_keep_absolute_folders_once_each_and_drop_the_rest()
+    public async Task Settings_keep_absolute_folders_once_each_and_drop_the_rest()
     {
         var file = Path.Combine(_root, "symbols.json");
         var store = new SymbolSettingsStore(file);
         Assert.Empty(store.Load().SymbolPaths);
 
-        var saved = store.Save(new SymbolSettings([@" ""C:\Symbols\"" ", @"c:\symbols", "relative\\path", ""], [@"D:\src\shop"]));
+        var saved = await store.SaveAsync(new SymbolSettings([@" ""C:\Symbols\"" ", @"c:\symbols", "relative\\path", ""], [@"D:\src\shop"]));
         Assert.Equal([@"C:\Symbols"], saved.SymbolPaths);
         Assert.Equal([@"D:\src\shop"], saved.SourcePaths);
         Assert.Equal(saved.SymbolPaths, new SymbolSettingsStore(file).Load().SymbolPaths);

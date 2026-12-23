@@ -5,10 +5,12 @@ namespace DumpDebugger.Session;
 
 /// <summary>Recently opened dumps with their last verdict badge, in %LOCALAPPDATA%\Sagaro\Verdict\recents.json.</summary>
 /// <param name="filePath">The list's file; the per-user one when null (tests point it elsewhere).</param>
-public sealed class RecentsStore(string? filePath = null)
+/// <param name="clock">When a dump counts as opened; the system clock when null.</param>
+public sealed class RecentsStore(string? filePath = null, TimeProvider? clock = null)
 {
     private const int Max = 20;
     private readonly object _lock = new();
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
     private string FilePath => filePath ?? Path.Combine(AppPaths.Ensure(""), "recents.json");
 
@@ -33,7 +35,7 @@ public sealed class RecentsStore(string? filePath = null)
                 Path.GetFullPath(metadata.DumpPath),
                 Path.GetFileName(metadata.DumpPath),
                 Path.GetDirectoryName(Path.GetFullPath(metadata.DumpPath)) ?? "",
-                DateTimeOffset.UtcNow,
+                _clock.GetUtcNow(),
                 rt is null ? null : $"{(rt.Family == RuntimeFamily.NetFramework ? ".NET Fx" : ".NET")} {ShortVersion(rt.ProductVersion)}",
                 metadata.Architecture.ToString().ToLowerInvariant(),
                 metadata.FileSizeBytes,

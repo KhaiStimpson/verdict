@@ -20,10 +20,10 @@ public sealed class SymbolSettingsStore(string? filePath = null)
     public SymbolSettings Load() =>
         _settings.ReadSection<SymbolSettings>(Section) is { } stored ? Normalize(stored) : new SymbolSettings([], []);
 
-    public SymbolSettings Save(SymbolSettings settings)
+    public async Task<SymbolSettings> SaveAsync(SymbolSettings settings)
     {
         var clean = Normalize(settings);
-        _settings.WriteSection(Section, clean);
+        await _settings.WriteSectionAsync(Section, clean).ConfigureAwait(false);
         return clean;
     }
 

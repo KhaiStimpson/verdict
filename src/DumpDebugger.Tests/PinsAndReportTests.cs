@@ -37,6 +37,24 @@ public class PinsAndReportTests
     }
 
     [Fact]
+    public async Task Editing_a_pin_keeps_when_it_was_made()
+    {
+        var dump = await FixtureDumps.GetAsync("deadlock");
+        var clock = new FixedClock(new DateTimeOffset(2026, 3, 4, 5, 6, 7, TimeSpan.Zero));
+        await using var bridge = new BridgeHarness(new HostRpcServerOptions(Clock: clock));
+        await bridge.CallAsync<DumpOpened>("dump.open", new { path = dump });
+
+        var pin = new { uri = "thread/9001", kind = "thread", label = "#9001", note = "" };
+        var made = (await bridge.CallAsync<List<Pin>>("pins.upsert", pin)).Single(p => p.Uri == pin.uri);
+        clock.Now += TimeSpan.FromHours(1);
+        var edited = (await bridge.CallAsync<List<Pin>>("pins.upsert", pin)).Single(p => p.Uri == pin.uri);
+        await bridge.CallAsync("pins.remove", new { pin.uri });
+
+        Assert.Equal((clock.Now - TimeSpan.FromHours(1), clock.Now - TimeSpan.FromHours(1)), (made.CreatedAt, made.UpdatedAt));
+        Assert.Equal((made.CreatedAt, clock.Now), (edited.CreatedAt, edited.UpdatedAt));
+    }
+
+    [Fact]
     public void Pins_saved_with_half_escaped_uris_still_match()
     {
         var folder = Directory.CreateTempSubdirectory("dd-pins-");

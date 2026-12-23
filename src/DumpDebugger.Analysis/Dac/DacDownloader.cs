@@ -8,23 +8,32 @@ namespace DumpDebugger.Analysis.Dac;
 /// timeout (headers and body), reports progress, writes atomically, and validates the image
 /// before it enters the cache, so an interrupted or bad download never poisons later offline opens.
 /// </summary>
-public sealed class DacDownloader : IDisposable
+public sealed class DacDownloader
 {
     public static readonly Uri MicrosoftSymbolServer = new("https://msdl.microsoft.com/download/symbols/");
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(90);
     private const long MaxBytes = 128L * 1024 * 1024;
+
+    // One for the whole process, so connections are reused. The worker has no container to get an
+    // IHttpClientFactory from. The timeout is enforced per download below (it must cover the body too).
+#pragma warning disable SR5020 // this is the one shared client the rule asks for
+    private static readonly HttpClient SharedHttp = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2) })
+    {
+        Timeout = Timeout.InfiniteTimeSpan,
+    };
+#pragma warning restore SR5020
 
     private readonly HttpClient _http;
     private readonly Uri _server;
     private readonly TimeSpan _timeout;
     private string? _unreachable;
 
-    public DacDownloader(Uri server, TimeSpan timeout, HttpMessageHandler? handler = null)
+    /// <param name="http">The caller's client, which stays the caller's to dispose; the shared one when null.</param>
+    public DacDownloader(Uri server, TimeSpan timeout, HttpClient? http = null)
     {
         _server = server.AbsoluteUri.EndsWith('/') ? server : new Uri(server.AbsoluteUri + "/");
         _timeout = timeout;
-        // The timeout is enforced per download below (it must cover the body too).
-        _http = new HttpClient(handler ?? new HttpClientHandler()) { Timeout = Timeout.InfiniteTimeSpan };
+        _http = http ?? SharedHttp;
     }
 
     public Uri Server => _server;
@@ -32,7 +41,7 @@ public sealed class DacDownloader : IDisposable
     /// <summary>Downloads into the cache key path. Returns the cached path, or null if the server doesn't have it.</summary>
     /// <exception cref="TimeoutException">The server didn't deliver within the timeout.</exception>
     public async Task<string?> DownloadAsync(string cacheDirectory, string fileName, int timestamp, int imageSize,
-        bool keyIsOwnIdentity, Architecture architecture, Action<long, long?>? progress, CancellationToken ct)
+        bool keyIsOwnIdentity, Architecture architecture, Func<long, long?, Task>? progress, CancellationToken ct)
     {
         if (_unreachable is not null)
         {
@@ -85,11 +94,13 @@ public sealed class DacDownloader : IDisposable
                     if (done - reported >= 256 * 1024)
                     {
                         reported = done;
-                        progress?.Invoke(done, total);
+                        await ReportAsync(done).ConfigureAwait(false);
                     }
                 }
 
-                progress?.Invoke(done, total);
+                await ReportAsync(done).ConfigureAwait(false);
+
+                Task ReportAsync(long soFar) => progress?.Invoke(soFar, total) ?? Task.CompletedTask;
             }
 
             if (!DacImage.IsUsable(temp, architecture, keyIsOwnIdentity ? (timestamp, imageSize) : null))
@@ -129,6 +140,4 @@ public sealed class DacDownloader : IDisposable
         {
         }
     }
-
-    public void Dispose() => _http.Dispose();
 }

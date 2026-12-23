@@ -23,12 +23,14 @@ public sealed class AnalysisPipeline
     private readonly List<string> _stageOrder = [];
     private readonly List<AnalyzerResult> _results = [];
     private readonly Stopwatch _clock = new();
+    private readonly TimeProvider _time;
     private AnalysisContext? _context;
     private HeapOverview? _overview;
     private ThreadPoolStats? _pool;
 
-    public AnalysisPipeline(DumpIndex index, Func<Diagnosis, Task> publish, IEnumerable<IFindingAnalyzer>? analyzers = null)
+    public AnalysisPipeline(DumpIndex index, Func<Diagnosis, Task> publish, IEnumerable<IFindingAnalyzer>? analyzers = null, TimeProvider? time = null)
     {
+        _time = time ?? TimeProvider.System;
         _index = index;
         _publish = publish;
         _analyzers = (analyzers ?? AnalyzerCatalog.All).ToList();
@@ -253,7 +255,7 @@ public sealed class AnalysisPipeline
             _index.OpenSeconds + _clock.Elapsed.TotalSeconds,
             complete,
             FromCache: false,
-            DateTimeOffset.UtcNow);
+            _time.GetUtcNow());
 
         await _publish(diagnosis).ConfigureAwait(false);
         return diagnosis;

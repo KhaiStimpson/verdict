@@ -23,7 +23,13 @@ public sealed class SettingsStore
     public const int DefaultInspectorWidth = 360;
     public const int MinInspectorWidth = 300;
 
+    private const int ReadAttempts = 5;
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(50);
+
     private static readonly object Gate = new();
+
+    /// <summary>Holds changes in the order they were asked for while one waits for a busy file.</summary>
+    private static readonly SemaphoreSlim Changes = new(1, 1);
 
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -59,11 +65,10 @@ public sealed class SettingsStore
     }
 
     /// <summary>Applies the non-null fields of <paramref name="patch"/> and returns the result.</summary>
-    public AppSettings Update(SettingsPatch patch)
+    public async Task<AppSettings> UpdateAsync(SettingsPatch patch)
     {
-        lock (Gate)
+        await ChangeAsync(root =>
         {
-            var root = ReadRoot(toChange: true);
             if (patch.Theme is { } theme)
             {
                 root["Theme"] = theme.ToString();
@@ -83,9 +88,7 @@ public sealed class SettingsStore
             {
                 root["ThemeMigrated"] = migrated;
             }
-
-            WriteRoot(root);
-        }
+        }).ConfigureAwait(false);
 
         return Load();
     }
@@ -104,13 +107,57 @@ public sealed class SettingsStore
         }
     }
 
+    public Task WriteSectionAsync<T>(string name, T value)
+    {
+        var section = JsonSerializer.SerializeToNode(value, Json);
+        return ChangeAsync(root => root[name] = section);
+    }
+
+    /// <summary>
+    /// <see cref="WriteSectionAsync"/> without the wait: throws at once when another program holds
+    /// the file open. For startup, which can't await.
+    /// </summary>
     public void WriteSection<T>(string name, T value)
+    {
+        var section = JsonSerializer.SerializeToNode(value, Json);
+        TryChange(root => root[name] = section, lastAttempt: true);
+    }
+
+    /// <summary>Reads, changes and writes the file, waiting briefly while another program holds it open.</summary>
+    private async Task ChangeAsync(Action<JsonObject> change)
+    {
+        await Changes.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            for (var attempt = 1; !TryChange(change, lastAttempt: attempt == ReadAttempts); attempt++)
+            {
+                await Task.Delay(RetryDelay).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            Changes.Release();
+        }
+    }
+
+    /// <returns>False when the file couldn't be read right now. The last attempt throws instead.</returns>
+    private bool TryChange(Action<JsonObject> change, bool lastAttempt)
     {
         lock (Gate)
         {
-            var root = ReadRoot(toChange: true);
-            root[name] = JsonSerializer.SerializeToNode(value, Json);
+            JsonObject root;
+            try
+            {
+                root = ReadRoot(toChange: true);
+            }
+            catch (IOException) when (!lastAttempt)
+            {
+                return false;
+            }
+
+            change(root);
             WriteRoot(root);
+            return true;
         }
     }
 
@@ -130,7 +177,7 @@ public sealed class SettingsStore
 
     /// <param name="toChange">
     /// The caller writes the result back, so a file another program holds open must not read as
-    /// empty: wait briefly, then fail and leave it alone. Damaged JSON is still replaced.
+    /// empty: fail and leave it alone. Damaged JSON is still replaced.
     /// </param>
     private JsonObject ReadRoot(bool toChange = false)
     {
@@ -145,27 +192,12 @@ public sealed class SettingsStore
 
             try
             {
-                return JsonNode.Parse(toChange ? ReadPatiently(_path) : File.ReadAllText(_path)) as JsonObject ?? Defaults();
+                return JsonNode.Parse(File.ReadAllText(_path)) as JsonObject ?? Defaults();
             }
             catch (Exception ex) when (ex is JsonException || (!toChange && ex is IOException or UnauthorizedAccessException))
             {
                 // Unreadable settings: carry on with the defaults.
                 return Defaults();
-            }
-        }
-    }
-
-    private static string ReadPatiently(string path)
-    {
-        for (var attempt = 1; ; attempt++)
-        {
-            try
-            {
-                return File.ReadAllText(path);
-            }
-            catch (IOException) when (attempt < 5)
-            {
-                Thread.Sleep(50);
             }
         }
     }

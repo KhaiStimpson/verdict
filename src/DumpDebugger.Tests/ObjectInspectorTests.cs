@@ -9,7 +9,7 @@ public class ObjectInspectorTests
 {
     private static async Task WithExplorerAsync(Action<ObjectExplorer> test)
     {
-        using var index = DumpIndex.Open(await FixtureDumps.GetAsync("inspector"));
+        using var index = await DumpIndex.OpenAsync(await FixtureDumps.GetAsync("inspector"));
         test(await index.EnsureExplorerAsync(null, CancellationToken.None));
     }
 
@@ -22,7 +22,7 @@ public class ObjectInspectorTests
     [Fact]
     public async Task A_hole_in_the_heap_does_not_hide_the_objects_after_it()
     {
-        using var index = DumpIndex.Open(await FixtureDumps.GetAsync("torn-heap"));
+        using var index = await DumpIndex.OpenAsync(await FixtureDumps.GetAsync("torn-heap"));
         var explorer = await index.EnsureExplorerAsync(null, CancellationToken.None);
         int Orders(string type) => Enumerable.Range(0, explorer.Index.Count).Count(i => explorer.Index.TypeOf(i).Name == type);
 
@@ -34,7 +34,7 @@ public class ObjectInspectorTests
     public async Task A_hole_in_the_heap_does_not_hide_what_a_thread_points_into()
     {
         // Threads are read before the heap walk, so nothing has found a way past the hole yet.
-        using var index = DumpIndex.Open(await FixtureDumps.GetAsync("torn-heap"));
+        using var index = await DumpIndex.OpenAsync(await FixtureDumps.GetAsync("torn-heap"));
         var (threads, _) = await index.EnsureThreadsAsync(CancellationToken.None);
         Assert.Contains(threads.SelectMany(t => t.Roots), r => r.TypeName == "Contoso.Torn.HeldFromInside");
     }
@@ -82,7 +82,7 @@ public class ObjectInspectorTests
     [Fact]
     public async Task New_symbol_folders_also_refresh_where_a_lock_was_taken()
     {
-        using var index = DumpIndex.Open(await FixtureDumps.GetAsync("deadlock"));
+        using var index = await DumpIndex.OpenAsync(await FixtureDumps.GetAsync("deadlock"));
         var (_, locks) = await index.EnsureThreadsAsync(CancellationToken.None);
         var held = locks.Locks.Values.First(l => l.AcquiredAt is not null);
         var expected = held.AcquiredAt;
@@ -103,7 +103,7 @@ public class ObjectInspectorTests
     [Fact]
     public async Task Inspecting_an_object_during_the_heap_walk_does_not_turn_garbage_into_findings()
     {
-        using var index = DumpIndex.Open(await FixtureDumps.GetAsync("after-burst"));
+        using var index = await DumpIndex.OpenAsync(await FixtureDumps.GetAsync("after-burst"));
         Task<ObjectExplorer>? query = null;
         var pipeline = new AnalysisPipeline(index, d =>
         {

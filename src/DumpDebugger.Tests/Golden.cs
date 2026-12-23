@@ -34,7 +34,7 @@ internal static partial class Golden
     public static async Task<(Diagnosis Diagnosis, ThreadGroupsResult Groups)> AnalyzeAsync(string scenario)
     {
         var dump = await FixtureDumps.GetAsync(scenario);
-        using var index = DumpIndex.Open(dump);
+        using var index = await DumpIndex.OpenAsync(dump);
         var pipeline = new AnalysisPipeline(index, _ => Task.CompletedTask);
         var diagnosis = await pipeline.RunAsync(includeHeap: true, CancellationToken.None);
         if (pipeline.Capture is { } capture)

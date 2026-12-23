@@ -23,8 +23,10 @@ public class MemoryAnalysisTests
     public async Task Leak_fixture_names_large_objects_by_owner_and_finds_their_root()
     {
         var dump = await FixtureDumps.GetAsync("leak");
-        using var index = DumpIndex.Open(dump);
-        var diagnosis = await new AnalysisPipeline(index, _ => Task.CompletedTask).RunAsync(true, CancellationToken.None);
+        using var index = await DumpIndex.OpenAsync(dump);
+        var now = new DateTimeOffset(2026, 3, 4, 5, 6, 7, TimeSpan.Zero);
+        var diagnosis = await new AnalysisPipeline(index, _ => Task.CompletedTask, time: new FixedClock(now)).RunAsync(true, CancellationToken.None);
+        Assert.Equal(now, diagnosis.AnalyzedAt);
 
         var largest = index.LargeObjects![0];
         Assert.Equal("PDF document \"Q3-statements\" in ReportCache", largest.Identity);
@@ -56,7 +58,7 @@ public class MemoryAnalysisTests
     public async Task Root_path_on_a_2GB_heap_takes_under_10_seconds_cold()
     {
         var dump = await FixtureDumps.GetAsync("bigheap");
-        using var index = DumpIndex.Open(dump);
+        using var index = await DumpIndex.OpenAsync(dump);
         var clock = Stopwatch.StartNew();
 
         // Cold: nothing analyzed yet, so this pays for the heap walk and the reference index.

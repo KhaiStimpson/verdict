@@ -1,8 +1,0 @@
-{
-  "ruleId": "SR5011",
-  "entries": [
-    { "file": "src/DumpDebugger.Analysis/Dac/DacResolver.cs", "fingerprint": "05ce5829520b4c48d238c72c6a6172eb", "snippet": "downloader.DownloadAsync(lookup.CacheDirectory, candidate.FileName, candidate.IndexTimeStamp, candidate.IndexFileSize, ownIdentity, candidate.TargetArchitectur…" },
-    { "file": "src/DumpDebugger.Worker/WorkerHandlers.cs", "fingerprint": "9fc9015794cfc32ba7b84bab0fad29a2", "snippet": "context.NotifyAsync(\"debug.event\", new DebugNotification(\"worker\", stage, detail, stage is \"DAC resolution failed\" or \"DAC candidate failed\" or \"DAC cache entr…" },
-    { "file": "src/DumpDebugger.Worker/WorkerHandlers.cs", "fingerprint": "985ead08efd30fc4014fa78410bc67fc", "snippet": "context.NotifyAsync(\"dump.progress\", new ProgressNotification(\"Downloading matching DACs\", 0.12, detail)).GetAwaiter().GetResult()" }
-  ]
-}
