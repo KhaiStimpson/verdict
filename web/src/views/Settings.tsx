@@ -3,7 +3,7 @@ import type { ReducedMotionPreference, ThemePreference } from '../contracts.gen'
 import { navigate, productName, useRoute } from '../router';
 import { McpSection } from '../shell/McpPanel';
 import { SymbolsSection } from '../shell/SymbolsPanel';
-import { motionLabels, systemTheme, themeLabels, useSettings } from '../state/settings';
+import { motionLabels, SAVE_FAILED, systemTheme, themeLabels, useSettings } from '../state/settings';
 
 /**
  * Settings (Sagaro app standard §5): a full view, not a dialog. The theme is changed only here.
@@ -13,6 +13,7 @@ export function Settings() {
   const { arg } = useRoute();
   const theme = useSettings((s) => s.theme);
   const motion = useSettings((s) => s.reducedMotion);
+  const saveFailed = useSettings((s) => s.saveFailed);
   const set = useSettings((s) => s.set);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -21,6 +22,7 @@ export function Settings() {
     if (target) target.scrollIntoView({ block: 'start' });
     (target?.querySelector<HTMLElement>('h3') ?? heading.current)?.focus({ preventScroll: !!target });
   }, [arg]);
+  useEffect(() => () => useSettings.setState({ saveFailed: false }), []);
 
   return (
     <div className="view on settings scroll">
@@ -70,6 +72,11 @@ export function Settings() {
                     : 'Panels and menus animate even if Windows turns animation off.'}
               </span>
             </div>
+            {saveFailed && (
+              <p className="mcp-state bad flush" role="alert">
+                {SAVE_FAILED}
+              </p>
+            )}
           </div>
         </section>
 

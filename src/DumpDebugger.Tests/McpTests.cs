@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.RegularExpressions;
 using DumpDebugger.Core.Contracts;
+using DumpDebugger.Core.Rpc;
 using DumpDebugger.Mcp;
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
@@ -218,6 +219,25 @@ public class McpHostTests : IDisposable
             using var http = new HttpClient();
             await Assert.ThrowsAsync<HttpRequestException>(() => http.GetAsync(off.Url));
         }
+    }
+
+    [Fact]
+    public async Task A_change_that_cannot_be_saved_changes_nothing_and_says_so_plainly()
+    {
+        await using var host = new McpHost(() => null, Store);
+        var before = host.Status;
+        var on = new McpSettingsParams(Enabled: true, Port: FreePort());
+
+        using (File.Open(Path.Combine(_dir, "mcp.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var failed = await Assert.ThrowsAsync<RpcException>(() => host.ConfigureAsync(on, default));
+            Assert.StartsWith("Couldn't save the change", failed.Error.Message);
+            Assert.DoesNotContain(_dir, failed.Error.Message);
+            await Assert.ThrowsAsync<RpcException>(() => host.RegenerateTokenAsync(default));
+            Assert.True(before == host.Status); // not Assert.Equal: a failure would print the token
+        }
+
+        Assert.True((await host.ConfigureAsync(on, default)).Running);
     }
 
     [Fact]

@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using DumpDebugger.Core.Contracts;
+using DumpDebugger.Core.Rpc;
 using DumpDebugger.Session;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -85,8 +86,7 @@ public sealed class McpHost : IMcpControl, IAsyncDisposable
                 AllowDacDownload = p.AllowDacDownload ?? _settings.AllowDacDownload,
             };
             var restart = next.Port != _settings.Port || next.Enabled != (_app is not null);
-            _settings = next;
-            await _store.SaveAsync(next).ConfigureAwait(false);
+            await SaveAsync(next).ConfigureAwait(false);
 
             if (restart)
             {
@@ -111,14 +111,32 @@ public sealed class McpHost : IMcpControl, IAsyncDisposable
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            _settings = _settings with { Token = McpSettingsStore.NewToken() };
-            await _store.SaveAsync(_settings).ConfigureAwait(false);
+            await SaveAsync(_settings with { Token = McpSettingsStore.NewToken() }).ConfigureAwait(false);
             return Status;
         }
         finally
         {
             _gate.Release();
         }
+    }
+
+    /// <summary>Settings take effect only once they are saved, so a failed save changes nothing.</summary>
+    private async Task SaveAsync(McpSettings next)
+    {
+        try
+        {
+            await _store.SaveAsync(next).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // SAVE_FAILED in web/src/state/settings.ts says the same.
+            throw new RpcException(new RpcError(
+                RpcError.InternalError,
+                "Couldn't save the change, so the previous setting is still in use. Another program may have the settings file open. Try again in a moment.",
+                ex.ToString()));
+        }
+
+        _settings = next;
     }
 
     private async Task StartCoreAsync()
