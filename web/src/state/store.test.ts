@@ -22,7 +22,7 @@ const pin = (uri: string) => ({ uri, kind: 'thread', label: uri, note: '' }) as 
 
 beforeEach(() => {
   for (const k of Object.keys(answers)) delete answers[k];
-  useApp.setState({ dump: null, diagnosis: null, pins: [], error: null });
+  useApp.setState({ dump: null, diagnosis: null, pins: [], error: null, pinError: null });
 });
 
 describe('switching dumps', () => {
@@ -67,7 +67,7 @@ describe('switching dumps', () => {
 
   it('ignores a pin saved for a dump that has since been closed', async () => {
     useApp.setState({ dump: opened('C:\\a.dmp') });
-    await applyPins(async () => {
+    await applyPins('thread/1', async () => {
       useApp.setState({ dump: opened('C:\\b.dmp') });
       return [pin('thread/1')];
     });
@@ -77,8 +77,28 @@ describe('switching dumps', () => {
 
 it('says when a pin could not be saved', async () => {
   useApp.setState({ dump: opened('C:\\a.dmp') });
-  await applyPins(async () => {
+  await applyPins('thread/1', async () => {
     throw new Error('disk full');
   });
-  expect(useApp.getState().error).toBe("Couldn't save the pin: disk full");
+  expect(useApp.getState().pinError?.message).toBe("Couldn't save the pin: disk full");
+  // `error` would make the Analyzing screen say that the analysis failed.
+  expect(useApp.getState().error).toBeNull();
+});
+
+it('keeps a failed pin on screen until that pin is saved', async () => {
+  useApp.setState({ dump: opened('C:\\a.dmp') });
+  await applyPins('thread/1', () => Promise.reject(new Error('disk full')));
+
+  await applyPins('thread/2', async () => [pin('thread/2')]);
+  expect(useApp.getState().pinError?.uri).toBe('thread/1');
+
+  await applyPins('thread/1', async () => [pin('thread/1'), pin('thread/2')]);
+  expect(useApp.getState().pinError).toBeNull();
+});
+
+it("doesn't carry a failed pin over to the next dump", async () => {
+  useApp.setState({ dump: opened('C:\\a.dmp') });
+  await applyPins('thread/1', () => Promise.reject(new Error('disk full')));
+  await useApp.getState().closeDump();
+  expect(useApp.getState().pinError).toBeNull();
 });

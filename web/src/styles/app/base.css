@@ -38,8 +38,8 @@ button {
   overflow: hidden;
   background: var(--gauge-bg-0);
   display: grid;
-  /* Title bar, workspace notice (empty as a rule), body, status bar. */
-  grid-template-rows: 32px auto 1fr 24px;
+  /* Title bar, workspace and pin notices (empty as a rule), body, status bar. */
+  grid-template-rows: 32px auto auto 1fr 24px;
 }
 .workspace-notice {
   margin: 8px 12px;

@@ -19,6 +19,8 @@ interface AppState {
   opening: string | null;
   error: string | null;
   pins: Pin[];
+  /** The pin or note that couldn't be saved. Apart from `error`, which reads as a failed analysis. */
+  pinError: { uri: string; message: string } | null;
   inspector: InspectorState;
   paletteOpen: boolean;
   helpOpen: boolean;
@@ -39,6 +41,7 @@ interface AppState {
   setHelp(open: boolean): void;
   setPins(pins: Pin[]): void;
   clearError(): void;
+  dismissPinError(): void;
   dismissWorkspaceNotice(): void;
 }
 
@@ -52,6 +55,7 @@ export const useApp = create<AppState>((set, get) => ({
   opening: null,
   error: null,
   pins: [],
+  pinError: null,
   inspector: { history: [], index: -1, open: false },
   paletteOpen: false,
   helpOpen: false,
@@ -69,6 +73,7 @@ export const useApp = create<AppState>((set, get) => ({
       diagnosis: null,
       progress: null,
       pins: [],
+      pinError: null,
     });
     navigate('analyzing');
     try {
@@ -104,6 +109,7 @@ export const useApp = create<AppState>((set, get) => ({
       error: null,
       progress: null,
       pins: [],
+      pinError: null,
       inspector: { history: [], index: -1, open: false },
     });
     navigate('home');
@@ -166,6 +172,9 @@ export const useApp = create<AppState>((set, get) => ({
   },
   clearError() {
     set({ error: null });
+  },
+  dismissPinError() {
+    set({ pinError: null });
   },
   dismissWorkspaceNotice() {
     const { dump } = get();
