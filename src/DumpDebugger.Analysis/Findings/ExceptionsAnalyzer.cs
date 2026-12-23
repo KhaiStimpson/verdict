@@ -51,7 +51,7 @@ public sealed class ExceptionsAnalyzer : IFindingAnalyzer
                     "Handle the failure where it's thrown, or catch it at the thread's entry point (background threads and fire-and-forget tasks need their own try/catch).",
                 ],
                 [Symptom.Crash],
-                [context.ThreadRef(crashThread)],
+                [AnalysisContext.ThreadRef(crashThread)],
                 Scores.For(Severity.Critical, confidence, 1)),
                 VerdictHeadline: $"{crashed} with an unhandled {FrameClassifier.ShortTypeName(crashType)}" + (crashThread.ExceptionThrownIn is { } where ? $" thrown in {where}." : "."),
                 VerdictBody: msg is null ? $"It was thrown on {Chip(EntityUri.Thread(crashThread.Id))}." : $"\"{Clip(msg, 200)}\" on {Chip(EntityUri.Thread(crashThread.Id))}.");
@@ -87,7 +87,7 @@ public sealed class ExceptionsAnalyzer : IFindingAnalyzer
                     : "These threads are in the middle of handling an exception. That's normal on its own; it matters if the same exception keeps recurring or the handler is slow.",
                 steps,
                 [Symptom.Crash, Symptom.Hang],
-                group.Take(5).Select(context.ThreadRef).ToList(),
+                group.Take(5).Select(AnalysisContext.ThreadRef).ToList(),
                 Scores.For(severity, Confidence.High, Math.Min(1, n / 20.0))));
         }
 

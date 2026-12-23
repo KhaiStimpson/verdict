@@ -33,8 +33,8 @@ public sealed class ContentionAnalyzer : IFindingAnalyzer
                     ? $"is running in {Code(owner.WhereName ?? owner.Where ?? "?")}"
                     : $"is {owner.StateLabel.ToLowerInvariant()} in {Code(owner.WhereName ?? owner.Where ?? "?")}";
 
-            List<EntityRef> evidence = new() { l.Ref, context.ThreadRef(owner) };
-            evidence.AddRange(l.Waiters.Take(6).Select(w => context.ThreadRef(context.ThreadsById[w])));
+            List<EntityRef> evidence = new() { l.Ref, AnalysisContext.ThreadRef(owner) };
+            evidence.AddRange(l.Waiters.Take(6).Select(w => AnalysisContext.ThreadRef(context.ThreadsById[w])));
 
             yield return new AnalyzerResult(new Finding(
                 Id: $"lock.convoy.0x{l.Address:x}",

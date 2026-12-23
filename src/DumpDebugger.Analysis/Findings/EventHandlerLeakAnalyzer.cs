@@ -1,3 +1,4 @@
+using System.Globalization;
 using DumpDebugger.Analysis.Frames;
 using DumpDebugger.Analysis.Heap;
 using DumpDebugger.Core.Contracts;
@@ -100,7 +101,7 @@ public sealed class EventHandlerLeakAnalyzer : IFindingAnalyzer
             }
 
             yield return new AnalyzerResult(new Finding(
-                $"events.subscribers.{owner ?? address.ToString("x")}", Name, severity, Confidence.High,
+                $"events.subscribers.{owner ?? address.ToString("x", CultureInfo.InvariantCulture)}", Name, severity, Confidence.High,
                 $"{Count(handlers)} handlers are subscribed to {what}" + (topMethod is null ? "" : $", mostly {Code(topMethod)}"),
                 (topTarget is null ? "" : $"Subscribers are {Code(FrameClassifier.ShortTypeName(topTarget))} objects · ") + "each one is kept alive by the event",
                 "An event holds a reference to every subscriber, so a subscriber can't be collected until it unsubscribes or the publisher goes away. Objects that subscribe in their constructor and never unsubscribe pile up, and every time the event is raised all of them run, one after another.",

@@ -498,7 +498,9 @@ public sealed class SourceLocator : IDisposable
         Guid algorithm = reader.GetGuid(document.HashAlgorithm);
         byte[] recorded = reader.GetBlobBytes(document.Hash);
         byte[]? actual = algorithm == Sha256Algorithm ? SHA256.HashData(content)
+#pragma warning disable CA5350 // The PDB chose the algorithm; this only tells whether the source file changed.
             : algorithm == Sha1Algorithm ? SHA1.HashData(content)
+#pragma warning restore CA5350
             : null;
         return actual is null || actual.AsSpan().SequenceEqual(recorded);
     }

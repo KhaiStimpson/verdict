@@ -242,8 +242,10 @@ public static class HeapWalker
         }
     }
 
+    private static readonly string[] GenerationOrder = ["Gen0", "Gen1", "Gen2", "LOH", "POH", "Frozen"];
+
     private static IReadOnlyList<GenerationSize> OrderGenerations(Dictionary<string, long> gens) =>
-        new[] { "Gen0", "Gen1", "Gen2", "LOH", "POH", "Frozen" }
+        GenerationOrder
             .Where(gens.ContainsKey)
             .Select(g => new GenerationSize(g, gens[g]))
             .ToList();

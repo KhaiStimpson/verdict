@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using DumpDebugger.Analysis;
 using DumpDebugger.Analysis.Heap;
@@ -44,12 +45,12 @@ public class MemoryAnalysisTests
         StringBuilder sb = new(Golden.Render(diagnosis));
         foreach (LargeObject lo in index.LargeObjects)
         {
-            sb.AppendLine($"large: {lo.Identity} | {lo.TypeName} | {lo.Generation} | {lo.Detail}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"large: {lo.Identity} | {lo.TypeName} | {lo.Generation} | {lo.Detail}");
         }
 
         foreach (RootPathStep step in roots.Paths[0].Steps)
         {
-            sb.AppendLine($"path: {step.Object.Label} via {step.Via}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"path: {step.Object.Label} via {step.Via}");
         }
 
         Golden.Assert("leak", Golden.Normalize(sb.ToString()));

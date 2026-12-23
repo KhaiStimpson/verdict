@@ -238,7 +238,7 @@ public sealed class RpcConnection : IAsyncDisposable
         }
     }
 
-    public static readonly JsonElement NullElement = JsonDocument.Parse("null").RootElement.Clone();
+    public static readonly JsonElement NullElement = JsonElement.Parse("null");
 
     public async ValueTask DisposeAsync()
     {

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using DumpDebugger.Analysis.Findings;
 using DumpDebugger.Core.Contracts;
@@ -78,7 +79,7 @@ public class AnalyzerPackTests
         (Diagnosis d, _) = await Golden.AnalyzeAsync("threadpool");
         Vital vital = d.Vitals.Single(v => v.Key == "threadPool");
         Assert.Equal("24/24", vital.Value);
-        int queued = int.Parse(Regex.Match(vital.Detail, @"([\d,]+) queued").Groups[1].Value.Replace(",", ""));
+        int queued = int.Parse(Regex.Match(vital.Detail, @"([\d,]+) queued").Groups[1].Value.Replace(",", ""), CultureInfo.InvariantCulture);
         Assert.True(queued >= 200, $"Expected at least the 200 work items the scenario queues, read {queued}.");
     }
 
@@ -125,7 +126,7 @@ public class AnalyzerPackTests
     public async Task Hot_threads_finds_most_of_the_four_import_threads()
     {
         (Diagnosis d, _) = await Golden.AnalyzeAsync("hotcpu");
-        Finding regex = Assert.Single(d.Findings, f => f.Id.StartsWith("cpu.regex."));
+        Finding regex = Assert.Single(d.Findings, f => f.Id.StartsWith("cpu.regex.", StringComparison.Ordinal));
         Assert.InRange(regex.Evidence.Count(e => e.Kind == EntityKind.Thread), 2, 4);
     }
 

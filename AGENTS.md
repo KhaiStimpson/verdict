@@ -60,6 +60,8 @@ dotnet sagaro-rules baseline status   # should say there are none
 
 `.editorconfig` holds the shared Sagaro style. Its "Enforced in the build" rules fail the build; the ones marked "Cleanup" are suggestions until the code follows them. Don't reformat code you aren't changing.
 
+Every warning fails the build, Microsoft's recommended analyzers included. A new security advisory for a package is a warning too (NU1901 to NU1904), so it stops the build until the package is updated. Package versions live only in `Directory.Packages.props`.
+
 ## UI rules
 
 The UI uses the Gauge design system `6189364`, vendored in `web/src/styles/gauge/`. Never edit those files. App CSS lives in `web/src/styles/app/`, one file per view, and uses `var(--gauge-*)` tokens and the kit's `g-` classes only; no literal colours. Follow DESIGN.md, COMPONENTS.md and PLATFORMS.md in `KhaiStimpson/gauge-design-kit` (on Khai's machine, `C:\Dev\repos\gauge-design-kit`) and the Sagaro app standard.

@@ -21,6 +21,8 @@ on:
       - .github/workflows/release.yml
       - build/**
       - Directory.Build.props
+      - Directory.Packages.props
+      - nuget.config
       - src/DumpDebugger.Host/*.csproj
 
 permissions:

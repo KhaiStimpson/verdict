@@ -6,18 +6,33 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
 
+  <!-- Every package version lives once, in Directory.Packages.props. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <!-- Every warning fails the build. -->
+  <PropertyGroup>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <!-- Microsoft's recommended analyzers. The ones left as suggestions are in .editorconfig, with the reason. -->
+  <PropertyGroup>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+  </PropertyGroup>
+
   <!-- The style rules in .editorconfig run in the build too, at the severity set there. -->
   <PropertyGroup>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
 
-  <!-- Sagaro Rules and its Essentials pack, for every project. Findings fail the build.
-       AGENTS.md says how to suppress and run them. -->
+  <!-- Sagaro Rules and its Essentials pack, for every project. AGENTS.md says how to suppress and run them.
+       The list is needed besides TreatWarningsAsErrors: it also wins over an .editorconfig severity of none. -->
   <PropertyGroup>
     <WarningsAsErrors>$(WarningsAsErrors);SR5000;SR5010;SR5011;SR5020;SR5030</WarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Sagaro.Rules" Version="0.2.1" PrivateAssets="all" />
-    <PackageReference Include="Sagaro.Rules.Essentials" Version="0.2.1" PrivateAssets="all" />
+    <PackageReference Include="Sagaro.Rules" PrivateAssets="all" />
+    <PackageReference Include="Sagaro.Rules.Essentials" PrivateAssets="all" />
   </ItemGroup>
 </Project>

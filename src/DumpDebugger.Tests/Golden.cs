@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using DumpDebugger.Analysis;
@@ -63,30 +64,30 @@ internal static partial class Golden
     private static string RenderCore(Diagnosis d, ThreadGroupsResult? groups, Func<Finding, bool>? include)
     {
         StringBuilder sb = new();
-        sb.AppendLine($"verdict: {d.Verdict.Severity}/{d.Verdict.Confidence}");
-        sb.AppendLine($"  {d.Verdict.Headline}");
-        sb.AppendLine($"  {d.Verdict.Body}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"verdict: {d.Verdict.Severity}/{d.Verdict.Confidence}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"  {d.Verdict.Headline}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"  {d.Verdict.Body}");
         if (Captures.TryGetValue(d, out CaptureState? c))
         {
             // Only what a capture decides: exact counts depend on timing and the pool's size on the core count.
             string inFlight = c.RequestsInFlight is null ? "unknown" : Math.Max(c.RequestsOnThreads, c.RequestsInFlight.Value) > 0 ? "some" : "none";
-            sb.AppendLine($"capture: {c.Activity}/{c.Confidence} server={c.IsServer} requests={inFlight} pool-busy={c.PoolBusy}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"capture: {c.Activity}/{c.Confidence} server={c.IsServer} requests={inFlight} pool-busy={c.PoolBusy}");
         }
 
         foreach (Finding f in d.Findings.Where(include ?? (_ => true)))
         {
-            sb.AppendLine($"finding {f.Id} {f.Severity}/{f.Confidence} [{string.Join(",", f.Symptoms)}]");
-            sb.AppendLine($"  title: {f.Title}");
-            sb.AppendLine($"  why: {f.Why}");
-            sb.AppendLine($"  means: {f.WhatItMeans}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"finding {f.Id} {f.Severity}/{f.Confidence} [{string.Join(",", f.Symptoms)}]");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"  title: {f.Title}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"  why: {f.Why}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"  means: {f.WhatItMeans}");
             foreach (string step in f.NextSteps)
             {
-                sb.AppendLine($"  next: {step}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"  next: {step}");
             }
 
             foreach (EntityRef e in f.Evidence.OrderBy(e => e.Kind).ThenBy(e => e.Label, StringComparer.Ordinal))
             {
-                sb.AppendLine($"  evidence: {e.Kind} {e.Label}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"  evidence: {e.Kind} {e.Label}");
             }
         }
 

@@ -32,7 +32,7 @@ public sealed class SyncOverAsyncAnalyzer : IFindingAnalyzer
                 evidence.Add(EntityUri.RequestRef(request, $"{n} threads"));
             }
 
-            evidence.AddRange(group.Take(4).Select(context.ThreadRef));
+            evidence.AddRange(group.Take(4).Select(AnalysisContext.ThreadRef));
             yield return new AnalyzerResult(new Finding(
                 $"sync-over-async.{where}",
                 Name,

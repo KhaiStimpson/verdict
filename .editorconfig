@@ -7,6 +7,7 @@ root = true
 
 [*]
 charset = utf-8
+end_of_line = lf
 indent_style = space
 indent_size = 4
 insert_final_newline = true
@@ -25,6 +26,7 @@ indent_size = 2
 # Recorded output, saved files, generated code and the vendored Gauge kit: kept byte for byte, never reformatted.
 [{src/DumpDebugger.Tests/{Golden,SavedFormats}/**,web/src/styles/gauge/**,web/src/**.gen.ts,**.g.cs}]
 charset = unset
+end_of_line = unset
 indent_size = unset
 insert_final_newline = unset
 trim_trailing_whitespace = unset
@@ -319,12 +321,42 @@ dotnet_diagnostic.CA2213.severity = suggestion
 dotnet_diagnostic.CA1849.severity = suggestion
 dotnet_diagnostic.CA1031.severity = suggestion
 
+# Recommended rules that need a decision (AnalysisLevel in Directory.Build.props turns them on):
+# - CA1068: 4. The token isn't last, and moving it changes what the arguments mean at every call.
+# - CA1859: 14. Private members typed IReadOnlyList; List would be a little faster but would allow changes.
+dotnet_diagnostic.CA1068.severity = suggestion
+dotnet_diagnostic.CA1859.severity = suggestion
+# FirstOrDefault on a list says "the first, if any" better than an index and a count check (11). First, Last and Count
+# are still reported.
+dotnet_code_quality.CA1826.exclude_ordefault_methods = true
+
+[src/DumpDebugger.Core/Contracts/**.cs]
+# CA1720: 7. Object, String, Char and Pointer are names in the JSON contract and in contracts.gen.ts.
+dotnet_diagnostic.CA1720.severity = suggestion
+
+[src/DumpDebugger.Host/MainWindow.xaml.cs]
+# CA1001: 1. A window isn't disposed by its owner; the Closed handler disposes both fields.
+dotnet_diagnostic.CA1001.severity = suggestion
+
 [src/DumpDebugger.Tests/**.cs]
 # Tests own fixtures, sessions and streams that live for one test, so CA2000 is noise there.
 dotnet_diagnostic.CA2000.severity = none
+# - CA1707: 123. Test names are sentences with underscores.
+# - CA1711: 1. xUnit calls the class a collection.
+# - CA1861: 3. Expected values read best in the assertion, and each runs once.
+dotnet_diagnostic.CA1707.severity = suggestion
+dotnet_diagnostic.CA1711.severity = suggestion
+dotnet_diagnostic.CA1861.severity = suggestion
 
 [src/DumpDebugger.DumpGen/**.cs]
 # The namespaces are a made-up customer's (Contoso.Orders, Contoso.Billing) and show up in dumps and goldens.
 dotnet_diagnostic.IDE0130.severity = none
 # So do its `s_` static fields (20 places): goldens, SavedFormats and test assertions name them.
 dotnet_diagnostic.IDE1006.severity = suggestion
+# The scenarios are bad code on purpose, and their fields, frames and objects show up in dumps and goldens:
+# CA1001: 4, CA1051: 10, CA1805: 1, CA1822: 5, CA5369: 1.
+dotnet_diagnostic.CA1001.severity = suggestion
+dotnet_diagnostic.CA1051.severity = suggestion
+dotnet_diagnostic.CA1805.severity = suggestion
+dotnet_diagnostic.CA1822.severity = suggestion
+dotnet_diagnostic.CA5369.severity = suggestion

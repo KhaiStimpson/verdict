@@ -1,3 +1,4 @@
+using System.Globalization;
 using DumpDebugger.Analysis.Frames;
 using DumpDebugger.Analysis.Heap;
 using DumpDebugger.Analysis.Threads;
@@ -149,7 +150,7 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
 
         List<EntityRef> evidence = new() { EntityUri.ObjectRef(pool.Address, target is null ? "connection pool" : $"pool: {target}", $"{total} of {max} in use") };
         evidence.AddRange(holders.Where(h => h.Evidence is not null).Take(4).Select(h => h.Evidence!));
-        evidence.AddRange(waiters.Take(4).Select(context.ThreadRef));
+        evidence.AddRange(waiters.Take(4).Select(AnalysisContext.ThreadRef));
 
         Severity severity = waiting > 0 ? Severity.Critical : Severity.Warning;
         Confidence confidence = waiting > 0 ? Confidence.High : Confidence.Medium;
@@ -160,7 +161,7 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
             ? $"{h.Count} {(h.Count == 1 ? "was" : "were")} leaked (never closed)"
             : $"{h.Count} {(h.Count == 1 ? "is" : "are")} held by {Code(h.Label)}").ToList())) + ".";
         return new AnalyzerResult(new Finding(
-            $"connection-pool.{Slug(target) ?? pool.Address.ToString("x")}", Name, severity, confidence,
+            $"connection-pool.{Slug(target) ?? pool.Address.ToString("x", CultureInfo.InvariantCulture)}", Name, severity, confidence,
             title,
             string.Join(" · ", why),
             meaning,
@@ -223,7 +224,7 @@ public sealed class ConnectionPoolAnalyzer : IFindingAnalyzer
         ThreadRecord? thread = context.Threads.FirstOrDefault(t => t.Roots.Any(root => root.Address == owner.Address) && t.WhereIsApp);
         if (thread is not null)
         {
-            return new HolderInfo(HolderKind.Thread, thread.WhereName ?? thread.Where ?? "?", thread.StateLabel, context.ThreadRef(thread));
+            return new HolderInfo(HolderKind.Thread, thread.WhereName ?? thread.Where ?? "?", thread.StateLabel, AnalysisContext.ThreadRef(thread));
         }
 
         if (AsyncHolder(context, index, owner) is { } box)

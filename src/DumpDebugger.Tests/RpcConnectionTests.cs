@@ -48,7 +48,7 @@ public class RpcConnectionTests
         });
         connection.Start();
 
-        await Task.WhenAny(all.Task, Task.Delay(TimeSpan.FromSeconds(5)));
+        await all.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(requests, cancelled);
     }
 

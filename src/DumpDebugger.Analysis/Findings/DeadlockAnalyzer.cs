@@ -64,7 +64,7 @@ public sealed class DeadlockAnalyzer : IFindingAnalyzer
             }
 
             List<EntityRef> evidence = new();
-            evidence.AddRange(members.Select(context.ThreadRef));
+            evidence.AddRange(members.Select(AnalysisContext.ThreadRef));
             evidence.AddRange(cycleLocks.Select(l => l.Ref));
             if (allRequests)
             {

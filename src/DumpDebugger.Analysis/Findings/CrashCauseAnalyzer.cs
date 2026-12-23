@@ -98,7 +98,7 @@ public sealed class CrashCauseAnalyzer : IFindingAnalyzer
                 "As a guard, call `RuntimeHelpers.EnsureSufficientExecutionStack()` at the top of the recursive method: it throws a catchable `InsufficientExecutionStackException` instead of taking the process down.",
             ],
             [Symptom.Crash],
-            [context.ThreadRef(t)],
+            [AnalysisContext.ThreadRef(t)],
             Scores.For(Severity.Critical, Confidence.High, 1)),
             VerdictHeadline: headline,
             VerdictBody: $"It happened on {Chip(EntityUri.Thread(t.Id))}, which had {stack}. A stack overflow can't be caught, so the process ended immediately.");
@@ -116,7 +116,7 @@ public sealed class CrashCauseAnalyzer : IFindingAnalyzer
                 "Take a second dump a moment later: a stack that is deeper still means the recursion isn't ending.",
             ],
             [Symptom.Crash, Symptom.SlowCpu],
-            [context.ThreadRef(t)],
+            [AnalysisContext.ThreadRef(t)],
             Scores.For(Severity.Warning, Confidence.Medium, Math.Min(1, (t.StackUsedBytes ?? 0) / (1024.0 * 1024)))));
 
     private AnalyzerResult FailFast(AnalysisContext context, ThreadRecord t, int failFastFrame)
@@ -150,7 +150,7 @@ public sealed class CrashCauseAnalyzer : IFindingAnalyzer
                 "The same message is written to stderr and to the Windows Application event log (source \".NET Runtime\"), so earlier occurrences can be found there.",
             ],
             [Symptom.Crash],
-            [context.ThreadRef(t)],
+            [AnalysisContext.ThreadRef(t)],
             Scores.For(Severity.Critical, Confidence.High, 1)),
             VerdictHeadline: "The process ended itself with Environment.FailFast" + (caller is null ? "." : $", called from {caller}."),
             VerdictBody: (message is null ? "" : $"\"{Clip(message, 200)}\" ") + $"It was called on {Chip(EntityUri.Thread(t.Id))}; nothing after that point ran.");
@@ -182,7 +182,7 @@ public sealed class CrashCauseAnalyzer : IFindingAnalyzer
                     : "If it can't be reproduced, keep this dump and compare the crashing stack with the next one: the same native module in both is the lead.",
             ],
             [Symptom.Crash],
-            t is null ? [] : [context.ThreadRef(t)],
+            t is null ? [] : [AnalysisContext.ThreadRef(t)],
             Scores.For(Severity.Critical, Confidence.High, 1)),
             VerdictHeadline: $"The process crashed with {what}" + (where is null ? "." : $" in {where}."),
             VerdictBody: (t is null ? "It happened on a thread that runs no .NET code. " : $"It happened on {Chip(EntityUri.Thread(t.Id))}. ") + "This is a native exception, not a .NET one, so no `catch` block could have handled it.");

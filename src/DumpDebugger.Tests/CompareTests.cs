@@ -29,7 +29,7 @@ public class CompareTests
             first = await bridge.CallAsync<CompareResult>("compare.run", new { baselinePath = baseline }, TimeSpan.FromMinutes(3));
         }
 
-        LeakSuspect suspect = first.LeakSuspects.First();
+        LeakSuspect suspect = first.LeakSuspects[0];
         Assert.Equal("Contoso.Orders.CartSnapshot", suspect.TypeName);
         Assert.Equal(5_000, suspect.CountA);
         Assert.Equal(120_000, suspect.CountB);
@@ -47,7 +47,7 @@ public class CompareTests
             CompareResult cached = await bridge.CallAsync<CompareResult>("compare.run", new { baselinePath = baseline, currentPath = current });
             Assert.True(clock.Elapsed < Repo.Within(seconds: 2), $"Cached compare took {clock.Elapsed.TotalSeconds:F1}s.");
             Assert.Null(bridge.Server.Session);
-            Assert.Equal("Contoso.Orders.CartSnapshot", cached.LeakSuspects.First().TypeName);
+            Assert.Equal("Contoso.Orders.CartSnapshot", cached.LeakSuspects[0].TypeName);
             Assert.False(cached.B.IsOpen);
         }
     }

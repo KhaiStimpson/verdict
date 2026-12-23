@@ -35,7 +35,7 @@ public sealed class AnalysisContext
 
     private IReadOnlyDictionary<int, ThreadRecord>? _byId;
 
-    public EntityRef ThreadRef(ThreadRecord t) => EntityUri.ThreadRef(t.Id, t.Request ?? t.WhereName);
+    public static EntityRef ThreadRef(ThreadRecord t) => EntityUri.ThreadRef(t.Id, t.Request ?? t.WhereName);
 }
 
 /// <summary>A finding plus, optionally, how to say it as the headline if it ranks first.</summary>

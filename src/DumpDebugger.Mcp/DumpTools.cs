@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using DumpDebugger.Core.Contracts;
 using DumpDebugger.Core.Dump;
@@ -47,9 +48,9 @@ public sealed class DumpTools(DumpRegistry registry)
         StringBuilder sb = new();
         foreach (DumpHandle h in open)
         {
-            sb.AppendLine($"{h.Id}: {h.Session.DumpPath}{(h.IsApp ? " (open in the app)" : "")}");
-            sb.AppendLine($"  {Summary(h.Session.Metadata)}");
-            sb.AppendLine($"  Analysis: {AnalysisState(h.Session)}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"{h.Id}: {h.Session.DumpPath}{(h.IsApp ? " (open in the app)" : "")}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"  {Summary(h.Session.Metadata)}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"  Analysis: {AnalysisState(h.Session)}");
         }
 
         return Task.FromResult(sb.ToString());
@@ -63,14 +64,14 @@ public sealed class DumpTools(DumpRegistry registry)
     {
         DumpHandle h = await registry.OpenAsync(path, cancellationToken).ConfigureAwait(false);
         StringBuilder sb = new();
-        sb.AppendLine($"Opened as dump '{h.Id}'{(h.IsApp ? " (this is the dump already open in the app)" : "")}: {h.Session.DumpPath}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Opened as dump '{h.Id}'{(h.IsApp ? " (this is the dump already open in the app)" : "")}: {h.Session.DumpPath}");
         sb.AppendLine(Summary(h.Session.Metadata));
         foreach (RuntimeInfo rt in h.Session.Metadata.Runtimes)
         {
-            sb.AppendLine($"Runtime: {Runtime(rt)}{(rt.IsPrimary ? " (analyzed)" : "")}; {(rt.IsManagedAnalysisAvailable ? $"DAC from {Fmt.Lower(rt.DacTier)}" : $"NOT LOADABLE: {rt.DacError ?? "no matching DAC"}")}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Runtime: {Runtime(rt)}{(rt.IsPrimary ? " (analyzed)" : "")}; {(rt.IsManagedAnalysisAvailable ? $"DAC from {Fmt.Lower(rt.DacTier)}" : $"NOT LOADABLE: {rt.DacError ?? "no matching DAC"}")}");
         }
 
-        sb.AppendLine($"Analysis: {AnalysisState(h.Session)}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Analysis: {AnalysisState(h.Session)}");
         sb.AppendLine(h.Session.AnalysisError is null
             ? $"Next: get_diagnosis(dump: \"{h.Id}\") for the verdict and findings."
             : DacHint);
@@ -114,9 +115,9 @@ public sealed class DumpTools(DumpRegistry registry)
         }
 
         StringBuilder sb = new();
-        sb.AppendLine($"Dump '{h.Id}': {s.DumpPath}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Dump '{h.Id}': {s.DumpPath}");
         sb.AppendLine(Summary(s.Metadata));
-        sb.AppendLine($"Analysis: {AnalysisState(s)}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Analysis: {AnalysisState(s)}");
         if (s.AnalysisError is not null)
         {
             sb.AppendLine(DacHint);
@@ -136,7 +137,7 @@ public sealed class DumpTools(DumpRegistry registry)
             sb.AppendLine("STAGES");
             foreach (AnalysisStage stage in d.Stages)
             {
-                sb.AppendLine($"- {stage.Label}: {Fmt.Lower(stage.Status)}{(stage.Fraction is { } f && stage.Status == StageStatus.Running ? $" {Fmt.Percent(f)}" : "")}{(stage.Detail is { Length: > 0 } ? $" ({stage.Detail})" : "")}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"- {stage.Label}: {Fmt.Lower(stage.Status)}{(stage.Fraction is { } f && stage.Status == StageStatus.Running ? $" {Fmt.Percent(f)}" : "")}{(stage.Detail is { Length: > 0 } ? $" ({stage.Detail})" : "")}");
             }
 
             sb.AppendLine(s.AnalysisRunning
@@ -145,7 +146,7 @@ public sealed class DumpTools(DumpRegistry registry)
         }
 
         sb.AppendLine();
-        sb.AppendLine($"VERDICT [{Fmt.Lower(d.Verdict.Severity)}, {Fmt.Lower(d.Verdict.Confidence)} confidence]");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"VERDICT [{Fmt.Lower(d.Verdict.Severity)}, {Fmt.Lower(d.Verdict.Confidence)} confidence]");
         sb.AppendLine(Fmt.Marks(d.Verdict.Headline, d.Verdict.Entities));
         if (d.Verdict.Body is { Length: > 0 })
         {
@@ -158,7 +159,7 @@ public sealed class DumpTools(DumpRegistry registry)
             sb.AppendLine("VITALS");
             foreach (Vital v in d.Vitals)
             {
-                sb.AppendLine($"- {v.Label}: {v.Value}{(v.Detail is { Length: > 0 } ? $" ({v.Detail})" : "")}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"- {v.Label}: {v.Value}{(v.Detail is { Length: > 0 } ? $" ({v.Detail})" : "")}");
             }
         }
 
@@ -171,18 +172,18 @@ public sealed class DumpTools(DumpRegistry registry)
         foreach (Finding f in findings)
         {
             sb.AppendLine();
-            sb.AppendLine($"{++n}. [{Fmt.Lower(f.Severity)}, {Fmt.Lower(f.Confidence)} confidence] {Fmt.Marks(f.Title, f.Evidence)}  (analyzer: {f.Analyzer})");
-            sb.AppendLine($"   Why: {Fmt.Marks(f.Why, f.Evidence)}");
-            sb.AppendLine($"   What it means: {Fmt.Marks(f.WhatItMeans, f.Evidence)}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"{++n}. [{Fmt.Lower(f.Severity)}, {Fmt.Lower(f.Confidence)} confidence] {Fmt.Marks(f.Title, f.Evidence)}  (analyzer: {f.Analyzer})");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"   Why: {Fmt.Marks(f.Why, f.Evidence)}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"   What it means: {Fmt.Marks(f.WhatItMeans, f.Evidence)}");
             foreach (string step in f.NextSteps)
             {
-                sb.AppendLine($"   Next step: {Fmt.Marks(step, f.Evidence)}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"   Next step: {Fmt.Marks(step, f.Evidence)}");
             }
 
             if (f.Evidence.Count > 0)
             {
                 const int cap = 15;
-                sb.AppendLine($"   Evidence: {string.Join("; ", f.Evidence.Take(cap).Select(Fmt.Entity))}{(f.Evidence.Count > cap ? $"; and {f.Evidence.Count - cap} more" : "")}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"   Evidence: {string.Join("; ", f.Evidence.Take(cap).Select(Fmt.Entity))}{(f.Evidence.Count > cap ? $"; and {f.Evidence.Count - cap} more" : "")}");
             }
         }
 
@@ -192,7 +193,7 @@ public sealed class DumpTools(DumpRegistry registry)
             sb.AppendLine("BUSIEST REQUESTS (threads per route)");
             foreach (RequestCount r in d.BusiestRequests.Take(10))
             {
-                sb.AppendLine($"- {r.Threads}× {Fmt.Value(r.Route, 160)}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"- {r.Threads}× {Fmt.Value(r.Route, 160)}");
             }
         }
 
@@ -216,13 +217,13 @@ public sealed class DumpTools(DumpRegistry registry)
         ThreadGroupsResult r = await Call<ThreadGroupsResult>(h, "threads.groups", query, cancellationToken).ConfigureAwait(false);
 
         StringBuilder sb = new();
-        sb.AppendLine($"{r.TotalThreads} managed threads: {string.Join(", ", r.Counts.Where(c => c.State != ThreadStateFilter.All).Select(c => $"{c.Count} {Fmt.Lower(c.State)}"))}.");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"{r.TotalThreads} managed threads: {string.Join(", ", r.Counts.Where(c => c.State != ThreadStateFilter.All).Select(c => $"{c.Count} {Fmt.Lower(c.State)}"))}.");
         const int cap = 60;
-        sb.AppendLine($"{r.Groups.Count} group(s) by {Fmt.Lower(query.GroupBy)}{(query.State == ThreadStateFilter.All ? "" : $", {Fmt.Lower(query.State)} only")}{(r.Groups.Count > cap ? $" (first {cap} shown; narrow with state or search)" : "")}:");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"{r.Groups.Count} group(s) by {Fmt.Lower(query.GroupBy)}{(query.State == ThreadStateFilter.All ? "" : $", {Fmt.Lower(query.State)} only")}{(r.Groups.Count > cap ? $" (first {cap} shown; narrow with state or search)" : "")}:");
         foreach (ThreadGroup g in r.Groups.Take(cap))
         {
             string ids = string.Join(", ", g.ThreadIds.Take(20).Select(id => $"#{id}")) + (g.ThreadIds.Count > 20 ? $", +{g.ThreadIds.Count - 20} more" : "");
-            sb.AppendLine($"- {g.Count}× {g.StateLabel}{(g.InDeadlock ? " [IN DEADLOCK]" : "")} at {g.Where}{(g.WhereIsApp ? "" : " (framework code)")}{(g.Request is { Length: > 0 } ? $"; request {Fmt.Value(g.Request, 160)}" : "")}; threads {ids}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"- {g.Count}× {g.StateLabel}{(g.InDeadlock ? " [IN DEADLOCK]" : "")} at {g.Where}{(g.WhereIsApp ? "" : " (framework code)")}{(g.Request is { Length: > 0 } ? $"; request {Fmt.Value(g.Request, 160)}" : "")}; threads {ids}");
         }
 
         return sb.ToString();
@@ -240,50 +241,50 @@ public sealed class DumpTools(DumpRegistry registry)
         ThreadSummary th = t.Thread;
 
         StringBuilder sb = new();
-        sb.AppendLine($"Thread #{th.Id} (OS id {th.OsId}): {th.StateLabel} [{Fmt.Lower(th.State)}], role {Fmt.Lower(th.Role)}{(th.InDeadlock ? ", IN DEADLOCK" : "")}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Thread #{th.Id} (OS id {th.OsId}): {th.StateLabel} [{Fmt.Lower(th.State)}], role {Fmt.Lower(th.Role)}{(th.InDeadlock ? ", IN DEADLOCK" : "")}");
         if (th.Request is { Length: > 0 })
         {
-            sb.AppendLine($"Request: {Fmt.Value(th.Request, 200)}{(th.RequestPath is { Length: > 0 } && th.RequestPath != th.Request ? $" (path {Fmt.Value(th.RequestPath, 200)})" : "")}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Request: {Fmt.Value(th.Request, 200)}{(th.RequestPath is { Length: > 0 } && th.RequestPath != th.Request ? $" (path {Fmt.Value(th.RequestPath, 200)})" : "")}");
         }
 
         if (th.Exception is { Length: > 0 })
         {
-            sb.AppendLine($"Exception: {Fmt.Value(th.Exception)}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Exception: {Fmt.Value(th.Exception)}");
         }
 
         if (t.WaitingFor is not null)
         {
-            sb.AppendLine($"Waiting for: {Fmt.Entity(t.WaitingFor)}{(t.WaitingForOwner is not null ? $", owned by thread {Fmt.Entity(t.WaitingForOwner)}" : "")}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Waiting for: {Fmt.Entity(t.WaitingFor)}{(t.WaitingForOwner is not null ? $", owned by thread {Fmt.Entity(t.WaitingForOwner)}" : "")}");
         }
 
         if (t.Holds.Count > 0)
         {
-            sb.AppendLine($"Holds: {string.Join("; ", t.Holds.Select(Fmt.Entity))}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Holds: {string.Join("; ", t.Holds.Select(Fmt.Entity))}");
         }
 
         if (t.SameStack.Count > 0)
         {
-            sb.AppendLine($"Same stack as: {string.Join(", ", t.SameStack.Take(20).Select(x => $"#{x}"))}{(t.SameStack.Count > 20 ? $", +{t.SameStack.Count - 20} more" : "")}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Same stack as: {string.Join(", ", t.SameStack.Take(20).Select(x => $"#{x}"))}{(t.SameStack.Count > 20 ? $", +{t.SameStack.Count - 20} more" : "")}");
         }
 
         const int frameCap = 80;
         sb.AppendLine();
-        sb.AppendLine($"STACK ({t.Frames.Count} frames, innermost first{(t.Frames.Count > frameCap ? $"; first {frameCap} shown" : "")})");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"STACK ({t.Frames.Count} frames, innermost first{(t.Frames.Count > frameCap ? $"; first {frameCap} shown" : "")})");
         foreach (Core.Contracts.StackFrame f in t.Frames.Take(frameCap))
         {
             string tag = f.Kind switch { FrameKind.App => "app", FrameKind.Framework => "fw ", _ => "clr" };
             string source = f.SourceFile is { Length: > 0 } ? $"  at {f.SourceFile}{(f.Line is { } line ? $":{line}" : "")}" : "";
-            sb.AppendLine($"  [{tag}] {f.FullName ?? f.Display}{source}{(f.IsWait ? "  <- blocked here" : "")}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"  [{tag}] {f.FullName ?? f.Display}{source}{(f.IsWait ? "  <- blocked here" : "")}");
         }
 
         if (t.StackObjects.Count > 0)
         {
             const int objectCap = 30;
             sb.AppendLine();
-            sb.AppendLine($"OBJECTS ON THE STACK ({t.StackObjects.Count}{(t.StackObjects.Count > objectCap ? $", first {objectCap} shown" : "")})");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"OBJECTS ON THE STACK ({t.StackObjects.Count}{(t.StackObjects.Count > objectCap ? $", first {objectCap} shown" : "")})");
             foreach (EntityRef o in t.StackObjects.Take(objectCap))
             {
-                sb.AppendLine($"- {Fmt.Entity(o)}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"- {Fmt.Entity(o)}");
             }
         }
 
@@ -300,24 +301,24 @@ public sealed class DumpTools(DumpRegistry registry)
         AsyncStacksResult r = await Call<AsyncStacksResult>(h, "async.stacks", new NoParams(), cancellationToken).ConfigureAwait(false);
         StringBuilder sb = new();
         const int cap = 40;
-        sb.AppendLine($"{Fmt.Count(r.Pending)} pending async operation(s) in {r.Groups.Count} group(s){(r.Groups.Count > cap ? $" (largest {cap} shown)" : "")}.");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"{Fmt.Count(r.Pending)} pending async operation(s) in {r.Groups.Count} group(s){(r.Groups.Count > cap ? $" (largest {cap} shown)" : "")}.");
         foreach (AsyncStackGroup g in r.Groups.Take(cap))
         {
             sb.AppendLine();
-            sb.AppendLine($"{g.Count}× awaiting {g.Awaiting}{(g.FirstAppFrame is { Length: > 0 } ? $"; first app frame {g.FirstAppFrame}" : "")}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"{g.Count}× awaiting {g.Awaiting}{(g.FirstAppFrame is { Length: > 0 } ? $"; first app frame {g.FirstAppFrame}" : "")}");
             foreach (string frame in g.Frames.Take(25))
             {
-                sb.AppendLine($"  {frame}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"  {frame}");
             }
 
             if (g.Frames.Count > 25)
             {
-                sb.AppendLine($"  … {g.Frames.Count - 25} more frames");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"  … {g.Frames.Count - 25} more frames");
             }
 
             if (g.Samples.Count > 0)
             {
-                sb.AppendLine($"  State machine samples: {string.Join(", ", g.Samples.Take(3).Select(a => $"object/{Fmt.Hex(a)}"))}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"  State machine samples: {string.Join(", ", g.Samples.Take(3).Select(a => $"object/{Fmt.Hex(a)}"))}");
             }
         }
 
@@ -340,11 +341,11 @@ public sealed class DumpTools(DumpRegistry registry)
         sb.AppendLine(g.Cycles.Count == 0 ? "No deadlock cycles." : $"{g.Cycles.Count} DEADLOCK CYCLE(S)");
         foreach (LockCycle c in g.Cycles)
         {
-            sb.AppendLine($"- Threads {string.Join(", ", c.Threads.Select(t => $"#{t}"))} over locks {string.Join(", ", c.Locks.Select(uri => names.FirstOrDefault(e => e.Uri == uri) is { } known ? Fmt.Entity(known) : uri))}");
-            sb.AppendLine($"  {Fmt.Marks(c.Explanation, names)}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"- Threads {string.Join(", ", c.Threads.Select(t => $"#{t}"))} over locks {string.Join(", ", c.Locks.Select(uri => names.FirstOrDefault(e => e.Uri == uri) is { } known ? Fmt.Entity(known) : uri))}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"  {Fmt.Marks(c.Explanation, names)}");
             foreach (string at in c.AcquiredAt)
             {
-                sb.AppendLine($"  {at}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"  {at}");
             }
         }
 
@@ -356,7 +357,7 @@ public sealed class DumpTools(DumpRegistry registry)
             string waiters = l.Waiters.Count == 0
                 ? "no waiters"
                 : $"{l.Waiters.Count} waiting: {string.Join(", ", l.Waiters.Take(20).Select(w => $"#{w}"))}{(l.Waiters.Count > 20 ? $", +{l.Waiters.Count - 20} more" : "")}";
-            sb.AppendLine($"- {l.Name} ({l.Uri}, {l.TypeName}){(l.InCycle ? " [IN CYCLE]" : "")}: {(l.OwnerThread is { } o ? $"owned by #{o}" : "no owner")}{(l.AcquiredAt is { Length: > 0 } ? $", taken in {l.AcquiredAt}" : "")}; {waiters}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"- {l.Name} ({l.Uri}, {l.TypeName}){(l.InCycle ? " [IN CYCLE]" : "")}: {(l.OwnerThread is { } o ? $"owned by #{o}" : "no owner")}{(l.AcquiredAt is { Length: > 0 } ? $", taken in {l.AcquiredAt}" : "")}; {waiters}");
         }
 
         return sb.ToString();
@@ -371,9 +372,9 @@ public sealed class DumpTools(DumpRegistry registry)
         DumpHandle h = registry.Resolve(dump);
         HeapSummary s = await Call<HeapSummary>(h, "heap.summary", new NoParams(), cancellationToken).ConfigureAwait(false);
         StringBuilder sb = new();
-        sb.AppendLine($"Managed heap: {Fmt.Bytes(s.Overview.TotalBytes)} in {Fmt.Count(s.Overview.ObjectCount)} objects of {Fmt.Count(s.Overview.TypeCount)} types.");
-        sb.AppendLine($"Generations: {string.Join(", ", s.Overview.Generations.Select(g => $"{g.Name} {Fmt.Bytes(g.Bytes)}"))}");
-        sb.AppendLine($"Free space: {Fmt.Bytes(s.FreeBytes)} total, {Fmt.Bytes(s.LohFreeBytes)} of it in the large object heap.");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Managed heap: {Fmt.Bytes(s.Overview.TotalBytes)} in {Fmt.Count(s.Overview.ObjectCount)} objects of {Fmt.Count(s.Overview.TypeCount)} types.");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Generations: {string.Join(", ", s.Overview.Generations.Select(g => $"{g.Name} {Fmt.Bytes(g.Bytes)}"))}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Free space: {Fmt.Bytes(s.FreeBytes)} total, {Fmt.Bytes(s.LohFreeBytes)} of it in the large object heap.");
         sb.AppendLine();
         sb.AppendLine("LARGEST TYPES");
         foreach (TreemapCell c in s.Treemap)
@@ -409,7 +410,7 @@ public sealed class DumpTools(DumpRegistry registry)
         StringBuilder sb = new();
         foreach (TypeRow r in page.Items)
         {
-            sb.AppendLine($"- {r.Name}: {Fmt.Count(r.Count)} instances, {Fmt.Bytes(r.Size)} ({Fmt.Percent(r.Share)} of heap){(r.LohSize > 0 ? $", {Fmt.Bytes(r.LohSize)} in LOH" : "")}{(r.IsApp ? " [app type]" : "")}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"- {r.Name}: {Fmt.Count(r.Count)} instances, {Fmt.Bytes(r.Size)} ({Fmt.Percent(r.Share)} of heap){(r.LohSize > 0 ? $", {Fmt.Bytes(r.LohSize)} in LOH" : "")}{(r.IsApp ? " [app type]" : "")}");
         }
 
         Fmt.Paging(sb, page.Offset, page.Items.Count, page.Total, $"{Fmt.Lower(query.GroupBy)} rows");
@@ -431,7 +432,7 @@ public sealed class DumpTools(DumpRegistry registry)
         StringBuilder sb = new();
         foreach (InstanceRow r in page.Items)
         {
-            sb.AppendLine($"- {r.Uri}: {Fmt.Bytes(r.Size)}, {r.Generation}{(r.Identity is { Length: > 0 } ? $", {Fmt.Value(r.Identity, 160)}" : "")}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"- {r.Uri}: {Fmt.Bytes(r.Size)}, {r.Generation}{(r.Identity is { Length: > 0 } ? $", {Fmt.Value(r.Identity, 160)}" : "")}");
         }
 
         Fmt.Paging(sb, page.Offset, page.Items.Count, page.Total, $"instances of {name}");
@@ -451,7 +452,7 @@ public sealed class DumpTools(DumpRegistry registry)
         sb.AppendLine(list.Count == 0 ? "No large objects." : $"{list.Count} large object(s){(list.Count > cap ? $", largest {cap} shown" : "")}:");
         foreach (LargeObject o in list.Take(cap))
         {
-            sb.AppendLine($"- {o.Uri}: {o.TypeName}, {Fmt.Bytes(o.Size)}, {o.Generation}{(o.Pinned ? ", pinned" : "")}{(o.Identity is { Length: > 0 } ? $"; {Fmt.Value(o.Identity, 160)}" : "")}{(o.Detail is { Length: > 0 } ? $"; {Fmt.Value(o.Detail, 160)}" : "")}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"- {o.Uri}: {o.TypeName}, {Fmt.Bytes(o.Size)}, {o.Generation}{(o.Pinned ? ", pinned" : "")}{(o.Identity is { Length: > 0 } ? $"; {Fmt.Value(o.Identity, 160)}" : "")}{(o.Detail is { Length: > 0 } ? $"; {Fmt.Value(o.Detail, 160)}" : "")}");
         }
 
         return sb.ToString();
@@ -469,26 +470,26 @@ public sealed class DumpTools(DumpRegistry registry)
         DumpHandle h = registry.Resolve(dump);
         ObjectView o = await Call<ObjectView>(h, "objects.inspect", new ObjectQuery(Fmt.Address(address), Math.Max(0, elementOffset), Math.Clamp(elementLimit, 1, 100)), cancellationToken).ConfigureAwait(false);
         StringBuilder sb = new();
-        sb.AppendLine($"{o.Uri}: {o.TypeName}, {Fmt.Bytes(o.Size)}, {o.Generation}{(o.IsFree ? " (free space, not a live object)" : "")}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"{o.Uri}: {o.TypeName}, {Fmt.Bytes(o.Size)}, {o.Generation}{(o.IsFree ? " (free space, not a live object)" : "")}");
         if (o.Identity is { Length: > 0 })
         {
-            sb.AppendLine($"Identity: {Fmt.Value(o.Identity)}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Identity: {Fmt.Value(o.Identity)}");
         }
 
         if (o.StringValue is not null)
         {
-            sb.AppendLine($"String value ({Fmt.Count(o.StringValue.Length)} chars, data from the dump): \"{Fmt.Value(o.StringValue)}\"");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"String value ({Fmt.Count(o.StringValue.Length)} chars, data from the dump): \"{Fmt.Value(o.StringValue)}\"");
         }
         else if (o.Preview is { Length: > 0 })
         {
-            sb.AppendLine($"Preview (data from the dump): {Fmt.Value(o.Preview)}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Preview (data from the dump): {Fmt.Value(o.Preview)}");
         }
 
         if (o.Fields.Count > 0)
         {
             const int cap = 80;
             sb.AppendLine();
-            sb.AppendLine($"FIELDS ({o.Fields.Count}{(o.Fields.Count > cap ? $", first {cap} shown" : "")})");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"FIELDS ({o.Fields.Count}{(o.Fields.Count > cap ? $", first {cap} shown" : "")})");
             foreach (FieldValue f in o.Fields.Take(cap))
             {
                 Field(sb, f, 1);
@@ -524,7 +525,7 @@ public sealed class DumpTools(DumpRegistry registry)
         StringBuilder sb = new();
         foreach (Referrer r in page.Items)
         {
-            sb.AppendLine($"- {r.Object.Uri}: {r.TypeName}, via {r.Via}{(r.Object.Label is { Length: > 0 } label && label != r.TypeName ? $" ({Fmt.Value(label, 120)})" : "")}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"- {r.Object.Uri}: {r.TypeName}, via {r.Via}{(r.Object.Label is { Length: > 0 } label && label != r.TypeName ? $" ({Fmt.Value(label, 120)})" : "")}");
         }
 
         Fmt.Paging(sb, page.Offset, page.Items.Count, page.Total, "referrers");
@@ -553,7 +554,7 @@ public sealed class DumpTools(DumpRegistry registry)
         foreach (RootPath path in r.Paths)
         {
             sb.AppendLine();
-            sb.AppendLine($"PATH {++n} ({path.Steps.Count} objects) from root: {path.Root.Label} [{Fmt.Lower(path.Root.Kind)}]{(path.Root.Detail is { Length: > 0 } ? $", {path.Root.Detail}" : "")}{(path.Root.ThreadId is { } t ? $", thread #{t}" : "")}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"PATH {++n} ({path.Steps.Count} objects) from root: {path.Root.Label} [{Fmt.Lower(path.Root.Kind)}]{(path.Root.Detail is { Length: > 0 } ? $", {path.Root.Detail}" : "")}{(path.Root.ThreadId is { } t ? $", thread #{t}" : "")}");
             const int cap = 40;
             IReadOnlyList<RootPathStep> steps = path.Steps;
             for (int i = 0; i < steps.Count; i++)
@@ -561,12 +562,12 @@ public sealed class DumpTools(DumpRegistry registry)
                 // Long chains (linked lists, deep trees) keep both ends: the holder near the root and the target.
                 if (steps.Count > cap && i == cap / 2)
                 {
-                    sb.AppendLine($"  … {steps.Count - cap} objects omitted …");
+                    sb.AppendLine(CultureInfo.InvariantCulture, $"  … {steps.Count - cap} objects omitted …");
                     i = steps.Count - cap / 2;
                 }
 
                 RootPathStep s = steps[i];
-                sb.AppendLine($"  {s.Object.Uri} {s.TypeName}{(s.Via is { Length: > 0 } ? $"  --[{s.Via}]-->" : "  (the object asked about)")}{(s.Note is { Length: > 0 } ? $"  ({Fmt.Value(s.Note, 120)})" : "")}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"  {s.Object.Uri} {s.TypeName}{(s.Via is { Length: > 0 } ? $"  --[{s.Via}]-->" : "  (the object asked about)")}{(s.Note is { Length: > 0 } ? $"  ({Fmt.Value(s.Note, 120)})" : "")}");
             }
         }
 
@@ -595,15 +596,15 @@ public sealed class DumpTools(DumpRegistry registry)
 
         CompareResult r = await DumpComparer.CompareAsync(a, b, registry.List().Select(h => h.Session).ToList(), null, new SymbolSettingsStore().Load(), cancellationToken).ConfigureAwait(false);
         StringBuilder sb = new();
-        sb.AppendLine($"A (baseline): {Side(r.A)}");
-        sb.AppendLine($"B (current):  {Side(r.B)}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"A (baseline): {Side(r.A)}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"B (current):  {Side(r.B)}");
         if (r.Summary.Count > 0)
         {
             sb.AppendLine();
             sb.AppendLine("CHANGE A -> B");
             foreach (Vital v in r.Summary)
             {
-                sb.AppendLine($"- {v.Label}: {v.Value}{(v.Detail is { Length: > 0 } ? $" ({v.Detail})" : "")}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"- {v.Label}: {v.Value}{(v.Detail is { Length: > 0 } ? $" ({v.Detail})" : "")}");
             }
         }
 
@@ -611,11 +612,11 @@ public sealed class DumpTools(DumpRegistry registry)
         sb.AppendLine(r.LeakSuspects.Count == 0 ? "LEAK SUSPECTS: none." : $"LEAK SUSPECTS ({r.LeakSuspects.Count})");
         foreach (LeakSuspect s in r.LeakSuspects.Take(15))
         {
-            sb.AppendLine($"- {s.TypeName}: {Fmt.Count(s.CountA)} -> {Fmt.Count(s.CountB)} instances, {Fmt.SignedBytes(s.SizeDelta)}{(s.DominantRoot is { Length: > 0 } ? $"; held by {s.DominantRoot}{(s.RootShare is { } share ? $" ({Fmt.Percent(share)} of sampled instances)" : "")}" : "")}");
-            sb.AppendLine($"  {s.Explanation}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"- {s.TypeName}: {Fmt.Count(s.CountA)} -> {Fmt.Count(s.CountB)} instances, {Fmt.SignedBytes(s.SizeDelta)}{(s.DominantRoot is { Length: > 0 } ? $"; held by {s.DominantRoot}{(s.RootShare is { } share ? $" ({Fmt.Percent(share)} of sampled instances)" : "")}" : "")}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"  {s.Explanation}");
             if (s.SampleAddressesInB.Count > 0)
             {
-                sb.AppendLine($"  Samples in B: {string.Join(", ", s.SampleAddressesInB.Take(3).Select(x => $"object/{Fmt.Hex(x)}"))} (use why_alive on the current dump)");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"  Samples in B: {string.Join(", ", s.SampleAddressesInB.Take(3).Select(x => $"object/{Fmt.Hex(x)}"))} (use why_alive on the current dump)");
             }
         }
 
@@ -623,10 +624,10 @@ public sealed class DumpTools(DumpRegistry registry)
         if (grown.Count > 0)
         {
             sb.AppendLine();
-            sb.AppendLine($"TYPES THAT CHANGED MOST (top {grown.Count} of {Fmt.Count(r.Types.Count(t => t.SizeDelta != 0))})");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"TYPES THAT CHANGED MOST (top {grown.Count} of {Fmt.Count(r.Types.Count(t => t.SizeDelta != 0))})");
             foreach (TypeDelta t in grown)
             {
-                sb.AppendLine($"- {t.TypeName}: {Fmt.SignedBytes(t.SizeDelta)} ({Fmt.Bytes(t.SizeA)} -> {Fmt.Bytes(t.SizeB)}), {Fmt.Signed(t.CountDelta)} instances ({Fmt.Count(t.CountA)} -> {Fmt.Count(t.CountB)})");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"- {t.TypeName}: {Fmt.SignedBytes(t.SizeDelta)} ({Fmt.Bytes(t.SizeA)} -> {Fmt.Bytes(t.SizeB)}), {Fmt.Signed(t.CountDelta)} instances ({Fmt.Count(t.CountA)} -> {Fmt.Count(t.CountB)})");
             }
         }
 
@@ -637,7 +638,7 @@ public sealed class DumpTools(DumpRegistry registry)
             sb.AppendLine("THREAD GROUPS THAT CHANGED");
             foreach (ThreadGroupDelta g in threads)
             {
-                sb.AppendLine($"- {g.CountA} -> {g.CountB} threads {g.StateLabel} at {g.Where}{(g.Request is { Length: > 0 } ? $"; request {Fmt.Value(g.Request, 160)}" : "")}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"- {g.CountA} -> {g.CountB} threads {g.StateLabel} at {g.Where}{(g.Request is { Length: > 0 } ? $"; request {Fmt.Value(g.Request, 160)}" : "")}");
             }
         }
 
@@ -647,7 +648,7 @@ public sealed class DumpTools(DumpRegistry registry)
             sb.AppendLine("FINDINGS");
             foreach (FindingDiff f in r.Findings)
             {
-                sb.AppendLine($"- {Fmt.Lower(f.Change)}: [{Fmt.Lower(f.Severity)}] {f.Title.Replace("`", "")} (analyzer: {f.Analyzer})");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"- {Fmt.Lower(f.Change)}: [{Fmt.Lower(f.Severity)}] {f.Title.Replace("`", "")} (analyzer: {f.Analyzer})");
             }
         }
 
@@ -688,7 +689,7 @@ public sealed class DumpTools(DumpRegistry registry)
             _ => Fmt.Value(f.Display),
         };
         string target = f.Address is { } a and not 0 ? $" -> object/{Fmt.Hex(a)}" : "";
-        sb.AppendLine($"{indent}{f.Name}: {value}{target}  [{f.TypeName}]{(f.Note is { Length: > 0 } ? $"  ({Fmt.Value(f.Note, 120)})" : "")}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"{indent}{f.Name}: {value}{target}  [{f.TypeName}]{(f.Note is { Length: > 0 } ? $"  ({Fmt.Value(f.Note, 120)})" : "")}");
         if (f.Children is { Count: > 0 } children && depth < 3)
         {
             foreach (FieldValue child in children.Take(12))
@@ -698,7 +699,7 @@ public sealed class DumpTools(DumpRegistry registry)
 
             if (children.Count > 12)
             {
-                sb.AppendLine($"{indent}  … {children.Count - 12} more");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"{indent}  … {children.Count - 12} more");
             }
         }
     }
